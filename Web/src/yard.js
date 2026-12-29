@@ -178,11 +178,15 @@ export class Yard {
     this.depots=[];
     this.temp=new T.Object3D();
   }
+  deck(count) {
+    const deck=new T.InstancedMesh(this.template.geometry,this.template.material,count);
+    deck.castShadow=deck.receiveShadow=true;
+    return deck;
+  }
   add(s,link) {
     const {knots,count,dir}=beltPath(s,link);
     const points=knots.map(k=>ground(k.n,k.h));
-    const deck=new T.InstancedMesh(this.template.geometry,this.template.material,count);
-    deck.castShadow=deck.receiveShadow=true;
+    const deck=this.deck(count);
     const joins=[];
     for(let k=0;k<count;k++) {
       deck.setMatrixAt(k,matrix(points[k],points[k+1]));

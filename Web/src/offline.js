@@ -6,6 +6,29 @@ const resolve=name=>new URL(name,self.registration.scope).href;
 const names=new Map(FILES.map(([name,hash])=>[resolve(name),hash]));
 const index=resolve('./index.html');
 
+async function download(url,expected) {
+  const address=url+'?v='+expected.slice(0,16);
+  for(let attempt=0;attempt<2;attempt++) {
+    let response,bytes;
+    try {
+      response=await fetch(address,{cache:'reload',credentials:'omit',redirect:'error'});
+      if(response.status===200) bytes=await response.clone().arrayBuffer();
+    } catch(error) {
+      // The connection can drop while reading a large mesh, after the headers.
+      if(attempt) throw error;
+      response=null;
+    }
+    if(bytes) {
+      const hash=await crypto.subtle.digest('SHA-256',bytes);
+      const actual=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+      if(actual!==expected) throw Error('Campaign file changed while installing');
+      return response;
+    }
+    if(attempt||response&&![408,502,503,504].includes(response.status)) throw Error('Missing campaign file');
+    await new Promise(resolve=>setTimeout(resolve,350));
+  }
+}
+
 async function install() {
   const cache=await caches.open(cacheName);
   // Modest parallelism avoids overwhelming phones or metered connections.
@@ -13,17 +36,15 @@ async function install() {
   async function copy() {
     while(entries.length) {
       const [url,expected]=entries.pop();
-      const response=await fetch(url+'?v='+expected.slice(0,16),{cache:'reload',credentials:'omit',redirect:'error'});
-      if(!response.ok||response.status!==200) throw Error('Missing campaign file');
-      const bytes=await response.clone().arrayBuffer();
-      const hash=await crypto.subtle.digest('SHA-256',bytes);
-      const digest=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
-      if(digest!==expected) throw Error('Campaign file changed while installing');
-      await cache.put(url,response);
+      await cache.put(url,await download(url,expected));
     }
   }
   try {await Promise.all([copy(),copy(),copy(),copy()]);}
-  catch(error) {await caches.delete(cacheName);throw error;}
+  catch(error) {
+    entries.length=0;
+    await caches.delete(cacheName);
+    throw error;
+  }
 }
 self.addEventListener('install',event=>event.waitUntil(install()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

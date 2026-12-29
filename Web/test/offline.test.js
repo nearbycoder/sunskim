@@ -11,7 +11,7 @@ const root=resolve(dir,'..');
 const read=path=>readFileSync(resolve(dir,path));
 const code=read('sw.js').toString('utf8');
 const dig=data=>createHash('sha256').update(data).digest('hex');
-function setup(fault) {
+function setup(fault,interrupt) {
   const handlers={},entries=new Map(),requests=[],calls=[];
   const self={registration:{scope},clients:{claim(){calls.push('claim');}},
     addEventListener:(kind,callback)=>handlers[kind]=callback};
@@ -29,6 +29,10 @@ function setup(fault) {
     if(typeof key!=='string'||!key.startsWith(url('../'))) throw Error('Unexpected request');
     const local=resolve(root,new URL(key).pathname.slice('/sunskim/'.length));
     expect(local.startsWith(root)).toBeTrue();
+    if(interrupt) {
+      const response=interrupt(key,requests.filter(v=>v===key).length);
+      if(response) return response;
+    }
     const bytes=fault&&key.includes(fault)?Buffer.of(0):readFileSync(local);
     return new Response(bytes,{status:200});
   };
@@ -94,5 +98,30 @@ test('a mismatched download cannot replace an older complete install',async()=>{
   await expect(x.task('install')).rejects.toThrow('changed');
   expect(x.entries.get('sunskim-vesper-live').get('save')).toBe('untouched');
   expect(x.entries.has('sunskim-vesper-'+x.BUILD_ID)).toBeFalse();
+  expect(x.calls).toBeEmpty();
+  expect(x.requests.filter(key=>key.includes('/fleet.bin'))).toHaveLength(1);
+});
+test('a transient gateway error, a dropped request and a broken stream each retry one file',async()=>{
+  const x=setup(null,(key,n)=>{
+    if(n!==1) return;
+    if(key.includes('game.js?')) return new Response('busy',{status:503});
+    if(key.includes('fleet.bin?')) throw new TypeError('network');
+    if(key.includes('game.css?')) return {status:200,clone(){return {async arrayBuffer(){throw Error('dropped');}};}};
+  });
+  await x.task('install');
+  expect(x.requests.length).toBe(x.FILES.length+3);
+  for(const file of ['game.js','fleet.bin','game.css']) {
+    expect(x.requests.filter(key=>key.includes(file+'?'))).toHaveLength(2);
+    const data=await (await x.get('./'+(file==='fleet.bin'?'assets/':'')+file)).arrayBuffer();
+    const expected=read(file==='fleet.bin'?'assets/'+file:file);
+    expect(dig(Buffer.from(data))).toBe(dig(expected));
+  }
+});
+test('a persistent outage cannot promote an incomplete campaign',async()=>{
+  const x=setup(null,key=>key.includes('game.js?')?new Response(null,{status:502}):undefined);
+  x.entries.set('sunskim-vesper-live',new Map());
+  await expect(x.task('install')).rejects.toThrow('Missing campaign file');
+  expect(x.requests.filter(key=>key.includes('game.js?'))).toHaveLength(2);
+  expect([...x.entries.keys()]).toEqual(['sunskim-vesper-live']);
   expect(x.calls).toBeEmpty();
 });

@@ -44,3 +44,62 @@ test('held navigation repeats, a purchase never repeats, and jumping uses the ga
   button(0,0);frame();button(0,1);frame();
   expect(events).toEqual(['confirm','jump']);
 });
+
+test('simultaneous sweep, Menu and direction edges keep unrelated actions usable',()=>{
+  const {p,events,frame,button,gamepad}=fixture();
+  gamepad.axes[1]=-1;
+  button(7,1);button(9,1);frame();
+  expect(events).toEqual(['pause']);
+  p.blockHeld();
+  button(9,0);frame(false);
+  expect(p.held(7)).toBeFalse();
+  expect(events).toEqual(['pause']);
+  button(13,1);frame(false);
+  button(13,0);frame(false);
+  button(0,1);frame(false);
+  expect(events).toEqual(['pause','down','confirm']);
+  p.blockHeld();
+  frame();
+  expect(p.held(0)).toBeFalse();
+  expect(p.held(7)).toBeFalse();
+  button(7,0);frame();
+  button(7,.45);frame();
+  expect(p.held(7)).toBeTrue();
+  expect(p.held(0)).toBeFalse();
+  button(0,0);frame();
+  button(0,1);frame();
+  expect(events.at(-1)).toBe('jump');
+  expect(p.held(0)).toBeTrue();
+});
+
+test('held movement cannot navigate a newly opened panel until centered',()=>{
+  const {p,events,frame,gamepad,button}=fixture();
+  gamepad.axes[1]=.91;
+  frame();
+  p.blockHeld();
+  for(let i=0;i<45;i++) frame(false);
+  expect(events).toEqual([]);
+  gamepad.axes[1]=0;
+  frame(false);
+  gamepad.axes[1]=.91;
+  frame(false);
+  expect(events).toEqual(['down']);
+  gamepad.axes[1]=0;
+  button(1,1);button(0,1);frame(false);
+  expect(events).toEqual(['down','back']);
+  p.blockHeld();
+  p.update(null);
+  expect(p.held(1)).toBeFalse();
+  expect(p.held(0)).toBeFalse();
+});
+
+test('sweep never masks a discrete action with a higher button number',()=>{
+  for(const [i,action] of ['map','pause','boost','remote','scan','garage','build','view'].entries()) {
+    const {button,events,frame,p}=fixture();
+    button(7,.78);button(i+8,1);frame();
+    expect(events).toEqual([action]);
+    expect(p.held(7)).toBeTrue();
+    frame();
+    expect(events.length).toBe(1);
+  }
+});

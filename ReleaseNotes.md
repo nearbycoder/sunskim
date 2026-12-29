@@ -2,15 +2,24 @@
 
 **[Play in your browser](https://nearbycoder.github.io/sunskim/play/)** · **[Download SUNSKIM](https://nearbycoder.github.io/sunskim/#download)** · [Watch the gameplay trailer](https://nearbycoder.github.io/sunskim/assets/sunskim-trailer.mp4)
 
-## 2.0.1 for browsers and portable apps
+## 2.0.2 for browsers and portable apps
 
-The courier's launch light now stays in the scene as a depot crosses the horizon. This removes a repeatable pause from loading new shaders while sweeping past a depot. Campaign balance and save formats are unchanged. Windows Unreal uses its own renderer and stays at 2.0.0.
+- **Touch and mouse** — Menu buttons stay where you pressed them when the control hints change. The touch footer shows how to select and scroll.
+- **Xbox** — Press Menu while holding RT to pause. You can use the D-pad without releasing the trigger. A held stick must return to centre before it can move the menu selection. The Apple adapter keeps short button presses it receives between frames.
+- **Graphics** — The game prepares the conveyor shader during loading to avoid a pause when the first belt comes into view.
+- **Offline play** — A temporary connection failure during installation gets one retry. A file with the wrong checksum still cancels the update and keeps your installed version.
+
+Your campaign, tuning and balance carry forward. Windows Unreal remains on 2.0.0. The [2.0.2 checksums](https://nearbycoder.github.io/sunskim/downloads/2.0.2/SHA256SUMS.txt) cover the current six packages and full-resolution trailer.
+
+## Updating your game
 
 - **Browser** — Finish your current shift, close every SUNSKIM tab and reopen the game online. Wait for **Offline ready** before going offline. The previous version keeps running until you close the last open game.
 - **Portable** — Back up your shift from **Campaign saves**, then get the updated package from the [download page](https://nearbycoder.github.io/sunskim/#download). On Android, update the existing installation so it keeps your data.
 - **Field guide** — Browse [all 72 blueprints](https://nearbycoder.github.io/sunskim/guide/), compare upgrades or choose an exported save to find your next worksite. The guide reads a copy locally. Your save stays on your device.
 
-The [checksums](https://nearbycoder.github.io/sunskim/downloads/2.0.1/SHA256SUMS.txt) cover all six current downloads and the trailer. The [2.0.0 release](https://github.com/nearbycoder/sunskim/releases/tag/v2.0.0) remains available.
+## 2.0.1 for browsers and portable apps
+
+The courier's launch light stays in the scene as a depot crosses the horizon. This removes a repeatable pause from loading new shaders while sweeping past a depot. The [2.0.1 checksums](https://nearbycoder.github.io/sunskim/downloads/2.0.1/SHA256SUMS.txt) and the [original 2.0.0 release](https://github.com/nearbycoder/sunskim/releases/tag/v2.0.0) remain available.
 
 ## 2.0.0 campaign
 

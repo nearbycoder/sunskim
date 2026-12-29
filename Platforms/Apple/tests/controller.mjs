@@ -45,4 +45,45 @@ const win2 = new EventTarget();
 inject({protocol:'sunskim:', host:'game'}, supported, win2);
 win2.__sunskimController(sample);
 assert.equal(supported.getGamepads()[0].vibrationActuator, actuator);
-console.log('PASS standard controller mapping, native fallback and disconnect');
+// Native samples can arrive faster than the WKWebView animation frame.
+// A tap must still have a distinct down and up poll.
+const send = (...buttons) => {
+  const packet = Array(20).fill(0);
+  for (const b of buttons) packet[4 + b] = 1;
+  win.__sunskimController(packet);
+};
+const read = () => nav.getGamepads()[0];
+send();
+read();
+send(7,9);
+send(7);
+send();
+assert.equal(read().buttons[9].pressed, true);
+assert.equal(read().buttons[7].pressed, true);
+assert.equal(read().buttons[7].pressed, false);
+assert.equal(read().buttons[9].pressed, false);
+for(let i=0; i<=30; ++i) {
+  const moved = Array(20).fill(0);
+  moved[0] = i/30;
+  win.__sunskimController(moved);
+}
+assert.equal(read().axes[0], 1);
+for (const value of [.33,.22,.12]) {
+  const partial = Array(20).fill(0);
+  partial[11] = value;
+  win.__sunskimController(partial);
+}
+assert.equal(read().buttons[7].value, .33);
+assert.equal(read().buttons[7].value, .22);
+assert.equal(read().buttons[7].value, .12);
+for(let i=0; i<50; i++) {send(0);send();}
+send(1);
+for(let i=0;i<11;i++) read();
+assert.equal(read().buttons[1].pressed, true);
+send(9);
+send();
+win.__sunskimController(null);
+assert.equal(read(), undefined);
+send();
+assert.equal(read().buttons[9].pressed, false);
+console.log('PASS standard mapping, short taps, stick coalescing, trigger edges, queue bounds and disconnect');

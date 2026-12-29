@@ -117,7 +117,7 @@ def website(folder):
     for item, query in [('guide/index.html','grade=46'), ('guide/reader.js','v=201'),
                         ('guide/guide.css','v=201'), ('guide/guide.js','v=201'),
                         ('site.css','v=201'), ('site.js','v=201'),
-                        ('play/game.js','v=201'), ('play/game.css','v=200')]:
+                        ('play/game.js','v=202'), ('play/game.css','v=202')]:
         url = SITE+item.removesuffix('index.html')+'?'+query
         expected = (folder/item).read_bytes()
         with urlopen(Request(url, headers=HEADERS), timeout=65) as r:

@@ -17,7 +17,11 @@ export function key(value) {
   return `<kbd class="${face?'face '+value:pict?'pad-icon':value.includes('stick')?'stick-key':''}">${pict?icon(pict):value}</kbd>`;
 }
 export function hints(device,menu=false) {
-  if (device==='touch') return '';
+  if (device==='touch') {
+    if(!menu) return '';
+    return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 10a6 6 0 1 1 11-1M9 16V7a1.7 1.7 0 0 1 3.4 0v5l3.2-1 4.4 3v4l-2 4h-8l-5-6q-1-2 1-2Z"/></svg>Tap to select '+
+      '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M6 9l6-6 6 6M6 15l6 6 6-6"/></svg>Swipe to scroll';
+  }
   const pad=device==='pad';
   return key(pad?'A':'Enter')+' Select '+key(pad?'D-pad':'↑ ↓')+' Navigate '+
     (menu?key(pad?'B':'Esc')+' Back':'');

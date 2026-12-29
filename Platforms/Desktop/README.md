@@ -1,4 +1,4 @@
-# SUNSKIM 2.0.1 desktop campaign
+# SUNSKIM 2.0.2 desktop campaign
 
 These two portable builds run the supplied solo web campaign in a native window. The Windows Unreal edition has a separate build and a separate save. The player instructions are in [Linux.txt](Linux.txt) and [Windows.txt](Windows.txt). Each archive includes its instructions and third-party notices.
 
@@ -8,7 +8,7 @@ Use a Windows x64 checkout. The command takes the portable HTML root and the des
 
 ~~~powershell
 & .\.venv\Scripts\python.exe -B Platforms\prepare.py
-& .\.venv\Scripts\python.exe -B Platforms\Desktop\build.py .\BuildLogs\PortableSite .\Release\2.0.1\Downloads
+& .\.venv\Scripts\python.exe -B Platforms\Desktop\build.py .\BuildLogs\PortableSite .\Release\2.0.2\Downloads
 ~~~
 
 The folder passed as the first argument must have this structure.
@@ -40,8 +40,8 @@ The script regenerates the payload and both executables on each run. It keeps pr
 
 | Download | Entry point | Runtime |
 | --- | --- | --- |
-| Sunskim-2.0.1-Linux-x86_64.tar.gz | ./Sunskim | GTK 3 and WebKitGTK 4.1 or an updated 4.0 |
-| Sunskim-2.0.1-Windows-x64.zip | Sunskim.exe | Microsoft Edge WebView2 Evergreen |
+| Sunskim-2.0.2-Linux-x86_64.tar.gz | ./Sunskim | GTK 3 and WebKitGTK 4.1 or an updated 4.0 |
+| Sunskim-2.0.2-Windows-x64.zip | Sunskim.exe | Microsoft Edge WebView2 Evergreen |
 
 Outputs are unsigned. Fixed archive metadata, sorted asset paths and deterministic compiler options make repeated builds with the same inputs and toolchain reproducible. The script prints sizes and SHA-256 digests and rejects downloads of 95 MiB or more.
 
@@ -75,6 +75,6 @@ For a graphical test, [playtest.py](playtest.py) compiles separate launchers wit
 & .\.venv\Scripts\python.exe -B Platforms\Desktop\playtest.py .\BuildLogs\PortableSite
 ~~~
 
-With the 2.0.0 asset set, the Windows WebView2 and Linux WebKitGTK 2.52.6 probes each entered a shift, collected and delivered dust, opened the garage, marked a survey route and reloaded the save. The recovered balances matched the initial deliveries of 327 and 330 credits respectively. Repeating the route with 2.0.1 recovered 326 credits on Windows and 342 on Linux. The Linux tests used an isolated Ubuntu 26.04 environment, Xvfb and llvmpipe.
+With the 2.0.0 asset set, the Windows WebView2 and Linux WebKitGTK 2.52.6 probes each entered a shift, collected and delivered dust, opened the garage, marked a survey route and reloaded the save. The recovered balances matched the initial deliveries of 327 and 330 credits respectively. Repeating the route with 2.0.1 recovered 326 credits on Windows and 342 on Linux. On 2.0.2, Windows recovered 329 credits and Linux recovered 332. The Linux tests used an isolated Ubuntu 26.04 environment, Xvfb and llvmpipe.
 
 These tests do not establish support for every GPU, audio driver, input device or display server. On a new machine, check mouse capture, full screen, resizing and resumption after closing. Try exporting and importing a save through the native file dialogs and cancelling a second export. Verify that project links open separately from the game.

@@ -47,6 +47,16 @@ export class Stage {
     this.arm=4;
     this.resize();
   }
+  async prepareFreight() {
+    // Belt segments use the fleet finish on an instanced mesh. The regular
+    // fleet shader cannot cover that draw when a remote line first appears.
+    const deck=this.base.yard.deck(1);
+    try {
+      await this.renderer.compileAsync(deck,this.camera,this.scene);
+    } finally {
+      deck.dispose();
+    }
+  }
   resize() {
     const w=Math.max(1,this.canvas.clientWidth),h=Math.max(1,this.canvas.clientHeight);
     const limit=this.prefs.scale==='high'?2.8e6:this.prefs.scale==='low'?550000:1.8e6;

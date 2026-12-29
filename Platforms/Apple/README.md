@@ -1,11 +1,11 @@
 # SUNSKIM 2.0 for Apple devices
 
-Both apps run the portable solo campaign in the system WKWebView. The game, models, fonts, textures, audio and license notices travel with the app. The bundle ID is `com.nearbycoder.sunskim`, the version is `2.0.1` and the build number is `201`.
+Both apps run the portable solo campaign in the system WKWebView. The game, models, fonts, textures, audio and license notices travel with the app. The bundle ID is `com.nearbycoder.sunskim`, the version is `2.0.2` and the build number is `202`.
 
 | Download | Target | Signing and installation |
 | --- | --- | --- |
-| `Sunskim-2.0.1-macOS-universal.zip` | macOS 14 or newer, Intel and Apple silicon | Contains `SUNSKIM.app`. The local build has an ad-hoc signature and a resource seal. It lacks Developer ID signing and notarization. Gatekeeper can block a downloaded copy. A local Xcode build is available below. |
-| `Sunskim-2.0.1-iOS-unsigned.ipa` | iOS or iPadOS 17 or newer, arm64 devices | Contains `Payload/SUNSKIM.app`. It has no code signature or provisioning profile. Each player needs personal development signing and a registered device. A website download alone cannot install it. |
+| `Sunskim-2.0.2-macOS-universal.zip` | macOS 14 or newer, Intel and Apple silicon | Contains `SUNSKIM.app`. The local build has an ad-hoc signature and a resource seal. It lacks Developer ID signing and notarization. Gatekeeper can block a downloaded copy. A local Xcode build is available below. |
+| `Sunskim-2.0.2-iOS-unsigned.ipa` | iOS or iPadOS 17 or newer, arm64 devices | Contains `Payload/SUNSKIM.app`. It has no code signature or provisioning profile. Each player needs personal development signing and a registered device. A website download alone cannot install it. |
 
 ## Refresh both downloads on Windows
 
@@ -43,23 +43,23 @@ Use `--platform macos` or `--platform ios` for a single target. An existing Mac 
 
 On a Mac, use your own Apple development team and a device registered to that team. An Apple Development identity with its private key must already be in your Keychain. Use a valid iOS development provisioning profile for that identity and device. A personal team may need its own unique bundle ID. Use the ID covered by your profile consistently to retain the same app container across updates.
 
-The standalone `sign_ios.py` script uses Python 3.9 or newer and Apple's local tools. It does not need the game source or Pillow. Verify the download against the [published SHA-256](https://nearbycoder.github.io/sunskim/downloads/2.0.1/SHA256SUMS.txt). You can pass the expected digest with `--sha256`.
+The standalone `sign_ios.py` script uses Python 3.9 or newer and Apple's local tools. It does not need the game source or Pillow. Verify the download against the [published SHA-256](https://nearbycoder.github.io/sunskim/downloads/2.0.2/SHA256SUMS.txt). You can pass the expected digest with `--sha256`.
 
 ~~~sh
-python3 sign_ios.py Sunskim-2.0.1-iOS-unsigned.ipa \
+python3 sign_ios.py Sunskim-2.0.2-iOS-unsigned.ipa \
   --profile /path/to/your-development.mobileprovision \
   --ios-identity "Apple Development: Your Name (XXXXXXXXXX)" \
   --ios-id com.example.your-sunskim
 ~~~
 
-The script checks the unsigned archive layout, profile expiration, device registration list, bundle ID and signing certificate. It creates a separate `Sunskim-2.0.1-iOS-development.ipa`. To rebuild and sign in one step, pass the same three options to `build.py /path/to/portable-root --xcode --platform ios`. Install the development build with Xcode's Devices and Simulators window on a device covered by your profile. Follow Apple's prompts for device trust and Developer Mode. Development profiles expire and may require a new build. This flow does not provide public distribution, TestFlight or over-the-air installation.
+The script checks the unsigned archive layout, profile expiration, device registration list, bundle ID and signing certificate. It creates a separate `Sunskim-2.0.2-iOS-development.ipa`. To rebuild and sign in one step, pass the same three options to `build.py /path/to/portable-root --xcode --platform ios`. Install the development build with Xcode's Devices and Simulators window on a device covered by your profile. Follow Apple's prompts for device trust and Developer Mode. Development profiles expire and may require a new build. This flow does not provide public distribution, TestFlight or over-the-air installation.
 
 ## Runtime behavior
 
 - The only game entry is `sunskim://game/play/index.html`. In JavaScript, the protocol is `sunskim:` and the hostname is `game`. A URL scheme handler maps exact, decoded paths to a build-time catalog of local resources. It supports GET, HEAD, single byte ranges and media MIME types. It has no HTTP listener, file URL access or script-callable native file bridge.
 - A content security policy restricts scripts, assets and fetches to the local app. Only user-activated project and release links can open the system browser. The Mac sandbox permits user-selected file access. It has no network entitlement.
 - WebKit uses its persistent website data store for IndexedDB and local storage. Switching away from the app signals the game's pause and save handling. The web process can reload the local entry after termination.
-- Standard gamepad input is supplied by GameController, including both sticks, triggers, D-pad, stick clicks, menu and options. The adapter feeds the game's existing input code. Touch, keyboard, mouse, WebGL 2, Web Audio, reduced motion and responsive layouts stay in WebKit. iOS supports portrait and landscape. If the game asks for motion access, only the local main frame can request the system prompt.
+- Standard gamepad input is supplied by GameController, including both sticks, triggers, D-pad, stick clicks, menu and options. The adapter keeps up to 12 pending button changes, so a press and release received between two frames can still reach the game. Stick samples with the same button state replace older positions. Disconnecting drops pending input. Touch, keyboard, mouse, WebGL 2, Web Audio, reduced motion and responsive layouts stay in WebKit. iOS supports portrait and landscape. If the game asks for motion access, only the local main frame can request the system prompt.
 - For saves, use a file input that accepts `.sunskim,.json` and a user-initiated Blob download with a `.sunskim` filename. The Mac open panel and both export paths check a 4 MiB cap and JSON fields `game: "sunskim"` and `version: 2`. On iOS, WebKit presents the system import picker. The game must validate the selected file size and the complete campaign state on both platforms. Exports use private temporary storage, then a Mac save panel or iOS Files picker. No save destination is taken from page text.
 
 ## Verification

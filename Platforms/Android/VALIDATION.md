@@ -5,6 +5,23 @@ offline Android guest. The launch build used the same 82 gameplay files
 checked in the desktop and Apple packages. Its application ID is
 `com.nearbycoder.sunskim`, version 2.0.0, build 20000.
 
+## Updating to 2.0.1
+
+The public APK was installed over 2.0.0 while 1,468 dust was on its way down a 46.4 m conveyor. On the first launch after the update, the belt and unpaid load were present. Exactly 1,468 credits arrived at the relay. The game retained the balance through a cold start in portrait.
+
+A virtual Xbox-compatible pad moved and swept 310 dust, navigated Pause and the Xbox guide and paused on disconnect. An early Menu press about 1.5 seconds after device registration did not appear on screen. Short 90 ms presses worked after registration settled.
+
+The guest imported a browser save with all 14 tools and vehicles available, 1,920 fitted ranks, 39 conveyors and 16 field relays. In portrait the pilot collected core 67, equipped Aurora and swept 6,899 dust. A cold launch restored Aurora with 3,750,068 credits and the same cargo. The offline production browser game accepted the file from Android's picker and collected another 111 dust without changing the balance.
+
+[Unpaid cargo](../../QA/Evidence/PatchDeparting.webp) · [After installation](../../QA/Evidence/PatchResume3.webp) · [Payment](../../QA/Evidence/PatchSettled.webp) · [Xbox handbook](../../QA/Evidence/PatchTapHelp.webp) · [Aurora in portrait](../../QA/Evidence/PatchLateStill.webp) · [Cold start](../../QA/Evidence/PatchColdAurora.webp) · [Transfer counts](../../QA/Evidence/AndroidTransfer.csv)
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Public 2.0.1 APK | `2994f856ee9e325c82472cfee917db9a5c73346a037a6c82df7036d3fc7aa4e2` |
+| Browser save, 1,465,817 bytes | `40345b5549906c64ea23792ad2a0bcb35d1bf083c6775143fdde212c2144dde7` |
+| Android export, 1,466,804 bytes | `087ce5b7633025fd00ef2c7fbfc7275fd32d391ef18a49ef844c153280601038` |
+| Browser export, 1,466,811 bytes | `0e8ba4b67790219faea017d85afee0b28860cd4ec6de1b6f6d8e82ce1e022b40` |
+
 ## Launch build
 
 | Test | Result |

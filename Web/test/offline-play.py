@@ -25,15 +25,18 @@ def release_id(root):
     return re.search(r"const BUILD_ID='([a-f0-9]{20})';", body)[1]
 
 
-def exercise(shell, root, transfer=None, returned=None, previous=None):
+def exercise(shell, root, transfer=None, returned=None, previous=None, inputs=False, transient=False):
     root = root.resolve(strict=True)
     installed = Event()
     fallback = []
     fixture = (HERE / 'offline-play.html').read_bytes()
+    if inputs:
+        fixture = fixture.replace(b'</script>', (HERE / 'input-swap.js').read_bytes() + b'</script>')
     endpoint = '/save-' + secrets.token_hex(24)
     update = Event()
     interrupt = Event()
     failed_assets = []
+    interruptions = []
     if previous:
         previous = previous.resolve(strict=True)
         ids = (release_id(previous), release_id(root))
@@ -103,6 +106,11 @@ def exercise(shell, root, transfer=None, returned=None, previous=None):
                 failed_assets.append(path)
                 return self.reply(200, 'text/javascript', b'// truncated fixture')
             current = previous if previous and not update.is_set() else root
+            if (transient and current == root and not interrupt.is_set()
+                    and self.path.startswith('/sunskim/play/assets/fleet.bin?v=')):
+                interruptions.append(self.path)
+                if len(interruptions) == 1:
+                    return self.reply(503)
             file = (current / path[len('/sunskim/'):]).resolve()
             if file.is_dir():
                 file = file / 'index.html'
@@ -140,6 +148,10 @@ def exercise(shell, root, transfer=None, returned=None, previous=None):
                             if 'SUNTEST PASS' in result:
                                 if not installed.is_set() or any(n!='/sunskim/play/sw.js' for n in fallback):
                                     raise RuntimeError('Worker did not serve content: '+str(fallback))
+                                if transient:
+                                    if len(interruptions) != 2 or interruptions[0] != interruptions[1]:
+                                        raise RuntimeError('Expected one retry of the same versioned model')
+                                    print('SUNTEST CHECKPOINT 503 recovery | one retry of the original model URL')
                                 if previous and (interrupt.is_set() or not failed_assets):
                                     raise RuntimeError('Incomplete upgrade test')
                                 if saved:
@@ -158,7 +170,7 @@ def exercise(shell, root, transfer=None, returned=None, previous=None):
             finally:
                 if p.poll() is None:
                     p.terminate()
-                    p.wait(timeout=15)
+                    p.wait(timeout=45)
                 origin.shutdown()
                 service.join(timeout=5)
 
@@ -167,10 +179,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('shell', type=Path, help='Path to chrome-headless-shell')
     parser.add_argument('--docs', type=Path, default=HERE.parents[1] / 'docs')
+    parser.add_argument('--transient', action='store_true', help='Interrupt a model fetch with a temporary 503')
+    parser.add_argument('--inputs', action='store_true', help='Exercise keyboard, gamepad and touch transitions')
     parser.add_argument('--previous', type=Path, help='Test an old site upgrading to --docs with a failed first attempt')
     parser.add_argument('--transfer', type=Path, help='Optional disposable solo test save, on foot with an empty tank')
     parser.add_argument('--returned', type=Path, help='New file to receive the resumed browser campaign')
     args = parser.parse_args()
     if args.returned and not args.transfer:
         parser.error('--returned requires --transfer')
-    exercise(args.shell.resolve(strict=True), args.docs, args.transfer, args.returned, args.previous)
+    exercise(args.shell.resolve(strict=True), args.docs, args.transfer, args.returned, args.previous, args.inputs, args.transient)

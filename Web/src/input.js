@@ -23,18 +23,25 @@ export class Pad {
     this.prefs=prefs;
     this.buttons=[];
     this.x=this.y=this.yaw=this.pitch=0;
-    this.dir='';
     this.index=-1;
-    this.suppress=false;
+    this.blockHeld();
   }
+  // A held control must not carry an action across a screen change. Other
+  // buttons are still available, even while a sweep trigger remains down.
+  blockHeld() {
+    this.blocked=this.buttons.slice();
+    this.centerStick=Math.hypot(this.x,this.y)>.48;
+    this.dir='';
+    this.wait=0;
+  }
+  held(i) {return !!this.buttons[i]&&!this.blocked[i];}
   update(p,live,dt,send,active) {
     if (!p) {
       if (this.index!==-1) {
         this.index=-1;
         this.x=this.y=this.yaw=this.pitch=0;
         this.buttons=[];
-        this.dir='';
-        this.suppress=false;
+        this.blockHeld();
       }
       return;
     }
@@ -43,27 +50,32 @@ export class Pad {
     const now=Array.from({length:16},(_,i)=>{
       const b=p.buttons[i];
       if (!b) return false;
-      return (i===6||i===7) && b.value!==undefined?b.value>(prev[i]?.16:.29):!!b.pressed;
+      const analog=(i===6||i===7)&&b.value!==undefined;
+      return analog?b.value>(prev[i] ? .16 : .29):!!b.pressed;
     });
     this.buttons=now;
+    for(let i=0;i<this.blocked.length;i++) if(!now[i]) this.blocked[i]=false;
     const zone=this.prefs.deadzone??.16;
     const curve={linear:1,soft:1.42,fine:1.84}[this.prefs.curve]||1.42;
     const [x,y]=stick(p.axes[0],-p.axes[1],zone,1.09);
     const [look,tilt]=stick(p.axes[2],-p.axes[3],zone,curve);
-    const newKey=now.findIndex((b,i)=>b&&!prev[i]);
-    if (newKey>=0 || Math.hypot(x,y)>.12 || Math.hypot(look,tilt)>.11) active(newKey>=0);
+    const pressed=i=>now[i]&&!prev[i];
+    const any=now.some((_,i)=>pressed(i));
+    if (any || Math.hypot(x,y)>.12 || Math.hypot(look,tilt)>.11) active(any);
     this.x=x;this.y=y;this.yaw=look;this.pitch=tilt;
-    if (this.suppress) {
-      this.suppress=now.some(Boolean);
-      return;
-    }
+    if(this.centerStick&&Math.hypot(x,y)<.35) this.centerStick=false;
+    // Polling may report multiple edges together. Prioritize Menu, then
+    // Back over Confirm. Analog triggers should not mask a discrete action.
     const set=live?padKeys:padMenu;
-    if (newKey>=0 && set[newKey]) {
-      send(set[newKey]);
+    const action=pressed(9)?'pause':!live&&(pressed(1)||pressed(8))?'back':
+      set.find((cmd,i)=>cmd&&pressed(i));
+    if (action) {
+      send(action);
       return;
     }
     if (!live) {
-      const dir=now[12]||y>.55?'up':now[13]||y<-.55?'down':now[14]||x<-.57?'left':now[15]||x>.57?'right':'';
+      const dir=this.held(12)?'up':this.held(13)?'down':this.held(14)?'left':this.held(15)?'right':
+        this.centerStick?'':y>.55?'up':y<-.55?'down':x<-.57?'left':x>.57?'right':'';
       this.wait-=dt;
       if (dir && (this.dir!==dir || this.wait<=0)) {
         send(dir);
@@ -105,8 +117,7 @@ export class Controls {
     this.thumb.style.transform='';
     this.stick.style.left=this.stick.style.top='';
     if (cancelToggles) this.auto=this.run=false;
-    this.pad.suppress=this.pad.buttons.some(Boolean);
-    this.pad.dir='';
+    this.pad.blockHeld();
     for (const el of document.querySelectorAll('.pressed')) el.classList.remove('pressed');
   }
   lock() {
@@ -272,7 +283,7 @@ export class Controls {
   vibrate(ms=105,power=.34) {
     if(!this.prefs.rumble||this.device!=='pad') return;
     try {
-      const a=navigator.getGamepads?.()[this.pad.index]?.vibrationActuator;
+      const a=this.currentPad?.vibrationActuator;
       a?.playEffect?.('dual-rumble',{duration:ms,strongMagnitude:power*.62,weakMagnitude:power,startDelay:0})?.catch(()=>{});
     } catch {}
   }
@@ -282,6 +293,8 @@ export class Controls {
       const all=navigator.getGamepads?.();
       if (all) pad=all[this.pad.index]||Array.from(all).find(p=>p?.connected && p.mapping==='standard');
     } catch {}
+    // A second getGamepads() for rumble would consume a queued mobile tap.
+    this.currentPad=pad;
     this.pad.update(pad,this.api.live(),dt,a=>this.command(a),pressed=>{
       if(pressed||this.device!=='pad') this.api.audio();
       this.modality('pad');
@@ -294,9 +307,9 @@ export class Controls {
     const y=clamp(k('KeyW')-k('KeyS')+this.ty+pad.y,-1,1);
     const yaw=(this.dx+dt*(pad.yaw*3.46+(k('ArrowRight')-k('ArrowLeft'))*2.55))*this.prefs.sensitivity;
     const pitch=(this.dy+dt*(pad.pitch*2.57+(k('ArrowUp')-k('ArrowDown'))*1.8))*this.prefs.sensitivity*(this.prefs.invert?-1:1);
-    const hold=!!(k('Space')||this.jumpId!==null||(!pad.suppress&&pad.buttons[0]));
+    const hold=!!(k('Space')||this.jumpId!==null||pad.held(0));
     const run=!!(this.run||k('ShiftLeft')||k('ShiftRight'));
-    const fire=!!(this.auto||this.mouse||k('KeyZ')||(!pad.suppress&&pad.buttons[7]));
+    const fire=!!(this.auto||this.mouse||k('KeyZ')||pad.held(7));
     const jump=this.jump;
     this.dx=this.dy=0;
     this.jump=false;

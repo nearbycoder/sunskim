@@ -424,6 +424,7 @@ async function init() {
   updateFinish();
   stage=new Stage(canvas,art,prefs);
   stage.draw(game,.001);
+  await stage.prepareFreight();
   $('.start').disabled=false;
   updateTitle();
   if(device==='pad'&&screen==='title') focusItem($('.start'));

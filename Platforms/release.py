@@ -18,7 +18,7 @@ from Desktop.build import prepare_entry
 from prepare import contents, inputs, ROOT, DOCS
 
 
-VERSION = '2.0.1'
+VERSION = '2.0.2'
 NATIVE_VERSION = '2.0.0'
 RELEASE_KEYS = {'unreal', 'trailer'}
 DEST = ROOT / 'Release' / VERSION / 'Downloads'

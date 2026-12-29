@@ -51,15 +51,17 @@ The gameplay driver exercises the actual movement, navigation, cargo and save co
 bun Web/simulation/drive.mjs 72 22 BuildLogs/mixed-22.json mixed
 ~~~
 
-The following optional checks use Python 3.12 and a standalone Chrome Headless Shell executable. Both create disposable profiles. The offline test boots the minified release, installs the service worker and cuts off access to the game origin during reload.
+The following optional checks use Python 3.12 and a standalone Chrome Headless Shell executable. Each check creates a disposable profile. The offline test boots the minified release, installs the service worker and cuts off access to the game origin during reload.
 
 ~~~sh
 python Web/test/loopback.py /path/to/chrome-headless-shell --case all
-python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs
+python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs --transient --inputs
 python Web/test/endurance.py /path/to/chrome-headless-shell BuildLogs/quick.json --fast
 ~~~
 
 To test a version change, add `--previous path/to/older/docs` to the offline command. Use a previous release with a different game bundle and worker. The fixture makes a delivery, interrupts the update with a damaged file, verifies recovery and installs the intact release. It closes the old game, takes the server offline and continues from the saved balance.
+
+With `--transient`, the test interrupts one model download with an HTTP 503 and requires one retry. With `--inputs`, it checks menu targets through input changes at 11 viewport sizes and opens the Xbox help screen while testing overlapping inputs.
 
 The offline test also verifies cancellation and invalid imports. For a device round trip pass `--transfer example.sunskim --returned updated.sunskim` to [offline-play.py](test/offline-play.py). Use a disposable test save on foot, with an empty tank, no active shipments and fresh dust to the right. The harness loads that file, sweeps another strip and writes the return file to a new path.
 
@@ -83,6 +85,12 @@ python Web/test/field-guide.py C:\path\to\chrome-headless-shell.exe --docs docs 
 
 Omit `--check` to regenerate the counts. Run `python Web/guide/art.py` to render the five guide cutouts using the original models. Rebuild the scripts with `bun Web/build.mjs`. The [guide test](test/field-guide.html) exercises both save formats, damaged files, all blueprints, search, tuning and 11 layout widths in a temporary profile.
 
+[The frame pacing test](test/frame-pacing.py) takes the minified game and the grade 60 fixture through all 14 tools and vehicles. It records animation callback intervals, collected dust, graphics backend, viewport and buffer size at the end of each pass. The readings exclude startup and file import. They do not measure display latency. Use a new output path under `BuildLogs`. Add `--sample-gpu` to sample overall GPU use with NVIDIA's command-line utility.
+
+~~~sh
+python Web/test/frame-pacing.py /path/to/chrome-headless-shell --docs docs --output BuildLogs/Frames.json
+~~~
+
 ### Assets and downloads
 
 Normal builds use the checked-in pack. To regenerate the original assets install the [art requirements](../Art/requirements.txt), Brotli and FFmpeg. Rebuild the three extra sound cues first. The optional `--campaign`, `--portrait` and `--controls` arguments to `assets.py` accept directories of Unreal screenshots.
@@ -99,6 +107,6 @@ python Platforms/prepare.py
 
 ## Publication
 
-The [Pages deployment guide](../Platforms/Pages/README.md) covers both the public site and a fully static mirror. Use `Platforms/Pages/tree.py` to combine the committed website with the current portable downloads and SHA-256 list. Publishing only `HEAD:docs` would remove those six files.
+The [Pages deployment guide](../Platforms/Pages/README.md) covers both the public site and a fully static mirror. Use `Platforms/Pages/tree.py` to combine the committed website with the current portable downloads and SHA-256 list. Publishing only `HEAD:docs` would remove the current and archived downloads.
 
 Verify the published game, cache manifest and downloads without account cookies using `python Platforms/Pages/verify_public.py BuildLogs/PublishedCheck`. Supply a fresh directory for each run. The service worker checks each content digest, so a partially propagated update may need a reload after the site cache refreshes.

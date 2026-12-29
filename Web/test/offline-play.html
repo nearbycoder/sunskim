@@ -192,6 +192,7 @@ async function run() {
   assert(live.length===1&&live[0]===(builds?'sunskim-vesper-'+builds[1]:keys[0]),'Wrong offline build');
   click('.start');
   await until(()=>screenIs('game')&&number('credits')===cargo,'restoring credits');
+  if(typeof inputSwap==='function') await inputSwap();
   press('KeyM');
   for(let i=0;i<6;i++) {
     click('[data-act="region:'+i+'"]');

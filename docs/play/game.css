@@ -154,7 +154,10 @@ h2{font:italic 900 clamp(34px,3.36vw,56px)/1 Barlow,Arial,sans-serif;letter-spac
 #contents p{font-size:17px;color:#d4e5f2;line-height:1.45;text-wrap:pretty}
 #contents p+p,#contents .footnote{margin-top:18px}
 #contents .footnote{color:var(--muted);font-size:15px}
-#menu-hints{margin:0 var(--space) 0;padding:15px 0 20px;border-top:1px solid var(--hair);font-size:14px;flex-shrink:0}
+/* Keep the panel anchored when a tap changes the input prompts. */
+#menu-hints{margin:0 var(--space) 0;padding:15px 0 20px;border-top:1px solid var(--hair);font-size:14px;flex-shrink:0;line-height:1.65;white-space:nowrap}
+#menu-hints svg{width:1.42em;height:1.42em;stroke-linecap:round;stroke-linejoin:round;color:var(--mint)}
+#menu-hints svg:not(:first-child){margin-left:12px}
 .hints:empty{display:none}
 .list,.offers,.guide{display:grid;gap:10px}
 .list button,.list .button,.offer,.switch-page{justify-content:start;padding:16px 18px;min-height:52px;font-size:18px;text-align:left;border-color:#d6edff1a;gap:14px;white-space:normal}

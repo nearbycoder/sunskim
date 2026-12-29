@@ -22,7 +22,7 @@ def contents(name):
         # Web manifests and service workers are exclusively for the installed PWA.
         data=re.sub(rb'<link rel="manifest"[^>]+>\s*',b'',data)
         data=data.replace(b'https://nearbycoder.github.io/sunskim/#download', b'https://nearbycoder.github.io/sunskim/')
-        data=data.replace(b'./game.css?v=200',b'./game.css').replace(b'./game.js?v=201',b'./game.js')
+        data=re.sub(rb'(\./game\.(?:css|js))\?v=\d+(?=")', rb'\1', data)
     return data
 
 def prepare(out):

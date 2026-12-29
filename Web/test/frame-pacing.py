@@ -4,6 +4,7 @@ Run bun Web/test/late-game.mjs first. Use an isolated Chrome Headless Shell
 and report the returned renderer and the drawing buffer, not just the window.
 """
 from argparse import ArgumentParser
+from hashlib import sha256
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from contextlib import contextmanager
 import json
@@ -31,6 +32,8 @@ def exercise(shell, docs, size, seconds):
         shutil.copytree(docs, site/'sunskim')
         shutil.copyfile(HERE/'frame-pacing.html', site/'frame-pacing.html')
         shutil.copyfile(LOGS/'FleetTest.sunskim', site/'test-save')
+        sources = {'gameSha256': sha256((site/'sunskim/play/game.js').read_bytes()).hexdigest(),
+                   'saveSha256': sha256((site/'test-save').read_bytes()).hexdigest()}
 
         class Origin(SimpleHTTPRequestHandler):
             extensions_map = {**SimpleHTTPRequestHandler.extensions_map, '.js':'text/javascript',
@@ -78,7 +81,7 @@ def exercise(shell, docs, size, seconds):
                             if 'SUNTEST FAIL' in msg:
                                 raise RuntimeError(msg)
                             if 'SUNTEST PASS' in msg and len(received)==1:
-                                return received[0]
+                                return {**received[0], **sources}
                         time.sleep(.25)
                     raise RuntimeError('No result. '+str(lines[-5:]))
                 finally:

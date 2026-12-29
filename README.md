@@ -20,7 +20,7 @@ SUNSKIM is an original game. The Windows edition uses Unreal Engine 5.9. The ful
 | [Android](Platforms/Android/README.md) | Install the signed APK on Android 8.0+ with OpenGL ES 3.0 and a current WebGL 2 WebView. | Solo |
 | [iPhone and iPad](Platforms/Apple/README.md#sign-the-downloaded-ipa-for-your-own-device) | Open the game in Safari and use Share → Add to Home Screen. The separate iOS 17+ IPA is unsigned and needs personal signing on a Mac. | Solo in the IPA |
 
-The [current patch](ReleaseNotes.md) is 2.0.1 for the browser and portable apps. It fixes a pause when sweeping past a depot. Windows Unreal remains on 2.0.0.
+The [current patch](ReleaseNotes.md) is 2.0.2 for the browser and portable apps. It keeps buttons in place when you switch controls, lets you pause while holding RT and prepares the conveyor graphics during loading. Windows Unreal remains on 2.0.0.
 
 All six [downloads and checksums](https://nearbycoder.github.io/sunskim/#download) are free. The browser and portable apps can exchange `.sunskim` files via **Campaign saves**. Export a backup before clearing site data or removing an app. The Unreal edition has its own terrain and saves in `%LOCALAPPDATA%\Sunskim\Saved\SaveGames\Vesper2.sun`. Keep the entire folder when moving to another PC. Version 2 leaves your [original moon](https://github.com/nearbycoder/sunskim/releases/tag/v1.0.0) in its own save slot.
 

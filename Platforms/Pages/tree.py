@@ -15,6 +15,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from release import DEST, INVENTORY, PAGE_FILES, PREFIX, ROOT, asset_url, published_files, require
 
 
+# Keep versioned links from the previous site usable. This is the published
+# downloads/2.0.1 tree, fetched with the gh-pages branch.
+ARCHIVE = {'downloads/2.0.1/': 'f052fb506a5beb28637203cf50272ebbaf95136b'}
+
+
 def tree(downloads, reuse=False):
     env = os.environ.copy()
 
@@ -32,6 +37,10 @@ def tree(downloads, reuse=False):
     with tempfile.TemporaryDirectory(prefix='sunskim-pages-') as temp:
         env['GIT_INDEX_FILE'] = str(Path(temp)/'index')
         git('read-tree', 'HEAD:docs')
+        allowed = {PREFIX+n for n in PAGE_FILES}
+        for prefix, subtree in ARCHIVE.items():
+            git('read-tree', '--prefix='+prefix, subtree)
+            allowed.update(prefix+n for n in git('ls-tree','-r','--name-only',subtree).decode().splitlines())
         for name in sorted(PAGE_FILES):
             dest = PREFIX + name
             item = inventory[name]
@@ -48,7 +57,7 @@ def tree(downloads, reuse=False):
             git('update-index', '--add', '--cacheinfo', '100644,'+blob+','+dest)
         result = git('write-tree').decode('ascii').strip()
     changed = git('diff-tree', '--no-renames', '-r', '--name-only', '-z', 'HEAD:docs', result)
-    require(set(changed.decode('utf-8').rstrip('\0').split('\0')) == {PREFIX+n for n in PAGE_FILES},
+    require(set(changed.decode('utf-8').rstrip('\0').split('\0')) == allowed,
             'Unexpected files in deployment')
     return result
 

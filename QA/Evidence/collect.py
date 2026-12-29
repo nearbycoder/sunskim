@@ -283,8 +283,154 @@ def endurance(path, base, require_wall):
     summary['wallSeconds']=summary.pop('seconds')
     summary['simulatedSeconds']=summary.pop('elapsed')
     summary['sourceChangesSinceStart']=changed
+    if require_wall:
+        cols = ['grade','minutes','time','clean','kit','shipments','beltLoads','ranks','core']
+        rows = [{k:r[k] for k in cols} for r in data['records']]
+        check(all(re.fullmatch('[a-zA-Z ]+',r['kit']) for r in rows), 'Bad kit name')
+        table(base+'Grades.csv',rows)
     table(base+'Samples.csv',samples)
     emit(base+'.json',json.dumps(summary,indent=2))
+
+
+def fields(line, columns):
+    """Only allow known numeric fields into public evidence."""
+    tokens = line.strip().split()
+    required = columns.split()
+    check(len(tokens)==len(required), 'Incomplete record')
+    row = {}
+    for k,token in zip(required,tokens):
+        name, value = token.split('=')
+        check(name==k and re.fullmatch(r'\d+(?:\.\d+)?',value),'Unexpected '+k+' value')
+        row[k] = float(value) if '.' in value else int(value)
+    return row
+
+
+def shift_markers(text):
+    levels = [fields('grade='+line, 'grade period elapsed wall active restored ranks trips lines relays')
+              for line in re.findall(r'SUNTEST LIVE grade=(.*)',text)]
+    samples = [fields(line,'time wall active grade cleaned saves reopens frames rssMiB')
+               for line in re.findall(r'SUNTEST LIVE sample (.*)',text)]
+    last = elapsed = 0
+    for i,row in enumerate(levels,1):
+        check(row['grade']==i and row['ranks']<=32*i+1 and row['restored']>last,'Unexpected grade')
+        check(row['wall']+.25>=row['elapsed']>=row['active']>=420*i-.25,'Throughput limit')
+        check(abs(row['elapsed']-elapsed-row['period'])<.003,'Grade clock mismatch')
+        last,elapsed = row['restored'],row['elapsed']
+    for a,b in zip(samples,samples[1:]):
+        check(all(b[k]>=a[k] for k in a if k!='rssMiB'),'Checkpoint regression')
+        check(299<b['time']-a['time']<301 and b['active']<=b['time']<=b['wall']+.25,
+              'Missing sample or invalid clock')
+    return levels,samples
+
+
+def unreal_endurance(label):
+    text = log(label)
+    check('SUNTEST LIVE start total=18312665 cap=16 smoke=0' in text,'Wrong test configuration')
+    levels,samples = shift_markers(text)
+    result, = extract('SUNTEST END failures=0 endurance=complete (.*)',text)
+    final = fields(result, 'frames elapsed wall active cleaned total grades cadence ranks trips local belt remote '
+                           'lines relays saves reopens tools rigs shipped carried transit polished')
+    check(len(levels)==final['grades']==72 and final['ranks']==2304,'Missing grades or tuning')
+    check(len(samples)>90 and 0<=final['elapsed']-samples[-1]['time']<=305,'Missing timing checkpoints')
+    check(final['wall']+.25>=final['elapsed']>=final['active']>=28800,'Short shift')
+    check(final['cleaned']==final['total']==18312665==levels[-1]['restored']
+          and sum(final[k] for k in ['shipped','carried','transit','polished'])==final['total'],'Lost cargo')
+    check(final['tools']==255 and final['rigs']==127,'Not all equipment worked')
+    check(min(final[k] for k in ['local','belt','remote'])>0,'Delivery coverage')
+    check(final['reopens']>=12 and final['saves']>1200,'Insufficient persistence coverage')
+    periods = [row['period'] for row in levels]
+    gaps = [round(row['wall']-(levels[i-1]['wall'] if i else 0),3) for i,row in enumerate(levels)]
+    check(sum(300<=p<=600 for p in periods)==final['cadence'],'Cadence mismatch')
+    for row,delta in zip(levels,gaps):
+        row['wallInterval'] = delta
+    summary = dict(engine='Unreal',resolution='960x540',frameCap=16,realtime=True,
+                   **final,wallMinSeconds=min(gaps),wallMaxSeconds=max(gaps),
+                   wallMeanSeconds=round(statistics.mean(gaps),3),wallWithinTarget=sum(300<=p<=600 for p in gaps),
+                   minGradeSeconds=min(periods),maxGradeSeconds=max(periods),
+                   minSampleMiB=min(s['rssMiB'] for s in samples),maxSampleMiB=max(s['rssMiB'] for s in samples))
+    table('WallClockUnrealGrades.csv',levels)
+    table('WallClockUnrealSamples.csv',samples)
+    emit('WallClockUnreal.json',json.dumps(summary,indent=2))
+    for name in ['MovingDust','Shift36','Shift60','Restored']:
+        picture(QA/label/(name+'.png'),'Live'+name)
+    print('PASS Unreal endurance',summary)
+
+
+def android_update():
+    # Re-read just this generated campaign's numeric history. No raw saves or
+    # device logs belong in a release or the evidence directory.
+    guest = LOGS/'AndroidV2'
+    uploads = [('Browser', LOGS/'FleetTest.sunskim'), ('Android', guest/'ReturnedAurora.sunskim'),
+               ('Browser', guest/'FleetOnWeb.sunskim')]
+    rows = []
+    for source,path in uploads:
+        raw = path.read_bytes()
+        data = json.loads(raw)
+        check(data['game']=='sunskim' and data['version']==2, 'Unknown save kind')
+        d = data['data']
+        check(len(d['lines'])==39 and len(d['relays'])==16 and not d['packets'], 'Freight changed')
+        check(d['sent']+d['load']==d['cleaned'] and d['sent']==13234392, 'Transfer lost cargo')
+        check(sum(d['ranks'])==1920 and d['grade']==60 and d['trips']==226, 'Transfer changed rank')
+        stats = {k:d[k] for k in ('grade','cleaned','sent','load','credits','trips','vehicle')}
+        stats.update(ranks=sum(d['ranks']), cores=sum(d['found']), conveyors=len(d['lines']), relays=len(d['relays']))
+        check(all(type(v) is int and v>=0 for v in stats.values()), 'Unexpected transfer statistic')
+        rows.append(dict(source=source,bytes=len(raw),**stats))
+    check([r['load'] for r in rows]==[0,6899,7010] and [r['vehicle'] for r in rows]==[0,6,6], 'Unexpected cargo')
+    check([r['cores'] for r in rows]==[66,67,67] and [r['credits'] for r in rows]==[3737568,3750068,3750068],
+          'Core collection was not preserved')
+    table('AndroidTransfer.csv',rows)
+    for name in ['Departing','Resume3','Settled','TapHelp','LateStill','ColdAurora']:
+        picture(guest/'Guest'/('Patch'+name+'.png'),'Patch'+name)
+    print('PASS Android 2.0.1 transfer', len(rows), 'states')
+
+
+def browser_frames(paths):
+    from runpy import run_path
+    metrics = run_path(str(ROOT/'Web/test/frame-pacing.py'))['metrics']
+    runs,stages = [],[]
+    hashes = {'2.0.0':'501cea8aeb20fba578d195d63199b21e36821b9d48e08a73354a4e3f37adad85',
+              '2.0.1':'06ee8fbd185d4cb287dbc9bcee0cf58ad2e458507bbba81a488078a9915b13ff',
+              '2.0.2':'41366adf3c19c01cb8a703bf47978f3361c706315dd8fbc8fdb03a6746099713'}
+    for index,path in enumerate(paths,1):
+        data = json.loads(read(path))
+        # The earliest runs predate the bundle fingerprint in frame-pacing.py.
+        if re.fullmatch(r'V2PublicFrames[1-5]', path.stem):
+            version = '2.0.0'
+        elif re.fullmatch(r'V2Lamps[1-3]|V201GuestFrames[1-2]', path.stem):
+            version = '2.0.1'
+        else:
+            version = next((v for v,h in hashes.items() if h == data.get('gameSha256')), None)
+        check(version and ('gameSha256' not in data or hashes[version]==data['gameSha256']), 'Unrecognized game')
+        if 'gameSha256' in data:
+            check(data['saveSha256']=='40345b5549906c64ea23792ad2a0bcb35d1bf083c6775143fdde212c2144dde7',
+                  'Unexpected benchmark fixture')
+        check(data['initial']==dict(grade=60,lines=39,relays=16,restored=13234392),'Different initial route')
+        check(len(data['phases'])==14 and data['initial']['grade']==60 and data['initial']['lines']>=25,
+              'Incomplete fleet benchmark')
+        check(len({p['tool'] for p in data['phases']})==14,'Missing equipment')
+        check('RTX 4080' in data['renderer'] and 'Direct3D11' in data['renderer'], 'Update GPU description')
+        intervals, resolutions = [],[]
+        for p in data['phases']:
+            check(p['cargo']>0 and re.fullmatch('[a-zA-Z ]+',p['tool']),'Unexpected equipment')
+            check(all(type(t) is int and t>=0 for t in p['intervals']),'Invalid measurements')
+            frames = metrics(p['intervals'])
+            check(frames==p['metrics'],'Phase summary mismatch')
+            intervals.extend(p['intervals'])
+            w,h = p['bufferWidth'],p['bufferHeight']
+            resolutions.append((w,h))
+            stages.append(dict(run=index,version=version,gear=p['tool'],bufferWidth=w,bufferHeight=h,dust=p['cargo'],**frames))
+        summary = metrics(intervals)
+        check(summary==data['summary'],'Run summary mismatch')
+        gpu = data.get('gpu',[])
+        smallest, largest = min(resolutions),max(resolutions)
+        runs.append(dict(run=index,version=version,width=data['width'],height=data['height'],
+                         minEndBuffer='%dx%d'%smallest,maxEndBuffer='%dx%d'%largest,
+                         baselineGpuPct=gpu[0]['percent'] if gpu else '',
+                         meanGpuPct=round(statistics.mean(r['percent'] for r in gpu),1) if gpu else '',
+                         **summary))
+    table('BrowserFrames.csv',runs)
+    table('BrowserEquipment.csv',stages)
+    print('PASS',len(runs),'browser timing runs with',len(stages),'loadouts')
 
 
 def main():
@@ -295,6 +441,9 @@ def main():
     parser.add_argument('--fast',type=Path,default=LOGS/'V2LiveFast01.json')
     parser.add_argument('--mixed',type=Path)
     parser.add_argument('--freight',type=Path)
+    parser.add_argument('--android-update', action='store_true', help='Compare the grade 60 mobile exports')
+    parser.add_argument('--native',help='Completed SolarEndurance label')
+    parser.add_argument('--frames',nargs='+',type=Path,help='Browser performance data in run order')
     args=parser.parse_args()
     p=args.prefix
     report={'layouts':screens(p),'unreal':native_journeys(p),'web':web_journeys(args.web_prefix),
@@ -305,6 +454,12 @@ def main():
         endurance(args.mixed,'WallClockMixed',True)
     if args.freight:
         endurance(args.freight,'WallClockFreight',True)
+    if args.android_update:
+        android_update()
+    if args.native:
+        unreal_endurance(args.native)
+    if args.frames:
+        browser_frames(args.frames)
     emit('Results.json',json.dumps(report,indent=2))
     print('PASS',report['layouts'])
     for group in ['unreal','web']:

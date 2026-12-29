@@ -4,9 +4,9 @@ The public site serves five portable downloads and the SHA-256 list from GitHub 
 
 ## Official site
 
-Put the five portable builds, unchanged Unreal ZIP and gameplay video in `Release/2.0.1/Downloads`. Run `python Platforms/release.py --write` from the root. Review the homepage, [file sizes and SHA-256 hashes](downloads.json), and the resulting `SHA256SUMS.txt`. Commit the source files including the updated inventory and site. Keep package binaries out of the main branch.
+Put the five portable builds, unchanged Unreal ZIP and gameplay video in `Release/2.0.2/Downloads`. Run `python Platforms/release.py --write` from the root. Review the homepage, [file sizes and SHA-256 hashes](downloads.json), and the resulting `SHA256SUMS.txt`. Commit the source files including the updated inventory and site. Keep package binaries out of the main branch.
 
-[tree.py](tree.py) combines the committed site with six checked files using a temporary Git index. It prints a tree ID and leaves the checkout and branch refs alone. To publish a website-only change, fetch the current Pages branch and add `--reuse` to the tree command. It will recheck the remote files against the committed inventory.
+[tree.py](tree.py) combines the committed site with six checked files using a temporary Git index. It also preserves the previous 2.0.1 downloads under their original URLs using a pinned subtree from the published branch. Fetch `gh-pages` with full history so Git has those objects. The script prints a tree ID and leaves the checkout and branch refs alone. To publish a website-only change, fetch the current Pages branch and add `--reuse` to the tree command. It will recheck the remote files against the committed inventory.
 
 ~~~powershell
 git fetch origin gh-pages
@@ -42,7 +42,7 @@ The Windows Unreal ZIP exceeds the individual object limit. The script splits it
 The isolated test checks the progress UI, a cancelled download, a corrupted second part, a transient error on the third part, the file stream and the Blob. It compares both complete outputs with the original ZIP digest. File picker tests use a test double. The underlying archive can also be verified directly.
 
 ~~~powershell
-7z.exe t BuildLogs\StaticRelease\downloads\2.0.1\windows\Sunskim-2.0.0-Windows-UE5.9-x64.zip.001
+7z.exe t BuildLogs\StaticRelease\downloads\2.0.2\windows\Sunskim-2.0.0-Windows-UE5.9-x64.zip.001
 ~~~
 
 ### Publish the mirror
