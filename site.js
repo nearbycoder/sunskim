@@ -87,7 +87,7 @@ movie.addEventListener('close', () => {
   video.pause();
   video.currentTime = 0;
 });
-for (const dialog of [movie, viewer]) {
+for (const dialog of [movie, viewer, $('#showroom')]) {
   $('.close', dialog).addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', e => {
     if (e.target !== dialog) return;
@@ -98,9 +98,9 @@ for (const dialog of [movie, viewer]) {
 }
 
 const schemes = {
-  keys: ['WASD + mouse','Hold left click','Right click','Space','H','E','Q','R'],
-  pad: ['Left + right sticks','Hold RT','LT','A','B','X','Y','D-pad down'],
-  touch: ['Drag pad + swipe','Tap brush','Tap brush again to stop','Chevrons','House','Arrow','Store','Vehicle']
+  keys: ['WASD + mouse','Hold left click','Right click','Space','H','E','Q','R','G','F'],
+  pad: ['Left + right sticks','Hold RT','LT','A','B','X','Y','D-pad down','D-pad left','D-pad up'],
+  touch: ['Drag pad + swipe','Tap brush','Tap brush again to stop','Chevrons','House','Arrow','Store','Vehicle','Antenna','Radar']
 };
 const hints = {
   keys: 'Mouse and keyboard prompts appear as soon as you use them.',
@@ -108,7 +108,7 @@ const hints = {
   touch: 'Drag to move and swipe to aim. Swap sides in Settings for left-handed play.'
 };
 const colors = {A:'#7cea83', B:'#ff7d75', X:'#7ec8ff', Y:'#ffcf55'};
-const tabs = all('[role=tab]');
+const tabs = all('.mapping [role=tab]');
 function selectTab(target) {
   const name = target.id;
   for (const tab of tabs) {
@@ -140,3 +140,86 @@ tabs.forEach((tab,i) => {
     next.focus();
   });
 });
+
+const types=all('.hangar [role=tab]');
+const list=$('#catalog');
+const selected={vehicles:'combine',tools:'tool0'};
+function chooseKit(name,button) {
+  const kit=sunskimKits[name].find(k=>k.img===button.dataset.item);
+  selected[name]=kit.img;
+  for(const item of list.children) item.setAttribute('aria-pressed',String(item===button));
+  $('#kit-name').textContent=kit.name;
+  $('#kit-text').textContent=kit.copy;
+  $('#kit-grade').textContent=kit.grade?'Grade '+kit.grade:'Starting equipment';
+  $('#kit-span').textContent=kit.span;
+  $('#kit-stat').textContent=name==='vehicles'?'Base speed':'Reach';
+  $('#kit-value').textContent=kit.value;
+  const img=$('#kit-image');
+  img.alt=kit.name;
+  img.src='./assets/'+kit.img+'.webp';
+}
+function chooseType(tab) {
+  for(const t of types) {
+    t.setAttribute('aria-selected',String(t===tab));
+    t.tabIndex=t===tab?0:-1;
+  }
+  const name=tab.id;
+  $('#equipment').setAttribute('aria-labelledby',name);
+  list.replaceChildren();
+  for(const k of sunskimKits[name]) {
+    const button=document.createElement('button');
+    button.type='button';button.dataset.item=k.img;
+    const img=document.createElement('img');
+    img.alt='';img.loading='lazy';img.src='./assets/'+k.img+'.webp';
+    button.append(img,document.createTextNode(k.name));
+    button.addEventListener('click',()=>chooseKit(name,button));
+    list.appendChild(button);
+  }
+  chooseKit(name,list.querySelector('[data-item="'+selected[name]+'"]'));
+}
+function directions(event,items) {
+  const i=items.indexOf(event.target.closest('button'));
+  if(i<0) return;
+  const index={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:items.length-1}[event.key];
+  if(index===undefined) return;
+  event.preventDefault();
+  const next=items[(index+items.length)%items.length];
+  next.focus();next.click();
+}
+if(typeof sunskimKits!=='undefined') {
+  for(const tab of types) {
+    tab.addEventListener('click',()=>chooseType(tab));
+    tab.addEventListener('keydown',e=>directions(e,types));
+  }
+  list.addEventListener('keydown',e=>directions(e,[...list.children]));
+  chooseType(types[0]);
+  const inspect=$('#inspect'),dialog=$('#showroom');
+  let gallery;
+  if(dialog.showModal) inspect.hidden=false;
+  inspect.addEventListener('click',async()=>{
+    const kit=selected[$('#equipment').getAttribute('aria-labelledby')];
+    const status=$('#model-status');
+    const toolbar=$('#model-toolbar');
+    dialog.showModal();
+    if(!gallery) {
+      $('#model-name').textContent=$('#kit-name').textContent;
+      status.hidden=false;
+      status.textContent='Loading the model…';
+      for(const id of ['model-next','model-prev']) $('#'+id).disabled=true;
+      toolbar.hidden=true;
+    }
+    try {
+      gallery??=import('./showroom.js?v=200').then(m=>m.showroom(dialog,[...sunskimKits.vehicles,...sunskimKits.tools]));
+      const show=await gallery;
+      if(dialog.open) {
+        for(const id of ['model-next','model-prev']) $('#'+id).disabled=false;
+        toolbar.hidden=false;
+        show(kit);
+      }
+    } catch {
+      gallery=null;
+      status.hidden=false;
+      status.textContent='3D view unavailable. Check your connection and WebGL 2 support, or close this window to browse the images.';
+    }
+  });
+} else $('.hangar-head .tabs').hidden=true;
