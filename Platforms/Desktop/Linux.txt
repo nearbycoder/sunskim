@@ -1,0 +1,58 @@
+SUNSKIM 2.0.0
+Offline campaign for Linux x86-64
+
+Extract the whole archive and run ./Sunskim from the extracted folder.
+If your file manager removed execute permission, run chmod +x Sunskim first.
+The executable includes the campaign, models, textures, type and audio.
+
+Requirements
+
+Use a current, updated x86-64 Linux desktop with Wayland or X11, glibc
+2.34 or newer, GTK 3, WebKitGTK 2.40 or newer, WebGL 2 capable graphics
+and GStreamer MP3 support. Keep the system WebKit process sandbox enabled.
+The preferred runtime is the WebKitGTK 4.1 API for GTK 3. Updated builds
+of the 4.0 API also work when they provide the same required features.
+
+Install missing packages through your distribution's software manager.
+Examples for an administrator on supported desktop distributions follow.
+
+Ubuntu 24.04 / 26.04 LTS and Debian 12 / 13
+  apt install libwebkit2gtk-4.1-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good bubblewrap xdg-dbus-proxy
+
+Current Fedora Workstation
+  dnf install webkit2gtk4.1 gstreamer1-plugins-base gstreamer1-plugins-good bubblewrap xdg-dbus-proxy
+
+Arch Linux
+  pacman -S webkit2gtk-4.1 gst-plugins-base gst-plugins-good bubblewrap xdg-dbus-proxy
+
+On older Ubuntu 22.04 LTS systems, use the maintained security updates
+for libwebkit2gtk-4.0-37 if the 4.1 package is unavailable. A GTK 4 only
+WebKitGTK 6.0 installation does not supply the GTK 3 libraries.
+
+Playing
+
+Choose How to play for controls. Click the scene for mouse look. Escape
+releases the pointer. Press F11 or Alt+Enter to toggle full screen.
+Use the window close button or Alt+F4 to quit. The campaign runs offline.
+Only a link you activate can open the project site in your usual browser.
+
+Your game saves automatically under $XDG_DATA_HOME/sunskim/campaign
+(normally ~/.local/share/sunskim/campaign). Cache files are kept under
+$XDG_CACHE_HOME/sunskim/campaign (normally ~/.cache/sunskim/campaign).
+Close the game before copying your save directory. This save is separate
+from the website and Unreal editions.
+
+For a portable backup, choose the in-game export option and keep the
+.sunskim extension in the save dialog. Imports require a file you choose
+and have a 4 MiB limit.
+
+Help
+
+Run ./Sunskim --verify-webkit to check the game data, local streams and
+installed WebKitGTK API without starting the game. A passing result does
+not test the graphics driver, sandbox startup or sound. For a black scene
+or WebGL error, update your graphics driver and WebKitGTK. For silent
+audio, check the game sound setting and GStreamer MP3 decoder packages.
+
+Third-party notices for Three.js and the Barlow typeface are in Licenses/.
+GTK, WebKitGTK and GStreamer are supplied by your distribution.

@@ -6,9 +6,8 @@ from math import radians
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates
-from geometry import DEST, QA, read_skm, unit
-from geometry import Z, I, rz, pi
-from components import WHEELS, BRUSHES, FANS
+from geometry import DEST, QA, Z, read_skm, unit
+from rig import RIGS, PARTS, key_for, assemble, camera_settings
 
 VIEWS = {
     'rear': (-1, .53, .58), 'drive': (-1, 0, .48), 'front': (1, -.62, .36),
@@ -17,37 +16,46 @@ VIEWS = {
     'low': (-1, -.74, .14), 'tail': (-1, 0, .1), 'bottom': (-.01, .02, -1),
     'hero': (.84, -.78, .52), 'other': (-.74, -.9, .72),
 }
-CHASE = {
-    'buggy': ((-520, 0, 420), (155, 0, 50), 76),
-    'hover': ((-705, 0, 520), (195, 0, 45), 76)
-}
-CLEAN = {
-    'buggy': ((-220, 0, 735), (115, 0, 55), 76),
-    'hover': ((-440, 0, 910), (135, 0, 50), 76)
+CHASE = camera_settings("chase")
+CLEAN = camera_settings("clean")
+CATALOG_VIEWS = {
+    "buggy": (1., .90, .55), "hover": (.95, .85, .78),
+    "scout": (.81, 1., .48), "hauler": (.82, 1., .58),
+    "combine": (1., .87, .62), "skimmer": (1., .66, .85)
 }
 
 
-def assembly(name, phase=0., steering=0.):
-    verts, normals, mats, faces = [], [], [], []
-    def attach(part, origin=(0, 0, 0), rot=I):
-        v, f = read_skm(DEST/(part + '.skm'))
-        faces.append(f.astype(np.int32) + sum(map(len, verts)))
-        verts.append((v['p'] @ rot + origin).astype('f'))
-        normals.append((v['n'] @ rot).astype('f'))
-        mats.append(v['mat'])
-    attach(name)
-    if name == 'buggy':
-        from geometry import ry
-        for x, y, z in WHEELS:
-            turn = radians(steering) if x > 0 else 0.
-            rot = ry(phase*np.sign(y)) @ rz(turn + (pi if y < 0 else 0))
-            attach('wheel', (x, y, z), rot)
-        for pos in BRUSHES:
-            attach('brush', pos, rz(-phase*np.sign(pos[1])))
-    elif name == 'hover':
-        for pos in FANS:
-            attach('fan', pos, rz(phase*np.sign(pos[1])))
-    return tuple(np.concatenate(v) for v in [verts, normals, mats, faces])
+def assembly(name, phase=0., steering=0., *, travel_cm=None, work_phase=None):
+    """Return p, normals, material bytes and faces for a key, ID or fleet name."""
+    cache = {}
+    def mesh(key):
+        if key not in cache:
+            cache[key] = read_skm(DEST / (key + '.skm'))
+        return cache[key]
+    return assemble(mesh, name, phase, steering, travel_cm=travel_cm, work_phase=work_phase)
+
+
+def catalog_cutout(name, size=(680, 560), *, view=None, phase=.45, steering=7.,
+                   samples=2, crop=True, margin=.06):
+    """Render a transparent RGBA cutout with antialiased edges and no floor.
+
+    The default crop returns tightly bounded art. Pass crop=False for a fixed
+    canvas, e.g. when compositing several designs in an inventory grid.
+    """
+    key = key_for(name)
+    if min(size)<1 or samples<1 or not 0<=margin<1:
+        raise ValueError('A cutout needs positive dimensions and samples, with 0 <= margin < 1.')
+    if view is None:
+        view = CATALOG_VIEWS.get(key, 'front3')
+    w, h = size
+    frame = render(assembly(key, phase, steering), view, w*samples, h*samples,
+                   bg='transparent', margin=margin)
+    if crop:
+        frame = frame.crop(frame.getbbox())
+        frame.thumbnail(size, Image.Resampling.LANCZOS)
+    elif samples > 1:
+        frame = frame.resize(size, Image.Resampling.LANCZOS)
+    return frame
 
 
 def camera(eye):
@@ -64,11 +72,11 @@ def fit(p, cam, w, h, margin):
     return np.float32(scale), offset.astype('f')
 
 
-def raster(p, f, cam, size, margin=.12, two_sided=False, projection=None):
+def raster(p, f, cam, size, margin=.12, two_sided=False, projection=None, frame=None):
     """Barycentric software rasterizer with backface culling and a Z-buffer."""
     w, h = size
     if projection is None:
-        scale, offset = fit(p, cam, w, h, margin)
+        scale, offset = fit(p if frame is None else np.asarray(frame,'f'), cam, w, h, margin)
         pr = (p @ cam + offset) * scale
     else:
         pr, scale = projection
@@ -147,7 +155,29 @@ def shadows(world, light_view, lightmap, radius=1.5, taps=10, bias=.75):
     return vis/taps
 
 
-def render(scene, view, w, h, bg='studio', margin=.12, doublesided=False, chase=None):
+def contact_shadow(p, f, floor, scale, resolution):
+    """Ground obscurance from underside height, computed independently of key light.
+
+    A single downwards depth pass catches the tire blocks and brushes even if
+    they lie in the shadow of the body. The lifted machines retain a softer gap.
+    """
+    low = f[p[:,2][f].min(1)<42.]
+    if not len(low):
+        return np.zeros(floor.shape[:2],dtype='f')
+    cam = np.diag(np.array([1.,-1.,-1.],'f'))
+    size = min(960, resolution)
+    depth, _, zoom, offset = raster(p,low,cam,(size,size),.08,two_sided=True)
+    uv = (floor.reshape(-1,3) @ cam + offset)*zoom
+    height = uv[:,2]-map_coordinates(depth,[uv[:,1],uv[:,0]],order=0,cval=-1.e5)
+    mask = np.exp(-np.maximum(0.,height/zoom).reshape(floor.shape[:2])*.081)
+    near = gaussian_filter(mask,max(1.,scale*1.55))
+    far = gaussian_filter(mask,max(1.,scale*6.))
+    return .42*near+.30*far
+
+
+def render(scene, view, w, h, bg='studio', margin=.12, doublesided=False, chase=None,
+           frame=None):
+    """Render a mesh assembly. Optional frame points lock the orthographic scale."""
     p, normals, mats, f = scene
     projection = None
     if chase:
@@ -164,7 +194,7 @@ def render(scene, view, w, h, bg='studio', margin=.12, doublesided=False, chase=
         projection = (pr, focal/dist)
     else:
         cam = camera(VIEWS[view] if isinstance(view, str) else view)
-    depth, winners, scale, offset = raster(p, f, cam, (w, h), margin, doublesided, projection)
+    depth, winners, scale, offset = raster(p, f, cam, (w, h), margin, doublesided, projection, frame)
     iy, ix = np.nonzero(winners >= 0)
     iy, ix = iy.astype(np.int32), ix.astype(np.int32)
     if not len(ix):
@@ -231,12 +261,16 @@ def render(scene, view, w, h, bg='studio', margin=.12, doublesided=False, chase=
     yy = np.linspace(0., 1., h, dtype='f')[:, None, None]
     if bg == 'flat':
         back = rgb(34, 51, 71)/255.
+    elif bg == 'slate':
+        back = rgb(48, 61, 70)/255.
+    elif bg == 'mineral':
+        back = rgb(201, 209, 209)/255.
     elif bg == 'white':
         back = rgb(.96, .95, .92) + yy*rgb(-.09, -.073, -.05)
     else:
         back = rgb(.143, .219, .299) + yy*rgb(.153, .158, .156)
     out = np.broadcast_to(back, (h, w, 3)).copy()
-    if eye[2] > .06:
+    if eye[2] > .06 and bg != 'transparent':
         # Project cast shadow onto Z = 0 with a soft penumbra.
         sy, sx = np.mgrid[:h:2, :w:2].astype('f')
         if chase:
@@ -249,40 +283,47 @@ def render(scene, view, w, h, bg='studio', margin=.12, doublesided=False, chase=
         shadow = shadows(floor, light_view, sm, 1.75, 3, 0).reshape(sy.shape)
         sh = 1.-gaussian_filter(shadow, max(1, scale*2.5))
         sh += .68*(1.-gaussian_filter(shadow, max(1, scale*8.0)))
-        if bg == 'flat':
+        sh = .27*sh + contact_shadow(p,f,floor.reshape(*sy.shape,3),scale,res)
+        if bg in ('flat','mineral','slate'):
             sh *= np.clip(np.minimum.reduce((sx, w-sx, sy, h-sy))/(.06*h), 0, 1)
-        out *= (1.-.27*sh.repeat(2, 0).repeat(2, 1)[:h, :w])[:, :, None]
+        out *= (1.-np.minimum(.86,sh).repeat(2, 0).repeat(2, 1)[:h, :w])[:, :, None]
     out[iy, ix] = srgb
     lights = np.zeros_like(out)
     lights[iy, ix] = srgb*np.minimum(glow[:, None], 2)*.26
     out += gaussian_filter(lights, (max(1, scale*2.3), max(1, scale*2.3), 0))
-    return Image.fromarray(np.clip(out*255+.5, 0, 255).astype('uint8'))
+    image = Image.fromarray(np.clip(out*255+.5, 0, 255).astype('uint8'))
+    if bg == 'transparent':
+        image.putalpha(Image.fromarray(np.uint8(winners >= 0)*255))
+    return image
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('model', choices=['buggy', 'hover', 'wheel', 'brush', 'fan'])
+    parser.add_argument('model', choices=[*RIGS, *PARTS])
     parser.add_argument('--view', nargs='+', choices=[*VIEWS, 'chase', 'clean'], default=['front3', 'rear'])
     parser.add_argument('--width', type=int, default=800)
     parser.add_argument('--height', type=int, default=0)
     parser.add_argument('--samples', type=int, default=1, help='Linear supersampling factor')
     parser.add_argument('--columns', type=int, default=2)
-    parser.add_argument('--bg', default='studio', choices=['studio', 'white', 'flat'])
+    parser.add_argument('--bg', default='studio',
+                        choices=['studio', 'white', 'flat', 'slate', 'mineral', 'transparent'])
     parser.add_argument('--steering', type=float, default=0)
     parser.add_argument('--phase', type=float, default=0)
     parser.add_argument('--output')
     args = parser.parse_args()
     w = args.width
-    h = args.height or int(w*.68)
+    h = args.height or (round(w*9/16) if set(args.view)<={'chase','clean'} else int(w*.68))
     ss = args.samples
     count = len(args.view)
     cols = min(count, args.columns)
-    sheet = Image.new('RGB', (w*cols, h*((count+cols-1)//cols)), (39, 58, 80))
+    sheet_size = (w*cols, h*((count+cols-1)//cols))
+    sheet = (Image.new('RGBA', sheet_size) if args.bg == 'transparent'
+             else Image.new('RGB', sheet_size, (39, 58, 80)))
     scene = assembly(args.model, args.phase, args.steering)
     for i, view in enumerate(args.view):
         chase = {'chase': CHASE, 'clean': CLEAN}.get(view, {}).get(args.model)
         if view in ('chase', 'clean') and chase is None:
-            parser.error('Use chase and clean views with buggy or hover.')
+            parser.error('Use chase and clean views with a complete vehicle.')
         img = render(scene, view, w*ss, h*ss, args.bg, chase=chase)
         if ss > 1:
             img = img.resize((w, h), Image.Resampling.LANCZOS)
@@ -294,4 +335,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-

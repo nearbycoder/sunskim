@@ -1,0 +1,96 @@
+{
+  "units": "cm",
+  "method": "Separating-axis triangle surface intersection on sampled poses",
+  "helmet_pack_and_right_gauntlet_body_poses": 90,
+  "helmet_pack_surface_intersections": 0,
+  "right_gauntlet_body_and_leg_surface_intersections": 0,
+  "walk_amplitudes": [
+    -1.18,
+    -0.78,
+    -0.44,
+    0.0,
+    0.61,
+    1.18
+  ],
+  "helmet_pitches_degrees": [
+    -36.9,
+    -18.0,
+    0.0,
+    18.0,
+    34.2
+  ],
+  "helmet_yaw_degrees": 10,
+  "activity_lean_oscillation": [
+    [
+      1.0,
+      0.0,
+      -1.0
+    ],
+    [
+      1.0,
+      1.0,
+      1.0
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0
+    ]
+  ],
+  "working_shoulder_min_pitch_degrees": -28,
+  "working_shoulder_roll_degrees": -2,
+  "downward_tool_poses": 48,
+  "downward_tool_spin_degrees": 17,
+  "downward_tool_body_and_leg_surface_intersections": 0,
+  "camera_full_turn_sweeps": 32,
+  "camera_spin_interval_degrees": 6,
+  "camera_method": "Triangle bounds expanded by arc sagitta for each spin interval",
+  "camera_activity": [
+    0,
+    1
+  ],
+  "camera_reticle_clearance_lower_bounds_degrees": {
+    "tool0": 5.061,
+    "tool1": 3.53,
+    "tool2": 3.988,
+    "tool3": 6.915,
+    "tool4": 6.411,
+    "tool5": 4.598,
+    "tool6": 7.147,
+    "tool7": 1.315
+  },
+  "web_camera_reticle_clearance_lower_bounds_degrees": {
+    "tool0": 5.064,
+    "tool1": 3.538,
+    "tool2": 3.969,
+    "tool3": 6.9,
+    "tool4": 6.41,
+    "tool5": 4.613,
+    "tool6": 7.145,
+    "tool7": 1.312
+  },
+  "camera_mount": {
+    "gloveOrigin": [
+      0,
+      0,
+      0
+    ],
+    "inspectionGrip": [
+      37,
+      20.7,
+      -19
+    ],
+    "inspectionPitchYawRollDegrees": [
+      -7,
+      -7.6,
+      -5
+    ],
+    "inspectionWorkingGripDelta": [
+      4,
+      -3.5,
+      0.88
+    ],
+    "inspectionWorkingPitchDeltaDegrees": -3.7,
+    "inspectionHorizontalFovDegrees": 90
+  }
+}

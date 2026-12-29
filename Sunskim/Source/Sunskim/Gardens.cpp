@@ -1,4 +1,10 @@
 #include "SunStage.h"
+#if WITH_EDITOR
+#include "HAL/FileManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#endif
 
 using namespace Sun;
 namespace
@@ -229,6 +235,40 @@ void Canopy(FSunGeo& G)
         OrbShell(G,Crown+AxisHigh*(R*.49),19.,Glow,1.5);
     }
 }
+#if WITH_EDITOR
+// Capture the very same geometry for the portable renderer. Export only from
+// an explicit offscreen verification run and keep the output in its QA folder.
+void ExportGarden(const FSunGeo& Geo,int Sector,const TCHAR* PartName)
+{
+    if(!FParse::Param(FCommandLine::Get(),TEXT("SolarGardens"))||
+       !FParse::Param(FCommandLine::Get(),TEXT("SolarCheck"))) return;
+    FString Directory;
+    if(!FParse::Value(FCommandLine::Get(),TEXT("SolarDir="),Directory)) return;
+    Directory/=TEXT("Observatories");
+    IFileManager::Get().MakeDirectory(*Directory,true);
+    const FString Name=FString::Printf(TEXT("Garden%d%s.skm"),Sector,PartName);
+    TArray<uint8> Bytes;
+    Bytes.Reserve(12+Geo.Points.Num()*28+Geo.Indices.Num()*4);
+    auto Push=[&](const auto& Value){Bytes.Append(reinterpret_cast<const uint8*>(&Value),int32(sizeof(Value)));};
+    Push(uint32(0x314d4b53u));
+    Push(uint32(Geo.Points.Num()));Push(uint32(Geo.Indices.Num()));
+    for(int I=0;I<Geo.Points.Num();++I)
+    {
+        const FVector3f P(Geo.Points[I]),N(Geo.Normals[I]);
+        Push(P.X);Push(P.Y);Push(P.Z);Push(N.X);Push(N.Y);Push(N.Z);
+        const FColor C=Geo.Colors[I];
+        Push(C.R);Push(C.G);Push(C.B);Push(C.A);
+    }
+    for(int I=0;I<Geo.Indices.Num();I+=3)
+    {
+        // SKM uses counter-clockwise winding, inverted by FSunGeo::Load.
+        Push(Geo.Indices[I]);Push(Geo.Indices[I+2]);Push(Geo.Indices[I+1]);
+    }
+    if(!FFileHelper::SaveArrayToFile(Bytes,*(Directory/Name)))
+        UE_LOG(LogTemp,Fatal,TEXT("Failed to export %s"),*Name);
+    UE_LOG(LogTemp,Display,TEXT("SUNTEST OBSERVATORY %s vertices=%d triangles=%d"),*Name,Geo.Points.Num(),Geo.Indices.Num()/3);
+}
+#endif
 }
 
 void ASunStage::CreateGardens()
@@ -249,6 +289,10 @@ void ASunStage::CreateGardens()
             case 4: Blossom(Head);break;
             case 5: Canopy(Head);break;
         }
+#if WITH_EDITOR
+        ExportGarden(Base,i,TEXT("Base"));
+        ExportGarden(Head,i,TEXT("Head"));
+#endif
         auto* Object=NewPart(Coat,true);Head.Build(Object);
         Parts.Add(FString::Printf(TEXT("garden-%d"),i),Object);
     }
@@ -259,8 +303,9 @@ void ASunStage::AnimateGardens(float Dt)
     for(int i=1;i<Sectors;++i)
     {
         const float Speed[]={0,.23f,1.18f,.35f,.185f,.135f};
-        int Cores=FMath::CountBits((uint32(O.Gear.Finds)>>(2*i))&3);
-        const float Charge=.29f+.22f*Cores+O.Progress(i);
+        int Cores=0;
+        for(int J=0;J<SitesPerSector;++J) Cores+=int(O.Gear.Found(i*SitesPerSector+J));
+        const float Charge=.29f+.038f*Cores+O.Progress(i);
         RotorAngles[i]=FMath::Fmod(RotorAngles[i]+Dt*Charge*Speed[i],2.f*PI);
         double Angle=RotorAngles[i];
         if(i==4) Angle=FMath::Sin(Angle)*.805;

@@ -4,23 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#060e21">
-<title>Play SUNSKIM — Solo browser edition</title>
-<meta name="description" content="Get behind the brush in a free 3D solo shift. Clear six sectors, collect sun cores and upgrade your fleet on a tiny moon. Keyboard, Xbox and touch controls.">
+<title>Play SUNSKIM — Vesper campaign</title>
+<meta name="description" content="Play the full SUNSKIM campaign in your browser. Restore six lunar sectors, build conveyors and expand your fleet. Free on keyboard, Xbox controller and touch.">
 <meta property="og:title" content="Play SUNSKIM">
-<meta property="og:description" content="Clean the moon. Bring back the light. Play a solo shift right here in your browser.">
+<meta property="og:description" content="Clean the moon. Bring back the light. Play the full campaign in your browser.">
 <meta property="og:image" content="https://nearbycoder.github.io/sunskim/assets/sunskim.jpg">
 <link rel="canonical" href="https://nearbycoder.github.io/sunskim/play/">
 <link rel="icon" href="../assets/favicon.png">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-<link rel="stylesheet" href="./game.css?v=2">
-<script src="./game.js?v=2" defer></script>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SUNSKIM">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="./game.css?v=200">
+<script src="./game.js?v=200" defer></script>
 </head>
 <body data-screen="title" data-device="keys">
 <canvas id="world" tabindex="-1" aria-label="3D lunar cleaning game"></canvas>
 <div id="title">
   <div class="title-bg"></div>
   <div class="topline">
-    <a href="../" class="back"><img src="./assets/back.png" alt="">Game site</a>
+    <a href="https://nearbycoder.github.io/sunskim/" class="back"><img src="./assets/back.png" alt="">Game site</a>
     <div class="row">
       <button class="sound" data-act="audio" title="Mute audio" aria-label="Mute audio">
         <svg viewBox="0 0 24 24"><path d="M4 9h4l5-5v16l-5-5H4z"/><path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="silent" d="m17 9 6 6m-6 0 6-6"/></svg>
@@ -29,41 +33,47 @@
     </div>
   </div>
   <div class="opening">
-    <div class="eyeline"><img src="../assets/emblem.png" alt="">Vesper <span>/</span> Solo demo</div>
+    <div class="eyeline"><img src="../assets/emblem.png" alt="">Vesper <span>/</span> Moon restoration</div>
     <h1><img src="../assets/wordmark.png" width="1542" height="244" alt="SUNSKIM"></h1>
     <p class="tag">Clean the moon. Bring back the light.</p>
     <nav aria-label="Game menu" id="start-menu">
       <button disabled class="gold start" data-act="begin"><img src="./assets/play.png" alt=""><span id="begin-label">Loading moon…</span><img src="./assets/next.png" alt=""></button>
+      <button data-act="crew" id="crew-start" hidden><img src="./assets/globe.png" alt="">Play co-op</button>
       <button data-act="help"><img src="./assets/book.png" alt="">How to play</button>
       <button data-act="settings"><img src="./assets/options.png" alt="">Settings</button>
     </nav>
     <div id="compat" hidden role="alert">
-      <p id="compat-text">This demo needs JavaScript and WebGL 2.</p>
-      <div class="row"><a class="gold button" href="./">Try again</a><a class="button" href="https://github.com/nearbycoder/sunskim/releases/download/v1.0.0/Sunskim-Windows.zip">Get the Windows game</a></div>
+      <p id="compat-text">The campaign needs JavaScript and WebGL 2.</p>
+      <div class="row"><a class="gold button" href="./">Try again</a><a class="button" href="https://nearbycoder.github.io/sunskim/#download">Download the game</a></div>
     </div>
-    <noscript><p>Enable JavaScript and reload to play, or <a href="../">download the Windows edition</a>.</p></noscript>
-    <p id="saved" aria-live="polite"></p>
+    <noscript><p>Enable JavaScript and reload to play, or <a href="https://nearbycoder.github.io/sunskim/#download">download the game</a>.</p></noscript>
+    <button class="profile-link" data-act="files"><img src="./assets/save.png" alt=""><span id="saved" aria-live="polite"></span></button>
   </div>
-  <div class="title-foot"><div class="hints" id="start-hints"></div><a href="https://github.com/nearbycoder/sunskim/releases/download/v1.0.0/Sunskim-Windows.zip">Full game for Windows <img src="./assets/next.png" alt=""></a></div>
+  <div class="title-foot"><div class="hints" id="start-hints"></div><span id="offline" role="status" hidden>Offline ready</span><a href="https://nearbycoder.github.io/sunskim/#download">Get the app <img src="./assets/next.png" alt=""></a></div>
 </div>
 <div id="hud" hidden>
   <div id="track" class="glass">
     <img class="crest" src="../assets/emblem.png" alt="">
-    <div><strong id="sector">Daybreak</strong><div class="fine"><span>Vesper</span><b id="percent">0%</b></div><div class="bar"><i id="progress"></i></div></div>
+    <div><strong id="sector">Daybreak</strong><div class="fine"><span>Vesper</span><b id="percent">0%</b></div><div class="bar"><i id="progress"></i></div>
+    <div class="fine next"><span id="grade">Grade 1</span><b id="unlock-title">Split broom</b></div><div class="bar gold-bar"><i id="unlock-progress"></i></div></div>
   </div>
-  <div id="resources" class="glass"><span><img src="./assets/coin.png" alt="Credits"><b id="credits">0</b></span><span><img src="./assets/core.png" alt="Cores"><b id="cores">0/6</b></span></div>
+  <div id="resources" class="glass"><span><img src="./assets/coin.png" alt="Credits"><b id="credits">0</b></span><span><img src="./assets/core.png" alt="Cores"><b id="cores">0/72</b></span></div>
   <div id="quick">
     <button data-act="scan" title="Scan"><i></i><img src="./assets/radar.png" alt=""><span>Scan</span></button>
     <button data-act="map" title="Travel"><i></i><img src="./assets/globe.png" alt=""><span>Map</span></button>
     <button data-act="garage" title="Garage"><i></i><img src="./assets/ride.png" alt=""><span>Garage</span></button>
     <button data-act="shop" title="Workshop"><i></i><img src="./assets/shop.png" alt=""><span>Shop</span></button>
+    <button data-act="build" title="Build"><i></i><img src="./assets/relay.png" alt=""><span>Build</span></button>
     <button data-act="pause" title="Pause"><i></i><img src="./assets/pause.png" alt=""><span>Pause</span></button>
   </div>
   <div id="instruction" class="glass"></div>
+  <canvas id="radar" width="256" height="256" aria-label="Nearby dust, stations and sweep direction" hidden></canvas>
+  <div id="milestone" class="glass" hidden><div id="reward-art"></div><div><b></b><strong></strong><span></span></div></div>
+  <div id="fps" hidden></div>
   <div id="cargo" class="glass">
     <div class="gear-row"><span class="tool-icon"><img id="active-icon" src="./assets/brush.png" alt=""></span>
       <div><div class="tool-label"><strong id="tool">Whisk</strong><b id="toggle" hidden>Auto</b></div>
-      <div class="fine"><span>Cargo</span><b id="load">0 / 220</b></div></div>
+      <div class="fine"><span>Cargo</span><b id="load">0 / 6,200</b></div></div>
     </div>
     <div class="bar"><i id="fill"></i></div>
     <div id="tank-hint"></div>
@@ -75,6 +85,7 @@
     <button title="Change camera" data-act="view"></button>
   </div>
   <div id="markers">
+    <div id="arch" class="pin" hidden><i></i><b></b></div>
     <div id="relay" class="pin"><img src="./assets/relay.png" alt="Relay"><b></b></div>
     <div id="core" class="pin"><img src="./assets/core.png" alt="Core"><b></b></div>
     <div id="dust-pin" class="pin"><img src="./assets/radar.png" alt="Dust"><b></b></div>
@@ -106,6 +117,7 @@
     <div class="hints" id="menu-hints"></div>
   </section>
 </div>
+<input type="file" id="import-save" accept=".sunskim,.json" hidden>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

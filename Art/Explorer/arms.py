@@ -1,150 +1,213 @@
-﻿"""Working glove, empty glove, arm shells, sleeve and first-person gauntlet."""
+"""Light EVA arm assemblies. Both views use the same palm and finger geometry."""
+from scipy.interpolate import CubicSpline
 from fittings import *
 
-GRIP=V(36.,25.,80.)
-ARM_AXIS=unit([1.,-.31,.28])
-SHOULDER=V(0.,28.,91.)
-ELBOW=GRIP-ARM_AXIS*31.7
 
-def digit_curve(path,h):
-    """de Casteljau sampling keeps the cross-sections parallel at seams."""
-    t=(np.asarray(h)/(len(path)-1))[:,None,None]
-    q=path[None]
-    for i in range(len(path)-2):
-        q=(1-t)*q[:,:-1]+t*q[:,1:]
-    return (1-t[:,0])*q[:,0]+t[:,0]*q[:,1],q[:,1]-q[:,0]
+GRIP = np.array(RIG["character"]["grip"],float)
+pitch,yaw,roll = RIG["character"]["gripPitchYawRollDegrees"]
+GRIP_ROT = rot(Z,yaw) @ rot(Y,-pitch) @ rot(X,-roll)
+SHOULDER = PIVOTS["armR"]
+ELBOW = V(1.38,27.35,110.72)
+AXIS = GRIP_ROT.T @ unit(GRIP-ELBOW)
+LENGTH = np.linalg.norm(GRIP-ELBOW)
 
-def seamed_digit(m,path,radii,n,panel,first,second=None,ratio=.88):
-    """Model adjoining finger panels on the same swept skin, with a small
-    recessed channel at every change of material."""
-    t=np.arange(len(path))
-    breaks=[(first,NAVY)] if second is None else [(first,NAVY),(second,STEEL),(len(path)-1.78,NAVY)]
-    h=np.sort(np.r_[t,[k+d for k,_ in breaks for d in (-.11,-.034,.034,.11)]])
-    points,directions=digit_curve(path,h)
-    r=np.interp(h,t,radii)
-    color=np.tile(panel,(len(h),1))
-    for k,c in breaks:
-        r[np.abs(h-k)<.04]*=.932
-        color[h>k]=c
-    m.tube(points,np.column_stack((r*ratio,r)),color,n,u=Z,power=2.33,directions=directions)
 
-def glove(m,holding=True):
-    # Rubberized palm and backplate. Thumb is on the -Y side of the grip.
-    m.ell((-5.1,2.09,-.59),(5.61,4.44,6.28),RUBBER,18,10,2.51,axis=(.15,0,1),u=X)
-    m.ell((-1.21,4.34,-.52),(5.66,2.56,6.12),NAVY,16,10,2.49)
-    with m.at((-2.43,5.96,.03),(-.07,1,.08),X):
-        m.box(O,(9.55,11.51,3.12),NAVY,2.84,1.05,3)
-        m.box((.09,0,1.27),(8.72,10.38,2.04),CREAM,2.42,.73,3)
-        m.box((-2.2,0,2.18),(2.33,8.94,.89),ORANGE,1.01,.33,2)
-        for i in range(3):
-            m.box((.82,(i-1)*2.63,2.27),(3.68,1.69,.68),CERAMIC,.63,.21,2)
-    for i,(z,s) in enumerate([(4.02,1.02),(.93,1.02),(-2.,.97),(-4.64,.88)]):
-        reach=1.7 if not holding else 0.
-        path=np.array([(-1.,4.25,.13),(1.89,4.22,.16),(3.72+reach*.22,3.18,.13),
-            (4.53+reach*.63,1.27,.1),(4.5+reach,-.99,.02),
-            (3.71+reach*1.24,-2.91,-.14),(2.6+reach*1.19,-3.84,-.25),
-            (1.34+reach*.87,-3.88,-.41),(.73+reach*.54,-3.65,-.48)])
-        path[:,:2]*=s
-        path[:,0]+=z*.139+(-.41 if i==3 else 0)
-        path[:,2]+=z
+def articulated(m, control, radii, dorsal, patches):
+    """The pads and pressure bladder share transverse sections.
+
+    Raised panels stop at the second knuckle, with a thinner fingertip pad
+    on the final phalanx. Keep the contact side flexible and unarmoured.
+    """
+    p=np.asarray(control)
+    x=np.linspace(0,1,len(p))
+    # Smoothing the controls prevents the inside of a tightly
+    # curled finger folding through itself where two phalanges meet.
+    p[1:-1]=.22*p[:-2]+.56*p[1:-1]+.22*p[2:]
+    spline=CubicSpline(x,p,bc_type="natural")
+    steps=[0.,.1,.34,.66,.9,1.] if dorsal is None else [0.,.16,.38,.62,.84,1.]
+    t=np.array([0.]+[a+(b-a)*h for a,b,c in patches for h in steps]+[1.])
+    center=spline(t)
+    tang=unit(spline.derivative()(t))
+    if dorsal is None:
+        v=unit(np.cross(Z,tang))
+    else:
+        v=unit(dorsal-(tang@dorsal)[:,None]*tang)
+    side=np.cross(tang,v)
+    r=np.interp(t,x,radii)
+    angles=np.arange(-3,13)*tau/16
+    crown=np.cos(angles)[None,:,None]*v[:,None,:]
+    flank=.94*np.sin(angles)[None,:,None]*side[:,None,:]
+    local=(crown+flank)*r[:,None,None]
+    m.surface(center[:,None,:]+local,RUBBER,caps=True)
+    for j,(_,_,c) in enumerate(patches):
+        row=slice(1+j*6,7+j*6)
+        height=np.outer([-.04,.09,.16,.16,.09,-.04],[.0,1.,1.,1.,1.,1.,.0])
+        height[:,[0,6]]=-.04
+        grid=center[row,None,:]+local[row,:7,:]*(1+height[:,:,None])
+        m.surface(grid,c,wrap=False)
+
+
+def glove(m, holding=True):
+    """Palm facing inboard (-Y). The raked grip's centre is the local origin."""
+    # An arched palm leaves a real cylindrical cavity around the handle.
+    m.ell((-4.49,1.34,-.26),(3.47,3.14,4.58),RUBBER,18,10,2.55,axis=(.13,0,1.),u=X)
+    m.ell((-1.19,3.38,-.22),(4.16,1.79,4.55),RUBBER,18,10,2.57)
+    with m.at((-1.82,4.43,-.11),(-.16,.987,.02),-X):
+        panel(m,O,(6.51,8.96,1.61),MID,(1.73,1.,1.59,1.01),.46,through=True)
+        panel(m,(.17,-.06,.81),(5.85,8.22,.97),CREAM,(1.46,.89,1.31,.83),.28)
+        rule(m,1.63,-.18,1.38,.71,6.08,ORANGE)
+        for j in [-1,0,1]:
+            rule(m,-.61,j*1.73,1.38,2.56,.34,STEEL,.29)
+    for i,(z,s) in enumerate([(3.43,1.02),(1.09,1.06),(-1.31,.99),(-3.52,.89)]):
+        # Index hooks the two-finger trigger. Ring and little fingers follow
+        # the narrower lower part of the grip at a slight diagonal.
+        reach = .6 if i==0 and holding else 0.
+        p = np.array([[-1.11,3.29,0],[.9,3.42,.08],[2.51,2.89,.12],
+                      [3.4,1.51,.09],[3.55+reach,.11,.01],
+                      [3.36+reach,-1.24,-.06],[2.53+reach,-2.41,-.14],
+                      [1.17+reach,-3.07,-.25],[.67+reach,-3.07,-.29]])
         if not holding:
-            path[:,1]+=np.linspace(0,2.05,9)
-            path[:,2]+=np.linspace(0,(2-i)*.38,9)
-        r=np.array([1.72,1.96,1.96,1.91,1.75,1.7,1.62,1.38,.75])*s
-        seamed_digit(m,path,r,10,ORANGE if i==0 else CREAM,3.73,4.69,.827)
-    # The actual thumb curves from the web around the inboard side.
-    t=np.array([[-7.52,1.41,-1.26],[-6.55,-1.22,-.47],[-5.11,-2.56,1.17],
-        [-3.6,-3.57,2.83],[-1.87,-4.14,3.76],[-.03,-4.32,4.06],
-        [1.19,-4.04,4.05],[1.79,-3.73,3.76]])
-    if not holding: t+=np.linspace([0,0,0],[2.22,-1.17,-.65],len(t))
-    h=[0,1,2,3,3.55,3.67,3.77,3.89,4.06,4.15,4.27,5,5.68,5.8,5.91,6,7]
-    r=[3.55,3.22,3.07,2.77,2.65,2.52,2.54,2.5,2.47,2.39,2.47,2.4,2.18,2.,1.95,1.95,.94]
-    points,directions=digit_curve(t,h)
-    m.tube(points,r,[CREAM]*6+[NAVY]*4+[ORANGE]*4+[RUBBER]*3,12,directions=directions)
+            t = np.linspace(0,1,len(p))
+            p[:,0]=[-1.1,.57,2.19,3.58,4.98,6.07,6.79,7.23,7.41]
+            p[:,1]=[3.29,3.46,3.25,2.87,2.28,1.39,.34,-.85,-1.63]
+            p[:,0]-=t*t*(.51*i+.39*(i==0))
+            p[:,1]-=(i-.5)*.28*t
+            p[:,2]+=(1.31-i)*t*.37
+        p[:,:2]*=s
+        p[:,0]+=.13*z-.28*(i==3)
+        p[:,2]+=z
+        r=np.array([1.18,1.26,1.23,1.21,1.12,1.14,1.11,1.08,.68])*s
+        articulated(m,p,r,None,
+                    [(.076,.335,CREAM),(.372,.613,ORANGE if i==0 else CERAMIC),
+                     (.66,.927,STEEL if i==0 else STRAP)])
+    # Thenar pad sits on the inboard side of the pistol grip. The thumb
+    # curves past the index finger to rest just under the mode switch.
+    p=np.array([[-6.31,.19,-.86],[-5.36,-1.88,-.05],[-4.02,-2.97,1.15],
+                [-2.79,-3.29,2.21],[-1.25,-3.44,3.03],
+                [-.17,-3.43,3.59],[.59,-3.3,3.75],[1.05,-3.19,3.71]])
+    if not holding:
+        p+=np.linspace([0.,0.,0.],[2.59,-.56,.01],len(p))
+    articulated(m,p,[2.49,2.18,1.85,1.56,1.44,1.31,1.24,.76],
+                V(-.14,-1.,.62),
+                [(.08,.404,CERAMIC),(.459,.734,ORANGE),(.79,.955,STRAP)])
 
-def gauntlet(m,length=31.7,fp=False):
-    # +X in this local frame points to the upper side of the forearm.
-    with m.at(O,ARM_AXIS,Z):
-        if fp:
-            path=curve((0.,0.,-23.11),(0.,0.,-31.),(-4.,-1.8,-38.),(-12.,-4.5,-49.),count=9)
-            m.tube(path,np.linspace(6.95,10.44,len(path)),INK,20)
-        m.loft([(-length+1.3,7.17,6.9),(-length+4.,7.29,7.),(-20.,7.43,7.06),(-12.3,6.36,5.85),
-                (-7.51,5.15,5.0),(-5.65,4.8,4.67)],NAVY,20,2.31)
-        m.disc((0,0,-8.53),Z,(6.56,6.12),3.1,SEAL,.87,20)
-        m.disc((0,0,-9.68),Z,(6.97,6.51),1.74,ALLOY,.47,20)
-        m.disc((0,0,-11.59),Z,(7.46,6.98),2.88,ORANGE,.64,20,power=2.23)
-        m.loft([(-21.47,8.57,8.16),(-20.82,9.24,8.66),(-20.37,9.57,8.87),
-                (-17.15,9.09,8.3),(-13.22,8.08,7.51),(-12.56,7.51,7.12)],CREAM,22,2.38)
-        m.disc((0,0,-22.36),Z,(9.34,8.71),1.85,NAVY,.51,20,power=2.37)
-        m.disc((0,0,-21.34),Z,(9.55,8.93),1.19,TEAL,.29,20,power=2.37)
-        with m.at((7.29,3.84,-17.17),(.88,.41,.13),Z):
-            m.box(O,(10.37,9.06,3.03),NAVY,2.64,.86,3)
-            m.box((0,0,1.22),(9.16,7.82,1.72),ALLOY,2.12,.55,3)
-            m.box((0,0,1.97),(8.38,7.,1.02),SEAL,1.82,.38,3)
-            meter(m,(.07,-1.57,2.42),Z,6.61,2.02,u=X,count=4,lit=3)
-            m.box((-1.58,1.11,2.55),(2.96,.71,.19),TEAL,.3,.06,2)
-            m.box((-1.95,2.16,2.55),(2.21,.55,.19),TEAL,.23,.06,2)
-            beacon(m,(1.82,1.49,2.54),Z,.91,FIRE)
-            if fp:
-                for i in [-1,1]:
-                    m.box((i*2.29,4.67,.58),(2.62,1.83,.91),ORANGE,.55,.28,2)
-        for i in [-1,1]:
-            with m.at((-.14,i*8.04,-17.6),(0,i,.11),Z):
-                m.box(O,(6.56,6.91,1.46),CERAMIC,1.96,.56,3)
-                for j in [-1,0,1]:
-                    m.box((.31,j*1.53,.74),(3.44,.81,.38),MID,.31,.12,2)
-        if fp:
-            for i in range(3):
-                m.disc((0,0,-24.95-2.26*i),Z,(8.97,8.72),2.48,OLIVE,.83,20)
-            m.disc((0,0,-31.69),Z,9.6,2.85,ORANGE,.77,20)
 
-def upper(m,elbow,right):
+def upper(m, elbow, right):
+    """Fore/aft contour of the pauldron clears the fixed shoulder bearing."""
     axis=unit(elbow-SHOULDER)
-    quilt(m,SHOULDER+axis*4.35,elbow,9.48,8.31,segments=8,folds=3,depth=.089)
-    m.disc(elbow-axis*4.3,axis,9.65,2.27,MID,.69,20)
-    # Curved pressure bell with orange rescue panel, directional socket and
-    # broad seam where the outer pressure sleeve exits the shell.
+    length=np.linalg.norm(elbow-SHOULDER)
     with m.at(SHOULDER,axis,X):
-        m.loft([(-10.4,3.23,3.52),(-9.82,5.51,5.68),(-8.05,8.48,8.1),
-                (-5.29,10.53,10.11),(-1.76,11.77,11.1),(2.4,12.16,11.25),
-                (6.11,11.76,11.02),(7.02,11.4,10.62)],CREAM,24,2.19)
-        m.loft([(5.89,11.71,10.95),(6.12,11.92,11.15),(6.67,11.92,11.15),(8.48,11.42,10.81),
-                (8.91,10.77,10.2)],ORANGE,24,2.19)
-        m.disc((0,0,9.36),Z,(10.94,10.27),1.96,NAVY,.51,24,power=2.19)
-        with m.at((0,-10.06,-.15),-Y,X):
-            m.disc(O,Z,7.9,3.31,NAVY,.74,22)
-            m.disc((0,0,1.64),Z,6.94,1.94,ORANGE,.64,22)
-            m.disc((0,0,2.61),Z,5.83,.83,CREAM,.29,22)
-            badge(m,(0,.64,3.07),Z,10.35,ORANGE,NAVY,u=-X)
-        with m.at((10.95,-.94,.52),X,Y):
-            m.box(O,(7.35,7.76,2.6),CERAMIC,2.22,.87,3)
-            m.box((0,0,1.23),(5.94,6.45,1.11),NAVY,1.85,.39,3)
-            for j in range(2):
-                m.box((0,(j-.5)*2.11,1.84),(3.67,1.22,.48),MINT if j==0 else TEAL,.47,.15,2)
-    m.ell(elbow,(9.34,9.35,9.55),NAVY,18,10,2.17)
-    with m.at(elbow+Y*7.73,Y,X):
-        m.disc(O,Z,6.8,2.83,STEEL,.89,18)
-        m.disc((0,0,1.47),Z,5.58,1.92,CREAM,.63,18)
-        m.disc((0,0,2.61),Z,3.72,1.1,ORANGE,.42,16)
-        stud(m,(0,0,3.16),Z,2.14,NAVY,slot=True)
-    m.ell(elbow+V(-4.6,-.15,.14),(5.85,8.31,7.93),MID,16,8,2.23)
+        textile(m,[(2.1,6.81,6.64,0,0),(8.11,6.97,6.85,.07,0),
+                   (14.9,6.27,6.31,.19,0),(19.4,6.13,6.02,.38,0),
+                   (21.2,5.86,5.83,.14,0),(23.9,5.74,5.69,.17,0),
+                   (25.2,5.89,5.79,.32,0),(length,5.42,5.18,.06,0)],
+                WEAVE,folds=6,depth=.57,n=24,bias=1.49)
+        m.ell((0,0,2.56),(7.87,7.51,9.72),INK,24,12,2.33)
+        q=circle(28,2.28)
+        rows=[]
+        for h,rx,ry,rake in [(-7.61,2.53,2.48,0.),(-6.89,4.57,4.58,0.),
+                         (-5.11,6.61,6.22,.3),(-2.54,7.82,7.43,.43),
+                         (.11,8.19,7.83,.66),(4.34,8.28,7.65,1.1),
+                         (7.79,7.78,7.49,1.45),(8.59,7.53,7.21,1.63),
+                         (8.94,7.01,6.78,1.66)]:
+            rows.append(np.column_stack((rx*q[:,0],ry*q[:,1],h-rake*q[:,1])))
+        m.surface(rows,[CERAMIC,CREAM,CREAM,CREAM,CREAM,CREAM,CREAM,CERAMIC,STEEL],caps=True)
+        outline=[]
+        for h,rx,ry in [(7.19,7.69,7.38),(7.51,7.98,7.72),
+                        (8.93,7.58,7.41),(9.22,7.15,6.91),(10.12,6.89,6.73)]:
+            outline.append(np.column_stack((rx*q[:,0],ry*q[:,1],h-1.53*q[:,1])))
+        m.surface(outline,[NAVY,ORANGE,ORANGE,NAVY,NAVY])
+        with m.at((0,-7.21,2.14),-Y,-X):
+            panel(m,O,(10.63,11.29,1.69),NAVY,(2.44,1.63,2.76,2.76),.31,through=True)
+            panel(m,(0,.08,.89),(9.78,10.41,.83),CREAM,(2.29,1.41,2.44,2.44),.18)
+            if right:
+                serial(m,"01",(-.11,.89,1.42),4.07,NAVY)
+                rule(m,.05,-2.67,1.42,6.34,.78,ORANGE)
+            else:
+                badge(m,(0,-.95,1.38),Z,8.78,ORANGE,NAVY)
+            for s in [-1,1]:stud(m,(3.45*s,-2.65,1.39),Z,.31,STEEL)
+        with m.at((7.83,-.41,2.31),X,Y):
+            panel(m,O,(4.69,6.13,1.04),CERAMIC,1.14,.22)
+            panel(m,(0,0,.46),(3.94,5.17,.74),NAVY,.82,.16)
+            for j in [-1,0,1]:
+                rule(m,0,j*1.13,.92,2.1,.52,MINT if j<0 else STEEL)
+        m.disc((.19,0,22.51),Z,(6.53,6.49),3.06,NAVY,.45,20,power=2.26)
+        m.disc((.19,0,22.27),Z,(6.62,6.56),.83,ALLOY,.17,20,power=2.26)
+        with m.at((.03,-5.74,17.67),-Y,-X):
+            panel(m,O,(7.81,10.16,1.8),CLOTH,1.43,.36,through=True)
+            panel(m,(0,.91,.74),(7.44,7.27,1.21),WEAVE,1.19,.3)
+            panel(m,(0,2.77,1.39),(6.77,2.64,.67),STRAP,.47,.15)
+            rule(m,0,2.74,1.82,3.3,.56,TEAL)
+    # Soft bellows carry the outer hard elbow plate through the bend.
+    m.ell(elbow,(6.39,5.96,6.4),RUBBER,20,12,2.3)
+    m.ell(elbow+V(-1.52,.03,-.11),(5.39,5.83,5.58),MID,18,9,2.27)
+    with m.at(elbow+Y*5.31,Y,-X):
+        panel(m,O,(9.44,9.52,2.38),NAVY,(2.51,2.51,1.74,1.74),.58,through=True)
+        panel(m,(0,.19,1.03),(8.44,8.71,1.43),CERAMIC,(2.29,2.29,1.63,1.63),.36)
+        m.disc((0,0,1.79),Z,3.07,.49,STEEL,.12,16,caps=(False,True))
+        m.disc((0,0,2.07),Z,2.42,.56,INK,.11,16,caps=(False,True))
+        stud(m,(0,0,2.45),Z,1.55,ALLOY,slot=True)
+
+
+def gauntlet(m,length=LENGTH,fp=False,right=True):
+    """Local longitudinal +Z points to the fingers. +X faces the dial."""
+    with m.at(O,AXIS,Z):
+        if fp:
+            # Reach beyond the bottom of a wide camera without a severed cuff.
+            path=curve((0,0,-26.),(0,-1.,-35.),(-8.,-5.,-44.),
+                       (-16.,-8.,-54.),count=10)
+            m.tube(path,np.linspace(5.45,7.36,len(path)),INK,18)
+        textile(m,[(-length+1.21,5.13,4.99,0.,0.),
+                   (-24.18,5.66,5.42,0.,0.),(-17.11,5.37,5.1,0.,0.),
+                   (-11.26,4.33,4.2,0.,0.),(-5.21,3.92,3.58,0.,0.)],
+                INK,folds=6,depth=.35,n=20)
+        m.disc((0,0,-7.94),Z,(4.32,4.16),2.39,RUBBER,.41,20)
+        m.disc((0,0,-9.05),Z,(4.75,4.61),1.59,ALLOY,.26,20)
+        m.disc((0,0,-10.46),Z,(4.97,4.81),1.91,ORANGE,.31,20,power=2.27)
+        m.disc((0,0,-11.22),Z,(5.04,4.84),.61,NAVY,.16,20,power=2.27)
+        m.loft([(-24.33,5.21,4.97),(-23.92,6.16,5.89),(-23.35,6.31,6.04),
+                (-21.71,6.4,6.16),(-16.21,5.92,5.86),(-12.27,5.14,5.08),
+                (-11.57,4.79,4.62)],CREAM,24,2.45)
+        m.disc((0,0,-23.52),Z,(6.49,6.24),1.44,NAVY,.31,20,power=2.43)
+        m.disc((0,0,-23.09),Z,(6.57,6.31),.52,TEAL,.11,20,power=2.43)
+        with m.at((5.33,1.46,-17.81),(.94,.32,.089),Z):
+            panel(m,O,(10.66,7.84,2.17),NAVY,(1.63,1.63,1.21,1.21),.37,through=True)
+            panel(m,(0,0,1.14),(9.62,6.91,.96),ALLOY,1.18,.21)
+            panel(m,(0,0,1.51),(8.91,6.29,.81),BLACK,.93,.19)
+            if right:
+                for j in range(7):
+                    rule(m,(j-3)*1.04,-1.43,1.99,.67,.91,MINT if j<5 else MID,.23)
+                serial(m,"83",(-1.91,.94,1.99),2.52,ICE)
+                for j in [0,1,2]:
+                    rule(m,2.19,.13+.77*j,1.99,2.41,.31,
+                         ORANGE if j==2 else TEAL)
+            else:
+                badge(m,(0,-.86,1.99),Z,5.97,YELLOW,TEAL)
+            if fp:
+                for j in [-1,1]:
+                    panel(m,(j*1.51,3.89,.75),(2.26,1.32,.77),ORANGE,.27,.12)
+        with m.at((.32,-5.66,-17.46),(.09,-1,.12),Z):
+            panel(m,O,(8.37,6.38,1.43),CERAMIC,1.01,.29)
+            for j in [-1,0,1]:
+                rule(m,-.46,j*1.22,.82,4.56,.51,MID,.72)
+            rule(m,3.19,.07,.83,.51,3.77,ORANGE)
+
 
 def arm(right):
     m=Mesh("armR" if right else "armL")
     with m.at(matrix=np.diag([1,1 if right else -1,1])):
         if right:
-            elbow=ELBOW
-            grip=GRIP
-            rotate=np.eye(3)
+            elbow,grip,rotate = ELBOW,GRIP,GRIP_ROT
         else:
-            elbow=V(3.16,34.52,68.99)
-            grip=V(18.,32.2,46.84)
-            rotate=frame(grip-elbow,Y) @ frame(ARM_AXIS,Y).T
+            elbow=V(-2.18,27.36,111.81)
+            grip=V(10.62,27.74,81.33)
+            rotate=frame(grip-elbow,Y) @ frame(AXIS,Y).T
         upper(m,elbow,right)
         with m.at(grip,matrix=rotate):
-            gauntlet(m,float(np.linalg.norm(grip-elbow)))
+            gauntlet(m,float(np.linalg.norm(grip-elbow)),right=right)
             glove(m,right)
     return m
+
 
 def first_person():
     m=Mesh("glove")
@@ -152,7 +215,8 @@ def first_person():
     glove(m)
     return m
 
-if __name__=="__main__":
+
+if __name__ == "__main__":
     arm(False).save()
     arm(True).save()
     first_person().save()

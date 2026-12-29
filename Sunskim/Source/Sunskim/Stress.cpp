@@ -20,7 +20,7 @@ void ASunPlayer::TestStress(float Dt)
         if(FParse::Param(FCommandLine::Get(),TEXT("UncappedRun"))) {Options.Frame=4;Options.Apply();}
         StartShift();
         auto& Gear=Orb->Gear;
-        Gear.Trips=5;Gear.Tools=3;Gear.Width=4;Gear.Vehicles=2;Gear.Pack=6;Gear.Jets=3;
+        Gear.Grade=60;for(int& Rank:Gear.R) Rank=132;
         Pilot.Tool=2;
         Keys.bContinuous=true;Keys.Pressed.Add(EKeys::W);
         Keys.bRunLock=true;
@@ -31,9 +31,9 @@ void ASunPlayer::TestStress(float Dt)
     }
     if(TestClock<BlockUntil) return;
     const float T=TestClock-BlockUntil;
-    constexpr int Phases=5;
-    const TCHAR* Names[]={TEXT("Vortex"),TEXT("Bumble"),TEXT("Manta"),TEXT("Glider and drones"),TEXT("Sun lance and drones")};
-    const int Phase=int(T/12.f);
+    constexpr int Phases=8;
+    const TCHAR* Names[]={TEXT("Vortex"),TEXT("Bumble"),TEXT("Manta"),TEXT("Kestrel"),TEXT("Mule"),TEXT("Strata"),TEXT("Aurora"),TEXT("Plasma array")};
+    const int Phase=int(T/8.f);
     if(Phase!=TestStep)
     {
         if(TestStep>=0)
@@ -73,11 +73,16 @@ void ASunPlayer::TestStress(float Dt)
             FPlatformMisc::RequestExit(false);return;
         }
         TestStep=Phase;
-        if(Pilot.Load) Interaction(EOrder::Remote);
-        if(Phase==1||Phase==2) Interaction(EOrder::Ride,Phase);
-        if(Phase==3) Orb->Gear.Drones=3;
-        if(Phase==4) Interaction(EOrder::SelectTool,3);
-        Interaction(EOrder::Travel,Phase);
+        if(Pilot.Load)
+        {
+            // Isolate each stress route. The separate journey test exercises
+            // physical shuttles without skipping the flight.
+            Pilot.Warp(Landing(530.,-260.),FVector::ForwardVector);
+            Interaction(EOrder::Use);
+        }
+        if(Phase>=1&&Phase<=6) Interaction(EOrder::Ride,Phase);
+        if(Phase==7) Interaction(EOrder::SelectTool,7);
+        Interaction(EOrder::Travel,(Phase%6)*SitesPerSector+Phase);
         Pilot.Pitch=-18;
         Keys.bContinuous=true;
         Keys.bRunLock=true;

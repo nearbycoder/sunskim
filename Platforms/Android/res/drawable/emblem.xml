@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original paths and colours from Art/FlightDeck.py, inside the adaptive mask. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="180" android:viewportHeight="180">
+    <group android:translateX="40" android:translateY="43" android:rotation="-12"
+        android:pivotX="50" android:pivotY="50">
+        <path android:fillColor="#FFBF42" android:pathData="M17,48A35,35 0,0 1,87 48Z" />
+        <path android:fillColor="#FFF4D6" android:pathData="M13,53H87L82,62H8Z" />
+        <path android:fillColor="#FF8B36" android:pathData="M20,67H79L72,75H11Z" />
+        <path android:fillColor="#FF6031" android:pathData="M33,80H66Q56,91 24,87Z" />
+        <path android:fillColor="#FFFBEC" android:pathData="M73,3Q75,20 89,20Q75,22 73,37Q71,22 57,20Q71,18 73,3Z" />
+    </group>
+</vector>

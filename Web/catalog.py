@@ -35,9 +35,13 @@ def render(scene, view, name, angle=0):
     print(name, frame.size, flush=True)
 
 
-for i in range(4):
+for i in range(8):
     render(assembly(['Explorer/tool%d' % i, 'Explorer/tool%dspin' % i]), (.45, .96, .47), 'tool%d' % i, 23)
 render(assembly(['Courier']), (1, -.73, .35), 'rocket', -18)
-render(studio.assembly('buggy', .45, 7), (1, .84, .49), 'rover', -7)
-render(studio.assembly('hover'), (.85, .85, .50), 'glider', -10)
+for i, name in enumerate(['rover', 'glider', 'scout', 'hauler', 'combine', 'skimmer'], start=1):
+    frame = studio.catalog_cutout(i, size=(880, 620), samples=2, crop=True)
+    frame.save(ROOT / 'docs' / 'assets' / (name + '.webp'), quality=94, method=6)
+    print(name, frame.size, flush=True)
+for file, view in [('belt', (.68, -.9, .56)), ('hopper', (-.78, .93, .64)), ('beacon', (1, .57, .28)), ('hub', (1, .65, .41))]:
+    render(assembly(['Outpost/'+file]), view, file)
 render(assembly(['Explorer/helmet']), (1, .62, .13), 'helmet', 7)

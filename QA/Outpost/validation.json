@@ -1,8 +1,8 @@
 {
   "hub": {
-    "vertices": 46639,
-    "triangles": 45576,
-    "bytes": 1852816,
+    "vertices": 41940,
+    "triangles": 30678,
+    "bytes": 1542468,
     "bounds_min_cm": [
       -280.0,
       -322.0,
@@ -13,18 +13,23 @@
       322.0,
       956.0
     ],
-    "min_face_normal_dot": 0.80704,
-    "min_area_cm2": 0.07109,
-    "emissive_vertices": 3062,
-    "sha256": "5cf7881d7a8cec6453d4d35e6b80f43b20ea2c1653e1ba69dd37712eaafadd16",
-    "untrimmed_triangles": 55749,
+    "min_face_normal_dot": 0.79037,
+    "min_area_cm2": 0.17001,
+    "web_min_face_normal_dot": 0.78852,
+    "emissive_vertices": 1099,
+    "sha256": "7ad34565fea010813caad9a97115f4c26f24735772ccd986a81cc7339eceb466",
+    "display_and_switch_surfaces_x_cm": [
+      280.59,
+      305.6
+    ],
+    "untrimmed_triangles": 37692,
     "identical_depth_views": 38,
     "depth_map_resolution": 544
   },
   "pad": {
-    "vertices": 8629,
-    "triangles": 7495,
-    "bytes": 331564,
+    "vertices": 14602,
+    "triangles": 11228,
+    "bytes": 543604,
     "bounds_min_cm": [
       -185.0,
       -185.0,
@@ -35,19 +40,22 @@
       185.0,
       20.0
     ],
-    "min_face_normal_dot": 0.91913,
-    "min_area_cm2": 0.28682,
-    "emissive_vertices": 1040,
-    "sha256": "4d644f6553acd4466b957355e95459edf1da186369b189c3d894fb8faf37a5e7",
+    "min_face_normal_dot": 0.86602,
+    "min_area_cm2": 0.44,
+    "web_min_face_normal_dot": 0.85348,
+    "emissive_vertices": 1664,
+    "sha256": "f8eee9f476f630128dbb3357b52a1a477f8bd7a404662a57c5cf57f4aca61c91",
     "radius_cm": 185.0,
-    "untrimmed_triangles": 8527,
+    "matching_shoe_contact_points": 52,
+    "contact_height_cm": 20.0,
+    "untrimmed_triangles": 11324,
     "identical_depth_views": 38,
     "depth_map_resolution": 544
   },
   "beacon": {
-    "vertices": 6857,
-    "triangles": 7045,
-    "bytes": 276548,
+    "vertices": 7180,
+    "triangles": 5037,
+    "bytes": 261496,
     "bounds_min_cm": [
       -85.175,
       -90.0,
@@ -58,18 +66,23 @@
       90.0,
       300.0
     ],
-    "min_face_normal_dot": 0.86602,
-    "min_area_cm2": 0.15373,
-    "emissive_vertices": 1088,
-    "sha256": "86021c2a841ff8c81666216a1ffb774c753776966995076c29921cb778d021ca",
-    "untrimmed_triangles": 9074,
+    "min_face_normal_dot": 0.84992,
+    "min_area_cm2": 0.0801,
+    "web_min_face_normal_dot": 0.84561,
+    "emissive_vertices": 565,
+    "sha256": "87c24e8bdbe1ba423360fcfb0f2c0f508b5284cc33a4d7038d3a742c37beef92",
+    "display_and_switch_surfaces_x_cm": [
+      68.99,
+      76.1
+    ],
+    "untrimmed_triangles": 5977,
     "identical_depth_views": 38,
     "depth_map_resolution": 544
   },
   "array": {
-    "vertices": 9160,
-    "triangles": 8564,
-    "bytes": 359260,
+    "vertices": 9917,
+    "triangles": 7176,
+    "bytes": 363800,
     "bounds_min_cm": [
       -64.0,
       -175.0,
@@ -78,20 +91,21 @@
     "bounds_max_cm": [
       110.176,
       175.0,
-      339.999
+      340.0
     ],
-    "min_face_normal_dot": 0.86602,
-    "min_area_cm2": 0.20079,
-    "emissive_vertices": 144,
-    "sha256": "085e803bf27512facdd60e73a932465ea43329b227d6deefee577b9431e4e742",
-    "untrimmed_triangles": 11194,
+    "min_face_normal_dot": 0.65655,
+    "min_area_cm2": 0.2898,
+    "web_min_face_normal_dot": 0.65353,
+    "emissive_vertices": 40,
+    "sha256": "246fb546d659f61e482a8e4082dbbcd231ef121422ad323e08f26e91e88d49ba",
+    "untrimmed_triangles": 8700,
     "identical_depth_views": 38,
     "depth_map_resolution": 544
   },
   "light": {
-    "vertices": 1036,
-    "triangles": 1028,
-    "bytes": 41356,
+    "vertices": 1034,
+    "triangles": 886,
+    "bytes": 39596,
     "bounds_min_cm": [
       -19.0,
       -19.0,
@@ -103,17 +117,18 @@
       95.0
     ],
     "min_face_normal_dot": 0.86603,
-    "min_area_cm2": 0.5324,
-    "emissive_vertices": 124,
-    "sha256": "60c65cb44973df2898552d9694b107a3d157cd2ada4195fabd23b62565c3b808",
-    "untrimmed_triangles": 1084,
+    "min_area_cm2": 0.53021,
+    "web_min_face_normal_dot": 0.85465,
+    "emissive_vertices": 48,
+    "sha256": "f334ed9f91e64d33fbfd348a2f0286433142d15aa235f4c08dae7069549fdc47",
+    "untrimmed_triangles": 950,
     "identical_depth_views": 38,
     "depth_map_resolution": 544
   },
   "gate": {
-    "vertices": 21284,
-    "triangles": 17796,
-    "bytes": 809516,
+    "vertices": 22600,
+    "triangles": 13508,
+    "bytes": 794908,
     "bounds_min_cm": [
       -118.45,
       -756.715,
@@ -124,13 +139,89 @@
       756.715,
       653.1
     ],
-    "min_face_normal_dot": 0.86602,
-    "min_area_cm2": 0.50699,
-    "emissive_vertices": 3020,
-    "sha256": "577709f1ff1c01b2efecf8871b4bd14c47b7954d72be51854985245ad2d013c0",
+    "min_face_normal_dot": 0.8001,
+    "min_area_cm2": 0.83329,
+    "web_min_face_normal_dot": 0.79475,
+    "emissive_vertices": 1164,
+    "sha256": "2d403e5f3c1d2adb4d8e9ddddf3bdcd4f40ad13c45a5330589c3a95c6e314a59",
     "clear_width_at_300_cm": 1000.0,
-    "clear_height_across_1000_cm": 348.977,
-    "untrimmed_triangles": 20942,
+    "clear_height_across_1000_cm": 358.126,
+    "untrimmed_triangles": 17454,
+    "identical_depth_views": 38,
+    "depth_map_resolution": 544
+  },
+  "belt": {
+    "vertices": 5172,
+    "triangles": 3248,
+    "bytes": 183804,
+    "bounds_min_cm": [
+      -200.0,
+      -59.0,
+      -58.0
+    ],
+    "bounds_max_cm": [
+      200.0,
+      59.0,
+      94.0
+    ],
+    "min_face_normal_dot": 0.86602,
+    "min_area_cm2": 0.69053,
+    "web_min_face_normal_dot": 0.85027,
+    "emissive_vertices": 80,
+    "sha256": "d7e15c63b640b277d406778e22d8ec74c405190abb27220ef98cc946373d54b2",
+    "carrying_plane_cm2": 32800.0,
+    "clear_half_width_cm": 39,
+    "untrimmed_triangles": 3568,
+    "identical_depth_views": 38,
+    "depth_map_resolution": 544
+  },
+  "hopper": {
+    "vertices": 9609,
+    "triangles": 6639,
+    "bytes": 348732,
+    "bounds_min_cm": [
+      -100.0,
+      -110.0,
+      -58.0
+    ],
+    "bounds_max_cm": [
+      100.0,
+      110.0,
+      147.5
+    ],
+    "min_face_normal_dot": 0.79135,
+    "min_area_cm2": 0.59352,
+    "web_min_face_normal_dot": 0.77594,
+    "emissive_vertices": 100,
+    "sha256": "cad17fb9f5805271faefe053ae8a4b8de4a4fae8b096d986c40dc56b0d6c7add",
+    "inlet_z_cm": 80.0,
+    "grade": -0.46,
+    "untrimmed_triangles": 8059,
+    "identical_depth_views": 38,
+    "depth_map_resolution": 544
+  },
+  "ore": {
+    "vertices": 784,
+    "triangles": 268,
+    "bytes": 25180,
+    "bounds_min_cm": [
+      -22.5,
+      -18.0,
+      0.0
+    ],
+    "bounds_max_cm": [
+      22.5,
+      18.0,
+      22.0
+    ],
+    "min_face_normal_dot": 1.0,
+    "min_area_cm2": 0.54447,
+    "web_min_face_normal_dot": 0.98241,
+    "emissive_vertices": 0,
+    "sha256": "08266e1b35b0239fcd90118d6ceb2c4f280084e6ef09da2633e611a885ff275a",
+    "contact_z_cm": 0.0,
+    "payload_radius_cm": 22.652,
+    "untrimmed_triangles": 268,
     "identical_depth_views": 38,
     "depth_map_resolution": 544
   }

@@ -1,0 +1,39 @@
+Crew HOST PAINT PASS guest finish=2
+Crew HOST BELT PASS in transit=30
+Crew HOST PASS trips=2 dust=18142454 credits=168674
+Crew LOGOUT PASS unshipped=38 moved to host, trips=2
+Crew GUEST SYNC PASS crew=1 replay=1146
+Crew GUEST PAINT PASS host finish=1
+Crew GUEST UPGRADE PASS
+Crew GUEST BELT PASS cargo=30
+Crew GUEST CLEAN PASS load=33 remaining=18142456
+Crew GUEST LOCK PASS
+Crew GUEST SELL PASS credits=168674
+Drop HOST PAINT PASS guest finish=2
+Drop HOST BELT PASS in transit=30
+Drop HOST PASS trips=2 dust=18142478 credits=168650
+Drop GUEST SYNC PASS crew=1 replay=1122
+Drop GUEST PAINT PASS host finish=1
+Drop GUEST UPGRADE PASS
+Drop GUEST BELT PASS cargo=30
+Drop GUEST CLEAN PASS load=31 remaining=18142482
+Drop GUEST LOCK PASS
+Drop GUEST SELL PASS credits=168650
+Drop GUEST RETURN PASS 'Lost contact with the host. Your solo shift is safe.'
+Large HOST PAINT PASS guest finish=2
+Large HOST BELT PASS in transit=38
+Large HOST PASS trips=2 dust=9150107 credits=9161021
+Large LOGOUT PASS unshipped=43 moved to host, trips=2
+Large GUEST SYNC PASS crew=1 replay=6126
+Large GUEST PAINT PASS host finish=1
+Large GUEST UPGRADE PASS
+Large GUEST BELT PASS cargo=38
+Large GUEST CLEAN PASS load=51 remaining=9150118
+Large GUEST LOCK PASS
+Large GUEST SELL PASS credits=9161021
+Finale HOST FINAL PASS shipped=18129538 polished=183127 credits=18339058 surface=065c03f0
+Finale GUEST FINAL PASS shipped=18129538 polished=183127 credits=18339058 surface=065c03f0
+Fleet 16 peers shipped=6713 balance=6713 trips=16 left=18305952
+WebRTC | 3 pilots in loopback | host cargo 3388 | guest delivered 145 | held 104 | solo restored
+IndexedDB | 24 queued writes | stale connection rejected | previous generation recovered | interrupted write restored from localStorage | page reload, cargo 5197
+WebRTC | 16 pilots | 3122791 byte late join | 5168 live changes | held 8442 | paint validation, rejoin and 15 solo restores

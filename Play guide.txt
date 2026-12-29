@@ -1,22 +1,41 @@
-SUNSKIM
-A solar recovery game for Windows  |  v1.0
+SUNSKIM 2.0.0
+Clean the moon. Bring back the light.
 
-Extract the whole ZIP, open Windows, and run Sunskim.exe. Keep the Engine
-and Sunskim folders with it. Choose Start shift or Continue shift.
+https://nearbycoder.github.io/sunskim/
+https://nearbycoder.github.io/sunskim/play/
 
-YOUR FIRST SHIPMENT
+WINDOWS UNREAL EDITION
 
-1. Sweep while walking across the pink dust. A clean patch turns into
-   blue solar glass. Keep moving so the brush reaches fresh ground.
-2. Fill your first tank with 220 dust. Use Return to relay, then Interact
-   to ship it at full value. The little courier takes off when you sell.
-3. Open the workshop and buy the spin mop for 195 credits. Upgrade your
-   tank next. A remote shipment outside relay range pays 80 percent.
-4. Open the globe to jump to fresh dust in any of six sectors. Scan points
-   to nearby dust and a sun core for six seconds. Each of the 12 optional
-   cores pays 750 credits. Each restored sector earns another 6,000.
-5. Clear every sector to finish. The orbital array clears scattered specks
-   in the final half percent. You can keep exploring after the celebration.
+Extract the entire ZIP, open Windows and run Sunskim.exe. Keep the Engine
+and Sunskim folders beside it. Choose Start shift or Continue shift.
+
+FIRST SHIPMENT
+
+1. Walk over rose dust and hold the left mouse button. A streak of solar
+   glass appears under the brush. Try a long arc through fresh ground.
+   If you lose the trail, press F to scan for dust and sun cores.
+
+2. Your first tank holds 6,200 dust. You can make a smaller delivery at
+   any time. Press H to take the shuttle to the nearest relay, then E to
+   send your cargo at full value. Watch the courier take off. With an empty
+   tank, press H at the relay to return to your last strip.
+
+3. Open the workshop with Q. Clean ground makes tuning ranks available.
+   Spend the delivery credits to fit them. A full first tank is enough for
+   three ranks. Try brush span for a wider pass or cargo for longer trips.
+   Fit evenly spends the available budget once. Auto-fit keeps doing this
+   as you earn more. It is optional.
+
+4. Try building a conveyor with G. Pick a clear stretch 15 to 45 m from
+   the depot. Face open ground and choose the conveyor. Take a load to its
+   hopper and press E. The line carries dust while you keep sweeping. You
+   get paid when the load reaches the relay. If the route crosses a rock,
+   step sideways or move closer to the station.
+
+5. Keep sweeping to earn your first blueprint, the Split broom. Open R
+   to equip it. At grade 2, hold jump on foot to fly. Land to recharge.
+   At grade 3, try building a field relay. At grade 7, take the Bumble
+   out for a drive.
 
 CONTROLS
 
@@ -26,93 +45,141 @@ Sweep while held             Left mouse                  RT
 Toggle continuous sweep      Right mouse                 LT
 Sprint or boost              Hold Shift                  Click left stick
 Jump or hold to fly          Space                       A
-Interact or ship             E                           X
-Return to relay              H                           B
-Remote shipment              V                           Click right stick
-Select tool                  Wheel or 1 to 4             LB and RB
+Collect, load or deliver     E                           X
+Shuttle or return to strip   H                           B
+Remote shipment at 97%       V                           Click right stick
+Cycle tools                  Wheel or 1 to 8             LB and RB
 Workshop                     Q                           Y
 Travel map                   Tab or M                    View
 Scan                         F                           D-pad up
-Garage                       R                           D-pad down
-Install relay kit            G                           D-pad left
+Garage and paint shop        R                           D-pad down
+Build conveyor or relay      G                           D-pad left
 Change camera                C                           D-pad right
 Pause                        Esc or P                    Menu
 Menu navigation              Mouse, WASD or arrows       Left stick or D-pad
-Confirm or go back           Click or Enter, Esc         A, B
+Select or go back            Click or Enter, Esc         A, B
+Map - switch sectors         A and D or Page Up/Down     LB and RB
+Map - mark or end a route    T                           Y
+Workshop - max selected      X                           X
+Workshop - fit evenly        B                           RB
+Workshop - toggle auto-fit   T                           Y
+Workshop - blueprints        J                           LB
 
 Menus follow the active input. Hold the D-pad or arrow keys to scroll.
-F9 hides the HUD for photos. F10 switches the touch overlay on or off.
-In Settings you can change the frame limit, field of view, camera sway,
-music, sound effects and sensitivity for each input. Graphics & frame rate
-lets you lower the 3D render scale, reduce shadows, or show a frame meter.
-Try a 60 FPS limit and 80 percent scale on slower hardware. Controller & touch
-adds dead zones, aim response, vibration, a mirrored layout, a fixed pad,
-toggle sprint for the keyboard and an option to keep toggles after menus.
+F9 hides the HUD for photos. F10 toggles the touch controls. Settings
+covers frame rate, field of view, camera motion, music, sound effects
+and look sensitivity. Graphics & frame rate lets you lower the render
+scale, adjust shadows or show the frame meter. For a slower GPU, try a
+60 FPS limit and 80% scale. Controller & touch includes dead zones, aim
+response, vibration, toggle sprint, a fixed pad and a left-handed layout.
 
-WINDOWS MULTITOUCH
+TOUCH
 
-Touch the screen to show the controls. Drag the left pad to move and swipe
-open space on the right to look. Tap the brush to keep sweeping. You can
-move, aim and hold jump together. A gold button means the action is active.
-Under Touch layout, choose Left to put the brush on the left and movement
-on the right. The menu and the travel map also respond to taps.
-In portrait, the travel list sits below the globe and the workshop uses
-one column. The game adjusts when you resize the window.
+Drag the left pad to move. Swipe open space on the right to look. Tap
+the brush once to sweep continuously. You can steer, aim and hold jump
+together. Tap the map, an equipment card or an action prompt to use it.
+In portrait the worksite list sits below the globe.
 
-Brush        Toggle continuous sweep      Chevrons     Jump or hold to fly
-Arrow        Interact or ship nearby      Rocket       Remote shipment
-House        Return to relay              Runner       Toggle sprint
-Two arrows   Cycle tools                  Antenna      Install relay kit
-Vehicle      Open garage                  Eye          Change camera
-Radar        Scan                         Globe        Travel map
-Store        Workshop                     Pause        Break time
+Brush        Toggle sweep              Chevrons    Jump or fly
+Arrow        Collect, load or ship     Rocket      Remote shipment
+House        Shuttle or last strip     Runner      Toggle sprint
+Two arrows   Cycle tools               Antenna     Build
+Vehicle      Garage and paint shop     Eye         Camera
+Radar        Scan                      Globe       Travel map
+Store        Workshop                  Pause       Break time
 
-GEAR
+EXPLORE VESPER
 
-Hold jump with jet boots to climb. Land to refill. Steer the Bumble rover
-with left and right. The Manta glider can strafe and climb. Stay low to
-collect dust. You can change rigs anywhere in the garage. Choosing a hand
-tool puts you back on foot. Your cargo stays with you when you switch.
-Change camera for a raised view of the cleaning path. The vehicles and
-your pilot remember their camera views separately.
+The moon has six sectors with 12 named worksites each. Open the travel
+map with an empty tank to land near a fresh strip. If you have cargo,
+use a conveyor or take the shuttle home and deposit it before travelling.
+Scanning marks a patch of dust and helps locate an unclaimed sun core.
+Use the interact button beside a core to recover it for 12,500 credits.
+Each restored sector earns 35,000 more.
 
-Install a relay on open ground at least 12 metres from the closest relay.
-Sun drones sweep and ship on their own. Upgraded intake fins improve the
-cleaning width and speed of every rig.
+There are 72 blueprints and 12 tuning tracks with 192 ranks each. A grade
+opens new equipment or improves a system. Ranks let you specialize. Your
+crew shares the filter's processing capacity. Parked time and menus do
+not bank production. Scout drones help collect missed patches while you
+work. Their dust goes through the same filter and counts toward cargo.
+
+Switch between eight tools and six vehicles in the garage. Selecting a
+hand tool puts you back on foot. Your cargo stays with you. Drive Bumble,
+Kestrel, Mule or Strata with forward and steering input. Manta and Aurora
+can strafe and climb. Stay low to sweep. Try the raised camera to line
+up the next pass.
+
+To try a survey route, open a sector on the map and select Mark beside
+the route name. The golden arch starts the clock. Follow the mint arches
+and return to the gold one to finish. Walk, drive or fly. You can sweep on
+the way. There is no time limit. Travel resets the lap. Marking the same
+route again removes it. Personal bests stay in your local settings.
+
+The paint shop has 12 finishes for your suit, hand tools and vehicles.
+Recover a core to try Prospector. Recover six in one sector for its colour.
+The other cards show how to earn them. Paint costs no credits.
+
+FREIGHT AND THE LAST PATCHES
+
+Start with one conveyor kit and 56 m of reach. Build outward from a relay
+or an open intake to chain belts. The full network can have 64 belts and
+24 field relays in addition to the six permanent depots. Place each relay
+on open ground at least 12 m from another relay. Choose sites carefully.
+Installed lines and relays are permanent for the shift.
+
+Deliver in person or by belt for full credit. Remote shipping unlocks
+at 97% restoration and pays 80% in the field. At 99% the orbital array
+polishes the remaining specks. Keep exploring after the celebration to
+find any missed cores or improve your lap times.
 
 PLAY WITH FRIENDS
 
-Use the same game version on a trusted local network. Each player needs a
-separate game instance. Select Play co-op, then Host shift on one PC.
-The host can see their address in the pause menu. Everyone else selects
-Join crew, enters the host's IPv4 address, and selects Connect. The host
-listens on UDP 7777. Allow the game on the private network if prompted.
-Up to 16 players can join a shift including the host.
+Use the same edition and version on a trusted local network. In the
+Windows Unreal edition, choose Play co-op and Host shift. The host's
+pause menu shows the local address. Other players select Join crew,
+enter that IPv4 address and choose Connect. The game uses UDP port 7777.
+Allow it on a private network if prompted. Do not expose the port to
+the internet. Up to 16 players can share a shift, including the host.
 
-The crew shares the moon, credits and upgrades. Each pilot has their own
-tank. Opening a menu leaves a crew game running. The host keeps the save.
-Guests return to their own solo progress when they leave. To finish a
-session together, the host can choose Close crew session, then Save & close.
+Each pilot has their own tank and paint selection. The crew shares the
+moon, credits, equipment and freight network. Menus leave a crew session
+running. The host owns the save. Guests keep their separate solo shifts.
+The host can choose Close crew session and then Save & close.
 
-SAVING AND STARTUP
+SAVES AND TROUBLESHOOTING
 
-The game autosaves every 24 seconds and at important events. You can also
-choose Save shift from the pause menu. Restart moon replaces your shift
-after a confirmation. Back up your saves before moving to another PC.
+The Windows Unreal edition autosaves every 24 seconds and at important
+events. Use Save shift in the pause menu before leaving. Restart moon
+replaces this shift after confirmation. Back up your entire save folder
+before moving to another PC.
 
-The Windows release normally keeps Vesper.sun and Vesper.sun.previous in
-%LOCALAPPDATA%\Sunskim\Saved\SaveGames. The previous file is a recovery
-copy. The game checks it automatically if the main save is unreadable.
+%LOCALAPPDATA%\Sunskim\Saved\SaveGames
 
-Use a 64-bit Windows PC with current graphics drivers. If the game will
-not start in DirectX 12, run Sunskim.exe -d3d11 from a terminal in this
-folder. The -TouchUI and -PadUI options set the initial controls display.
-If Windows reports a missing Visual C++ runtime, install the latest x64
-Visual C++ Redistributable from Microsoft.
+Vesper2.sun holds the campaign. The game checks a pending write and the
+previous copy if recovery is needed. Version 1 keeps its own Vesper.sun
+file. Use the original release to continue that smaller moon.
+
+Use 64-bit Windows with current graphics drivers. If DirectX 12 fails,
+run Sunskim.exe -d3d11 in the extracted folder. Use -TouchUI or -PadUI
+to set the initial prompts. If Windows reports a missing Visual C++
+runtime, install the current x64 Visual C++ Redistributable from
 https://aka.ms/vs/17/release/vc_redist.x64.exe
+
+OTHER EDITIONS
+
+The browser and portable apps offer the same campaign on their own terrain.
+They share .sunskim files through Campaign saves, Export campaign and
+Import campaign. Back up your file before clearing site data or removing
+the app. The Windows Unreal save uses a separate format.
+
+In the browser, click to capture the mouse or drag to look. Hold Z or the
+left mouse button to sweep. T toggles sweeping during play. Press Esc to
+release the pointer. Read How to play for the controls on your device.
+Browser co-op uses a private invitation and reply, separate from Unreal
+LAN sessions. Keep the host tab visible. The portable apps play solo.
 
 CREDITS
 
-SUNSKIM uses Unreal Engine 5.9. The courier model and launch motion were
-made with Bloodshot by Anomaly. Barlow is by the Barlow Project Authors
-under the SIL Open Font License. See the adjacent license and notices.
+SUNSKIM uses Unreal Engine 5.9. The Helio Lift courier and launch motion
+were made with Bloodshot by Anomaly. Barlow is by the Barlow Project
+Authors under the SIL Open Font License. See the included notices.

@@ -1,14 +1,13 @@
 #include "SunGame.h"
+#if !UE_BUILD_SHIPPING
 #include "HAL/PlatformTime.h"
-#include "Misc/Paths.h"
-#include "HAL/FileManager.h"
+#include "Misc/CommandLine.h"
 
 using namespace Sun;
-#if !UE_BUILD_SHIPPING
 void ASunPlayer::TestJourney()
 {
-    // No edits to the surface, inventory or account. Every purchase is funded by
-    // an actual shipment. Movement and cleaning use the live simulation.
+    // Advance simulation time only. Every position change is made with
+    // ordinary movement, a shuttle or a legal empty-tank map jump.
     const int PriorFailures=CheckFailures;
     auto Check=[&](bool Ok,const TCHAR* What)
     {
@@ -18,101 +17,124 @@ void ASunPlayer::TestJourney()
     FOrbit& O=*Orb;
     FEquipment& G=O.Gear;
     FPilot& P=Pilot;
-    const double StartTime=FPlatformTime::Seconds();
-    Check(O.Remaining==O.Total && !P.Load && !G.Credits && !G.Tools && !G.Trips,TEXT("Starting a fresh shift without resources"));
-    const int Goals[]={0,1,2,3,0,5,7,0,2,6,7,7,2,2,3,3,1,1,1,1,1};
-    int Index=0,Idle=0,Trips=0,Turns=0,Swaps=0;
-    bool Resumed=false,Remote=false,Depot=false;
-    int ByRig[]={0,0,0};
-    constexpr float Step=1.f/30;
-    int Tick=0;
-    int Sector=0;
-    FRandomStream Random(100);
-    const int Limit=60*60*30;
-    for(;Tick<Limit&&O.Remaining;++Tick)
+    const double Started=FPlatformTime::Seconds();
+    const bool Foot=FParse::Param(FCommandLine::Get(),TEXT("FootOnly"));
+    Check(O.Remaining==O.Total&&!P.Load&&!G.Credits&&!G.Grade&&!G.Trips&&!G.Purchased(),TEXT("New Vesper shift without test inventory"));
+    const FString Slot=TEXT("SunskimTest_")+FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    constexpr float Step=.10f;
+    int Hertz=10;
+    FParse::Value(FCommandLine::Get(),TEXT("JourneyHz="),Hertz);
+    const int Substeps=FMath::Clamp(FMath::DivideAndRoundUp(Hertz,10),1,24);
+    UE_LOG(LogTemp,Display,TEXT("SUNTEST JOURNEY input_hz=10 simulation_hz=%d foot=%d"),Substeps*10,int(Foot));
+    constexpr int Limit=20*3600*10;
+    int ByRig[VehicleCount+1]={},ByTool[ToolCount]={};
+    int Frames=0,Idle=0,Reposition=0,Revisits=0,Resumes=0,Last=0,Manual=0,Remote=0,Changes=0,InCadence=0;
+    double StartGrade=0.,MinGrade=1e9,MaxGrade=0.;
+    FRandomStream Random(420);
+    Interaction(EOrder::AutoTune);
+    auto Travel=[&]()
     {
-        bool HaveGoal=Index<UE_ARRAY_COUNT(Goals);
-        int Cost=HaveGoal?G.Offer(Goals[Index],int(O.Depots.Num())-1).Price:0;
-        if(P.Load>=G.Capacity(P.Vehicle) || (HaveGoal&&P.Load&&G.Credits+P.Load*4/5>=Cost))
+        int Next=0;
+        for(int I=1;I<SiteCount;++I) if(O.SiteProgress(I)<O.SiteProgress(Next)) Next=I;
+        Interaction(EOrder::Travel,Next);
+        ++Reposition;Idle=0;
+    };
+    for(;Frames<Limit&&O.Remaining>0;++Frames)
+    {
+        FDrive In;
+        if(!P.Returning()&&(P.Load>=G.Capacity(P.Vehicle)||Idle>27))
         {
-            if(G.Trips==0)
+            if(P.Load)
             {
-                Interaction(EOrder::Home);Interaction(EOrder::Use);Depot=G.Trips==1;Idle=9;
+                if(O.RemoteReady()) {Interaction(EOrder::Remote);++Remote;}
+                else if(!O.CanSell(P))
+                {
+                    Interaction(EOrder::Home);
+                    if(!P.Returning()) {Check(false,TEXT("Full tank shuttle accepted"));break;}
+                }
+                else
+                {
+                    Interaction(EOrder::Use);++Manual;
+                    if(P.Load) {Check(false,TEXT("Local cargo delivered"));break;}
+                    if(P.bCanResume&&Idle<12&&Manual%3) {Interaction(EOrder::Home);++Revisits;}
+                    else Travel();
+                }
             }
-            else
+            else Travel();
+        }
+        if(!P.Returning()&&!P.Load&&Idle>27) Travel();
+        const int Before=P.Load;
+        if(!P.Returning())
+        {
+            In.bFire=true;In.Move.Y=1.;
+            if(Idle>0||Frames%13==0)
             {
-                int Last=G.Trips;
-                Interaction(EOrder::Remote);Remote|=G.Trips>Last;
+                const int SampleId=O.Nearest(P.Up);
+                if(SampleId>=0)
+                {
+                    const FVector N=FVector(O.Centers[SampleId]).GetSafeNormal();
+                    const FVector Heading=Reject(N,P.Up).GetSafeNormal();
+                    const double Range=Distance(P.Up,N);
+                    double Angle=FMath::RadiansToDegrees(FMath::Atan2(P.Right()|Heading,P.Front|Heading));
+                    if(Range<185.&&Idle<2) Angle=Random.FRandRange(-52.f,52.f);
+                    In.Look.X=FMath::Clamp(Angle,-51.,51.);
+                    In.bRun=Range>600.;
+                }
+                if(Idle>8) In.bJump=true;
+                if(Idle>14) In.Look.X=37.;
             }
-            ++Trips;
+            In.Look.Y=FMath::Clamp((P.Vehicle?-16.:-41.)-P.Pitch,-15.,15.);
         }
-        if(HaveGoal&&G.Credits>=Cost)
+        In.Look/=Substeps;
+        for(int S=0;S<Substeps;++S)
         {
-            int Before=G.Credits;
-            const FString Purchased=G.Offer(Goals[Index],int(O.Depots.Num())-1).Name;
-            Interaction(EOrder::Upgrade,Goals[Index]);
-            if(Before-G.Credits!=Cost){Check(false,TEXT("Workshop debit"));break;}
-            if(G.Vehicles && !P.Vehicle) Interaction(EOrder::Ride,G.Vehicles);
-            if(Index==0||Goals[Index]==5||Goals[Index]==6||Goals[Index]==7)
-                UE_LOG(LogTemp,Display,TEXT("SUNTEST JOURNEY %.1fs purchase=%s balance=%d restored=%.2f%%"),O.Elapsed,*Purchased,G.Credits,100.*O.Progress());
-            ++Index;
+            const float Dt=Step/Substeps;
+            O.Move(P,In,Dt);O.Work(P,Dt);O.Update(Dt);O.Changes.Reset();
+            In.bJump=false;
         }
-        if(O.Progress()>.32f&&!Resumed)
+        if(P.Load>Before)
         {
-            FOrbit Other; Other.Init();
-            FPilot Restored;
-            const FString Slot="Journey_"+FGuid::NewGuid().ToString(EGuidFormats::Digits);
-            Resumed=O.Save(P,Slot)&&Other.Load(Restored,Slot)&&Other.Gear.Credits==G.Credits
-                &&Other.CellsLeft==O.CellsLeft&&Restored.Load==P.Load&&Restored.Vehicle==P.Vehicle;
-            Check(Resumed,TEXT("Mid-shift save and recovery"));
-            IFileManager::Get().Delete(*(FPaths::ProjectSavedDir()/TEXT("SaveGames")/(Slot+TEXT(".sun"))));
-            if(!Resumed) break;
-            O=MoveTemp(Other);P=Restored;
+            ByRig[P.Vehicle]+=P.Load-Before;
+            if(!P.Vehicle) ByTool[P.Tool]+=P.Load-Before;
+            Idle=0;
         }
-        FDrive Input;
-        Input.bFire=true;
-        Input.Move.Y=1;
-        Input.bRun=P.Vehicle==2;
-        if(Idle>=10 || Tick%128==0)
+        else if(!P.Returning()&&P.Load<G.Capacity(P.Vehicle)) ++Idle;
+        if(G.Grade!=Last)
         {
-            int J=O.Nearest(P.Up);
-            if(J>=0)
+            const double Length=O.Elapsed-StartGrade;
+            StartGrade=O.Elapsed;MinGrade=FMath::Min(MinGrade,Length);MaxGrade=FMath::Max(MaxGrade,Length);
+            InCadence+=Length>=300.&&Length<=600.;
+            UE_LOG(LogTemp,Display,TEXT("SUNTEST JOURNEY grade=%02d blueprint=%s period=%.1fs elapsed=%.1fs active=%.1fs restored=%.4f%% ranks=%d shipped=%d"),
+                G.Grade,Campaign::Title[G.Grade],Length,O.Elapsed,O.ActiveSeconds,100.*O.Progress(),G.Purchased(),G.Shipped);
+            for(int I=1;I<ToolCount;++I) if(Campaign::ToolGrade[I]==G.Grade) Interaction(EOrder::SelectTool,I);
+            if(!Foot) for(int I=1;I<=VehicleCount;++I) if(Campaign::VehicleGrade[I]==G.Grade) Interaction(EOrder::Ride,I);
+            if(G.Grade%12==0&&G.Grade<72)
             {
-                const FVector Dir=FVector(O.Centers[J]);
-                FVector Aim=Reject(Dir,P.Up).GetSafeNormal();
-                double Angle=FMath::RadiansToDegrees(FMath::Atan2(P.Right()|Aim,P.Front|Aim));
-                if(Distance(P.Up,Dir)<95.) Angle=Random.FRandRange(-120,120);
-                Input.Look.X=Angle;
-                Input.bJump=Idle>=10&&O.Remaining>O.Total/4;
-                ++Turns;
+                FOrbit Copy;Copy.Init();
+                FPilot Other;
+                bool Ok=O.Save(P,Slot)&&Copy.Load(Other,Slot)&&Copy.CellsLeft==O.CellsLeft&&Copy.Gear.Purchased()==G.Purchased()
+                    &&Copy.Gear.Credits==G.Credits&&Copy.Gear.Shipped==G.Shipped&&Other.Vehicle==P.Vehicle&&Other.Load==P.Load
+                    &&Copy.ActiveSeconds==O.ActiveSeconds;
+                Check(Ok,TEXT("Mid-campaign exact profile round-trip"));
+                if(!Ok) break;
+                O=MoveTemp(Copy);P=Other;++Resumes;
             }
+            Last=G.Grade;++Changes;
         }
-        if(Idle>=40||(!O.Parts[FaceAt(P.Up)].Left && Tick%19==0))
-        {
-            for(int j=0;j<Sectors;++j)
-            {
-                Sector=(Sector+1)%Sectors;
-                if(O.Parts[Sector].Left) break;
-            }
-            Interaction(EOrder::Travel,Sector);
-            Idle=0;++Swaps;
-        }
-        const int Old=P.Load;
-        O.Move(P,Input,Step);
-        O.Work(P,Step);
-        ByRig[P.Vehicle]+=P.Load-Old;
-        Idle=P.Load>Old?0:Idle+1;
-        O.Update(Step);
-        O.Changes.Reset();
     }
-    if(P.Load) Interaction(EOrder::Remote);
-    Check(Depot&&Remote&&G.Trips>2,TEXT("Both shipping paths fund upgrades"));
-    Check(ByRig[0]>0&&ByRig[1]>0&&ByRig[2]>0,TEXT("On foot, rover and glider all earn cargo"));
-    Check(Index==UE_ARRAY_COUNT(Goals)&&G.Drones==3&&G.Tools==3&&G.Width==4&&G.Pack==6&&G.Jets==3&&G.Vehicles==2,TEXT("All equipment tiers affordable during a shift"));
-    Check(O.Progress()==1.f&&!O.Remaining&&G.Claimed==63,TEXT("100 percent through normal play and drones"));
-    Check(G.Shipped==O.Total&&P.Valid()&&G.Valid(),TEXT("Every dust sample accounted for once"));
-    UE_LOG(LogTemp,Display,TEXT("SUNTEST JOURNEY result frames=%d simulated=%.1fs wall=%.2fs left=%d balance=%d shipments=%d travel=%d turns=%d rig=%d/%d/%d drones=%d"),
-        Tick,O.Elapsed,FPlatformTime::Seconds()-StartTime,O.Remaining,G.Credits,Trips,Swaps,Turns,ByRig[0],ByRig[1],ByRig[2],G.Shipped-ByRig[0]-ByRig[1]-ByRig[2]);
+    if(P.Load&&O.RemoteReady()) {Interaction(EOrder::Remote);++Remote;O.Update(Step);}
+    int UsedRigs=0,UsedTools=0;
+    for(int Qty:ByRig) UsedRigs+=Qty>0;
+    for(int Qty:ByTool) UsedTools+=Qty>0;
+    Check(Manual>0&&Revisits>0&&Remote>0,TEXT("Used physical delivery and return to strip, then late remote delivery"));
+    Check(UsedTools==ToolCount&&UsedRigs==(Foot?1:VehicleCount+1),TEXT("All eight tools and requested fleet modes collect real cargo"));
+    Check(Resumes==5&&Changes==72&&G.Grade==72&&G.Purchased()==Campaign::Ranks,TEXT("All blueprints and 2304 fitted ranks during a normal shift"));
+    Check(O.ActiveSeconds>=28800.&&MinGrade>=419.,TEXT("Active cleaning cannot finish in under eight hours"));
+    Check(InCadence==Campaign::Grades,TEXT("Every blueprint arrives in five to ten simulated minutes"));
+    Check(!O.Remaining&&G.Claimed==63&&O.Progress()==1.f,TEXT("Live cleaning and drones reach 100 percent"));
+    Check(G.Shipped+O.Polished==O.Total&&P.Valid()&&G.Valid(),TEXT("Surface, freight and cargo accounting agree at completion"));
+    UE_LOG(LogTemp,Display,TEXT("SUNTEST JOURNEY result frames=%d simulated=%.1fs active=%.2fs wall=%.2fs left=%d balance=%d shipments=%d travel=%d return=%d manual=%d remote=%d cadence=%d/72 min=%.1f max=%.1f tools=%d rigs=%d"),
+        Frames,O.Elapsed,O.ActiveSeconds,FPlatformTime::Seconds()-Started,O.Remaining,G.Credits,G.Trips,Reposition,Revisits,Manual,Remote,InCadence,MinGrade,MaxGrade,UsedTools,UsedRigs);
     UE_LOG(LogTemp,Display,TEXT("SUNTEST END failures=%d journey=%d"),CheckFailures,CheckFailures-PriorFailures);
 }
 #endif

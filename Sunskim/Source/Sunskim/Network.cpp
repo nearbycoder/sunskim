@@ -85,33 +85,38 @@ ASunPlayer* ASunMode::Local() const
         if(auto* PC=Cast<ASunPlayer>(It->Get());PC&&PC->IsLocalController()) return PC;
     return nullptr;
 }
-void ASunMode::SaveNow(ASunPlayer* Host)
+FPilot ASunMode::SavePilot(ASunPlayer* Host) const
+{
+    FPilot Copy=Host->Pilot;
+    // A running save belongs to the host. If power is lost while crew are
+    // present, their unshipped cargo must be recoverable without paying it.
+    for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)
+        if(auto* PC=Cast<ASunPlayer>(It->Get());PC&&PC!=Host&&PC->Orb==Orb) Copy.Load+=PC->Pilot.Load;
+    return Copy;
+}
+void ASunMode::SaveNow(ASunPlayer* Host,bool bQuiet)
 {
     if(!bStarted||!Host||bTest||!Orb||Host->bSkipSave) return;
-    if(Orb->Save(Host->Pilot,Slot))
+    if(PendingSave.IsValid()) PendingSave.Consume();
+    if(Orb->Save(SavePilot(Host),Slot))
     {
         bHasSave=Host->bExists=true;
-        SaveClock=0;
-        Host->Notify(TEXT("Shift saved"),1.55f);
+        SaveClock=0;Host->LastEvent=Orb->Event;
+        if(!bQuiet) Host->Notify(TEXT("Shift saved"),1.55f);
     }
-    else Host->Notify(TEXT("Couldn't save your shift. Check free disk space."),3);
+    else if(!bQuiet) Host->Notify(TEXT("Couldn't save your shift. Check free disk space."),3);
 }
 void ASunMode::StartNew(ASunPlayer* Host)
 {
     if(!Orb||!Host||GetNetMode()!=NM_Standalone) return;
-    Orb->BakeSites();
-    Orb->RestoreSurface();
-    Orb->Gear=FEquipment{};
-    Orb->LatestSector=-1;
-    Orb->Elapsed=0;Orb->AutoNext=0;
-    Orb->LastShipment=0;Orb->LaunchCount=Orb->LatestBonus=0;
-    Orb->AutoTime=0;Orb->LaunchAt=FOrbit::Pad();Orb->Event=0;
+    Orb->ResetShift();
     Host->Pilot=FPilot{};
     Host->Pilot.Warp(FVector::UpVector,FVector::ForwardVector);
-    Host->LastLoad=0;Host->LastTrips=0;Host->LastBoom=0;Host->LastBonus=0;Host->LastEvent=0;
-    Host->LastStep=0;Host->PickupGlow=Host->EmptySweep=Host->SellTime=0;
+    Host->LastLoad=Host->LastTrips=Host->LastBoom=Host->LastBonus=Host->LastEvent=0;
+    Host->LastStep=Host->PickupGlow=Host->EmptySweep=Host->SellTime=0;
+    Host->LastGrade=Host->LastRank=0;Host->GradeTime=0;
     if(Host->Stage) {Host->Stage->LaunchTime=30;Host->Stage->LastShip=0;Host->Stage->Motes.Reset();}
-    Host->bExists=false;Host->ScanLeft=0;Host->HintCell=-1;
+    Host->bExists=false;Host->ScanLeft=0;Host->HintCell=-1;Host->Keys.Release();
     bStarted=true;
     SaveNow(Host);
 }
@@ -120,187 +125,127 @@ void ASunMode::PreLogin(const FString& Options,const FString& Address,const FUni
     Super::PreLogin(Options,Address,UniqueId,ErrorMessage);
     if(GetNumPlayers()>=CrewLimit) ErrorMessage=TEXT("This crew is full.");
 }
+
 void ASunMode::SettleGuests()
 {
-    if(!Orb||!bStarted||GetNetMode()!=NM_ListenServer) return;
+    ASunPlayer* Host=Local();
+    if(!Orb||!Host||!bStarted||GetNetMode()!=NM_ListenServer) return;
     for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)
-        if(auto* PC=Cast<ASunPlayer>(It->Get());PC&&!PC->IsLocalController()&&PC->Pilot.Load) Orb->Sell(PC->Pilot,true);
+        if(auto* PC=Cast<ASunPlayer>(It->Get());PC&&PC!=Host&&PC->Pilot.Load)
+        {
+            Host->Pilot.Load+=PC->Pilot.Load;PC->Pilot.Load=0;++Orb->Event;
+        }
 }
 void ASunMode::Logout(AController* Exiting)
 {
-    if(ASunPlayer* P=Cast<ASunPlayer>(Exiting);P&&P->Orb&&bStarted)
+    auto* Guest=Cast<ASunPlayer>(Exiting);
+    if(Guest&&!Guest->IsLocalController()&&Guest->Orb&&bStarted&&Guest->Pilot.Load>0)
     {
-        if(!P->IsLocalController() && P->Pilot.Load>0) Orb->Sell(P->Pilot,true);
+        if(auto* Host=Local())
+        {
+            const int Amount=Guest->Pilot.Load;
+            Host->Pilot.Load+=Amount;Guest->Pilot.Load=0;
+            ++Orb->Event;
+            Host->Notify(Digits(Amount)+TEXT(" crew dust transferred to your tank"),3.5f);
+        }
     }
     Super::Logout(Exiting);
-}
-void ASunMode::Snapshot(ASunPlayer* Client)
-{
-    TArray<uint8> Bits;
-    Orb->Pack(Bits);
-    constexpr int Size=7680;
-    for(int Offset=0;Offset<Bits.Num();Offset+=Size)
-    {
-        TArray<uint8> Buffer;
-        Buffer.Append(Bits.GetData()+Offset,FMath::Min(Size,Bits.Num()-Offset));
-        Client->ReceiveBits(Offset,Buffer,(Offset+Buffer.Num())>=Bits.Num());
-    }
-    Client->bReady=true;Client->bDirtyNet=true;
 }
 void ASunMode::Tick(float Dt)
 {
     Super::Tick(Dt);
     if(!bStarted||!Orb) return;
     ASunPlayer* Host=Local();
-    bool Active=!Host||Host->Screen==EScreen::Play||GetNetMode()!=NM_Standalone;
-    if(Active) Orb->Update(Dt);
-    if(Host&&!bTest&&!Host->bSkipSave)
-    {
-        SaveClock+=Dt;
-        if(SaveClock>=24.f||Host->LastEvent!=Orb->Event)
-        {
-            SaveClock=0;
-            Host->LastEvent=Orb->Event;
-            if(!Orb->Save(Host->Pilot,Slot)) Host->Notify(TEXT("Unable to save progress."),2);
-            else Host->bExists=bHasSave=true;
-        }
-    }
-    if(GetNetMode()==NM_Standalone) {Orb->Changes.Reset();return;}
-    TArray<ASunPlayer*,TInlineAllocator<16>> Players;
+    const bool Online=GetNetMode()!=NM_Standalone;
+    const bool Active=!Host||Host->Screen==EScreen::Play||Online;
+    TArray<ASunPlayer*,TInlineAllocator<CrewLimit>> Players;
     TArray<FSunPose> Poses;
+    TArray<FPilot*,TInlineAllocator<CrewLimit>> Hands;
     for(auto It=GetWorld()->GetPlayerControllerIterator();It;++It)
     {
         auto* P=Cast<ASunPlayer>(It->Get());
-        if(!P||!P->bReady||!P->Orb) continue;
+        if(!P||!P->Orb||(!P->bReady&&!P->bReceiving)) continue;
+        Players.Add(P);
+        if(!P->bReady) {P->PumpStream(Dt);continue;}
         if(!P->IsLocalController())
         {
             P->ServerClock+=Dt;
+            const auto& G=Orb->Gear;
+            double MaxSpeed=Campaign::Speed(G.Grade,G.R,P->Pilot.Vehicle)*Campaign::Boost(G.Grade,G.R,P->Pilot.Vehicle)*100.;
+            P->TravelBudget=float(FMath::Min(MaxSpeed*.36+112.,P->TravelBudget+Dt*MaxSpeed*1.1));
             if(P->ServerClock>.32f) P->Pilot.bFiring=false;
-            Orb->Work(P->Pilot,Dt);
+            if(P->Pilot.Returning())
+            {
+                P->Pilot.AdvanceFlight(Dt);
+                if(!P->Pilot.Returning())
+                {
+                    P->ServerClock=0;
+                    P->ReceiveWarp(P->Pilot.Up,P->Pilot.Front,++P->WarpSerial,P->Pilot.bCanResume);
+                }
+            }
         }
-        Players.Add(P);
-        Poses.Add(P->CurrentPose());
+        Hands.Add(&P->Pilot);
     }
+    if(Active)
+    {
+        Orb->WorkCrew(Hands,Dt);
+        Orb->Update(Dt);
+    }
+    if(Host&&!bTest&&!Host->bSkipSave)
+    {
+        if(PendingSave.IsValid()&&PendingSave.IsReady())
+        {
+            if(!PendingSave.Consume()) Host->Notify(TEXT("Unable to save progress."),2);
+            else Host->bExists=bHasSave=true;
+        }
+        SaveClock+=Dt;
+        if(!PendingSave.IsValid()&&(SaveClock>=24.f||Host->LastEvent!=Orb->Event))
+        {
+            SaveClock=0;Host->LastEvent=Orb->Event;
+            PendingSave=Orb->SaveAsync(SavePilot(Host),Slot);
+        }
+    }
+    if(!Online) {Orb->Changes.Reset();Orb->bFinishedBatch=false;return;}
     NetClock+=Dt;
     if(NetClock<.05f) return;
-    NetClock=0;
-    // Encode a single sorted list per network update. Nearby changed cells
-    // generally take one byte instead of four, even when the whole crew sweeps.
-    TArray<TArray<uint8>,TInlineAllocator<2>> Batches;
-    if(!Orb->Changes.IsEmpty())
-    {
-        Orb->Changes.Sort();
-        int Previous=-1;
-        for(int Index:Orb->Changes)
-        {
-            if(Batches.IsEmpty()||Batches.Last().Num()>6100) {Batches.AddDefaulted();Previous=-1;}
-            uint32 Delta=Index-Previous;
-            auto& Bytes=Batches.Last();
-            while(Delta>127u) {Bytes.Add(uint8(Delta|0x80u));Delta>>=7;}
-            Bytes.Add(uint8(Delta));
-            Previous=Index;
-        }
-    }
+    const float NetDt=NetClock;NetClock=0;
+    for(auto* P:Players) if(P->bReady) Poses.Add(P->CurrentPose());
+    // Keep the normal path small. Joining peers gather intervening changes
+    // while acknowledgements throttle their larger reliable stream.
     for(ASunPlayer* P:Players)
     {
-        if(P->IsLocalController()){ P->Crew=Poses;continue; }
+        if(P->IsLocalController()) {P->Crew=Poses;continue;}
+        P->SyncAge+=NetDt;
+        P->Deferred.Append(Orb->Changes);
+        if(P->bReceiving&&P->AckedBytes<P->Outgoing.Num()) continue;
+        if(auto* Conn=P->GetNetConnection();Conn&&!Conn->IsNetReady()) continue;
+        if(!P->Deferred.IsEmpty())
+        {
+            constexpr int BatchLimit=1344;
+            int Count=FMath::Min(BatchLimit,P->Deferred.Num());
+            TArray<int32> Sorted(P->Deferred.GetData(),Count);
+            Sorted.Sort();
+            TArray<uint8> Bytes;Bytes.Reserve(Count*2+8);
+            int Previous=-1;
+            for(int Index:Sorted)
+            {
+                if(Index==Previous) continue;
+                uint32 Delta=Index-Previous;
+                while(Delta>127u) {Bytes.Add(uint8(Delta|0x80u));Delta>>=7;}
+                Bytes.Add(uint8(Delta));Previous=Index;
+            }
+            P->ReceiveCells(Bytes);
+            P->Deferred.RemoveAt(0,Count,EAllowShrinking::No);
+            if(!P->Deferred.IsEmpty()) continue;
+        }
+        const bool Full=P->bDirtyNet||P->bReceiving||P->LastEvent!=Orb->Event||P->SyncAge>=1.f;
+        if(Full||P->LastLoad!=P->Pilot.Load||P->LastRemaining!=Orb->Remaining) P->SendState(Full);
+        if(P->bReceiving)
+        {
+            P->bReady=true;P->bReceiving=false;P->Outgoing.Empty();
+            P->ServerClock=0;
+        }
         P->ReceiveCrew(Poses);
-        for(const auto& Batch:Batches) P->ReceiveCells(Batch);
-        if(P->bDirtyNet||P->LastLoad!=P->Pilot.Load||P->LastEvent!=Orb->Event||P->LastRemaining!=Orb->Remaining)
-        {
-            TArray<uint8> Data;
-            FMemoryWriter W(Data,true);
-            Orb->Gear.Serialize(W);
-            W<<P->Id<<P->Pilot.Load<<Orb->Depots<<Orb->Elapsed<<Orb->LastShipment<<Orb->LaunchCount<<Orb->LaunchAt<<Orb->LatestBonus<<Orb->LatestSector<<Orb->AutoTargets;
-            W.Close();
-            P->ReceiveStatus(Data);
-            P->LastLoad=P->Pilot.Load;P->LastEvent=Orb->Event;P->LastRemaining=Orb->Remaining;P->bDirtyNet=false;
-        }
     }
-    Orb->Changes.Reset();
-}
-FSunPose ASunPlayer::CurrentPose() const
-{
-    FSunPose Pose;
-    Pose.Id=Id;Pose.WarpSerial=WarpSerial;Pose.Up=Pilot.Up;Pose.Front=Pilot.Front;
-    Pose.Lift=Pilot.Lift;Pose.Pitch=Pilot.Pitch;
-    Pose.Flags=Pilot.bFiring?1:0;
-    Pose.Tool=Pilot.Tool;Pose.Vehicle=Pilot.Vehicle;
-    return Pose;
-}
-void ASunPlayer::ServerPose_Implementation(FSunPose Pose)
-{
-    // Ignore movement still in flight from before the most recent recall or sector hop.
-    if(!Orb||!bReady||Pose.WarpSerial!=WarpSerial||!FMath::IsFinite(Pose.Pitch)||!FMath::IsFinite(Pose.Lift)) return;
-    FVector N=Pose.Up.GetSafeNormal(),F=Reject(Pose.Front,N).GetSafeNormal();
-    if(N.ContainsNaN()||F.ContainsNaN()||F.IsNearlyZero()||N.IsNearlyZero()) return;
-    double Reach=FMath::Max(380.,(ServerClock+.105)*2500.);
-    if((N-Pilot.Up).Size()*Radius>Reach)
-    {
-        ReceiveWarp(Pilot.Up,Pilot.Front,++WarpSerial);
-        return;
-    }
-    Pilot.Velocity=(Reject(N-Pilot.Up,N)*(Radius/FMath::Max(.015f,ServerClock))).GetClampedToMaxSize(2100.);
-    ServerClock=0;
-    Pilot.Up=N;Pilot.Front=F;
-    Pilot.Pitch=FMath::Clamp(Pose.Pitch,-82.f,76.f);Pilot.Lift=FMath::Clamp(Pose.Lift,0.f,5500.f);
-    Pilot.bFiring=(Pose.Flags&1)!=0;
-}
-void ASunPlayer::ServerInit_Implementation()
-{
-    if(!Orb||IsLocalController()||bReady) return;
-    if(auto* Mode=GetWorld()->GetAuthGameMode<ASunMode>())
-    {
-        Mode->Snapshot(this);
-        UE_LOG(LogTemp,Display,TEXT("SUNSKIM crew arrival %d, snapshot queued"),Id);
-    }
-}
-void ASunPlayer::ReceiveBits_Implementation(int Offset,const TArray<uint8>& Data,bool bEnd)
-{
-    if(Offset==0) Incoming.Reset();
-    if(Incoming.Num()!=Offset||Offset+Data.Num()>Cells/8||!Orb) return;
-    Incoming.Append(Data);
-    if (bEnd)
-    {
-        bReady=Orb->Unpack(Incoming);Incoming.Reset();
-        if(bReady)
-        {
-            bRunning=true;SetScreen(EScreen::Play);Notify(TEXT("Crew connected"));
-            UE_LOG(LogTemp,Display,TEXT("SUNSKIM crew snapshot applied, %d left"),Orb->Remaining);
-        }
-    }
-}
-void ASunPlayer::ReceiveCells_Implementation(const TArray<uint8>& CellsIn)
-{
-    if(!Orb) return;
-    uint32 Value=0,Shift=0,Offset=0;
-    for(uint8 Byte:CellsIn)
-    {
-        Value|=uint32(Byte&127)<<Shift;
-        if(Byte&128)
-        {
-            Shift+=7;
-            if(Shift>14) return;
-            continue;
-        }
-        if(Value==0||Value>Cells-Offset) return;
-        Offset+=Value;Orb->Expose(int(Offset-1),false);
-        Value=Shift=0;
-    }
-}
-void ASunPlayer::ReceiveStatus_Implementation(const TArray<uint8>& Data)
-{
-    if(!Orb) return;
-    int Prior=Orb->Depots.Num();
-    FMemoryReader R(Data,true);
-    Orb->Gear.Serialize(R);
-    R<<Id<<Pilot.Load<<Orb->Depots<<Orb->Elapsed<<Orb->LastShipment<<Orb->LaunchCount<<Orb->LaunchAt<<Orb->LatestBonus<<Orb->LatestSector<<Orb->AutoTargets;
-    for(int i=Prior;i<Orb->Depots.Num();++i) Orb->Blocks.Add({Orb->Depots[i],94,360});
-}
-void ASunPlayer::ReceiveCrew_Implementation(const TArray<FSunPose>& People) { Crew=People; }
-void ASunPlayer::UpdateSync(float Dt)
-{
-    if(HasAuthority()||!bReady||!IsLocalController()) return;
-    NetClock+=Dt;
-    if(NetClock>=.032f) { NetClock=0; ServerPose(CurrentPose()); }
+    Orb->Changes.Reset();Orb->bFinishedBatch=false;
 }

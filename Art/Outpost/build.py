@@ -4,10 +4,11 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 import argparse
 
 from equipment import array, beacon, light, pad
+from cargo import belt, hopper, ore
 from gate import gate
 from hub import hub
 
-MODELS = {fn.__name__:fn for fn in (hub, pad, beacon, array, light, gate)}
+MODELS = {fn.__name__:fn for fn in (hub, pad, beacon, array, light, gate, belt, hopper, ore)}
 
 
 if __name__ == "__main__":

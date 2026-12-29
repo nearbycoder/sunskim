@@ -26,111 +26,6 @@ void ASunPlayer::FrameShot(const FString& Name)
     FScreenshotRequest::RequestScreenshot(CheckDir/(Name+TEXT(".png")),false,false);
     UE_LOG(LogTemp,Display,TEXT("SUNSKIM FRAME %s"),*Name);
 }
-void ASunPlayer::ValidateCore()
-{
-    FOrbit Trial;Trial.Init();
-    FPilot Peer;
-    int Fail=0;
-    auto Check=[&](bool Good,const TCHAR* Label)
-    {
-        UE_LOG(LogTemp,Display,TEXT("SUNTEST %s %s"),Good?TEXT("PASS"):TEXT("FAIL"),Label);
-        if(!Good) ++Fail;
-    };
-    int Bad=0;
-    for(int i=0;i<Cells;i+=31)
-    {
-        int F=i/Area;
-        FVector D(Trial.Centers[i]);
-        auto U=UV(F,D);
-        if(FaceAt(D)!=F||int(U.X*Side)!=i%Side||int(U.Y*Side)!=(i%Area)/Side) ++Bad;
-    }
-    Check(!Bad,TEXT("All face projections round trip"));
-    int Start=Trial.Remaining;
-    FVector Seam=FaceDir(2,.999,.5);
-    int Clean=Trial.Brush(Seam,222.,3000);
-    Check(Trial.Remaining==Start-Clean && Clean>88 && Trial.Brush(Seam,222.,3000)==0,TEXT("Brush clears connected seams exactly once"));
-    FRandomStream ScanStream(8114);
-    int Mismatch=0;
-    for(int t=0;t<60;++t)
-    {
-        const FVector V=ScanStream.VRand();
-        const int Filter=t%7-1;
-        Trial.Brush(V,ScanStream.FRandRange(50.f,1200.f),6500,false);
-        float D=5.f;
-        int Exact=-1;
-        for(int i=Filter<0?0:Filter*Area;i<(Filter<0?Cells:(Filter+1)*Area);++i)
-        {
-            if(Trial.CellsLeft[i]!=1) continue;
-            float Dist=(Trial.Centers[i]-FVector3f(V)).SizeSquared();
-            if(Dist<D){D=Dist;Exact=i;}
-        }
-        if(Trial.Nearest(V,Filter)!=Exact) ++Mismatch;
-    }
-    Check(!Mismatch,TEXT("Scanner agrees with a full search for all 60 routes"));
-    Trial.RestoreSurface();
-    TArray<FVector> Points;
-    for(int Hz:{30,60,120,144})
-    {
-        FPilot Agent;
-        Agent.Warp(FVector::UpVector,FVector::ForwardVector);
-        for(int Frame=0;Frame<Hz*6;++Frame)
-        {
-            FDrive In;In.Move=FVector2D(0,1);In.Look=FVector2D(72./Hz,0.);In.bJump=Frame==0;
-            Trial.Move(Agent,In,1.f/Hz);
-        }
-        Points.Add(Agent.Up);
-        Check(Agent.Valid()&&Agent.Lift==0&&Agent.Travel>2300,TEXT("Movement, jump and landing"));
-    }
-    float Peak=0;
-    for(auto End:Points) Peak=FMath::Max<double>(Peak,Distance(Points[0],End));
-    UE_LOG(LogTemp,Display,TEXT("SUNTEST max 6s route error %.3f cm"),Peak);
-    Check(Peak<15,TEXT("30 to 144 Hz movement agreement"));
-    Peer.Warp(FVector::UpVector,FVector::ForwardVector);
-    for(int n=0;n<1440;++n)
-    {
-        FDrive Fire;Fire.bFire=true;Fire.Move=FVector2D(.65,.65);Fire.Look=FVector2D(.7,0);
-        Trial.Move(Peer,Fire,1.f/120);Trial.Work(Peer,1.f/120);
-    }
-    Check(Peer.Load==Trial.Gear.Capacity(),TEXT("Cargo stops at capacity"));
-    Peer.Warp(Landing(562,-271),FVector::ForwardVector);
-    Check(Trial.Sell(Peer)==220&&Peer.Load==0&&Trial.Gear.Credits==220,TEXT("Shipment credited once"));
-    Check(Trial.Sell(Peer)==0&&Trial.Gear.Buy(0,0)&&!Trial.Gear.Buy(0,0),TEXT("No double sell or overdraft"));
-    Trial.Gear.Credits=360000;
-    for(int k=0;k<ShopItems;++k)
-    {
-        for(int j=0;j<8;++j) {if(k==4&&j) break; if(!Trial.Gear.Buy(k,0)) break;}
-    }
-    auto& G=Trial.Gear;
-    Check(G.Tools==3&&G.Jets==3&&G.Pack==6&&G.Width==4&&G.Vehicles==2&&G.Drones==3,TEXT("All equipment upgrades"));
-    Peer.Warp(FaceDir(3,.39,.74),FVector::RightVector);
-    Check(Trial.Deploy(Peer)&&!Trial.Deploy(Peer)&&Trial.Depots.Num()==2,TEXT("Relay placement"));
-    for(auto D:Trial.Lost)
-    {
-        Peer.Warp(D,ForwardAt(D));Trial.Recover(Peer);
-    }
-    Check(Trial.Gear.Relics()==12,TEXT("All sun cores"));
-    auto Before=Trial.Remaining;
-    Trial.Update(.2f);
-    Check(Trial.Remaining<Before,TEXT("Drones contribute"));
-    const FString Slot=TEXT("SunskimTest_")+FGuid::NewGuid().ToString(EGuidFormats::Digits);
-    FOrbit Load;Load.Init();
-    FPilot Loaded;
-    Check(Trial.Save(Peer,Slot)&&Load.Load(Loaded,Slot)&&Load.Gear.Credits==Trial.Gear.Credits&&Load.CellsLeft==Trial.CellsLeft&&Load.Depots==Trial.Depots&&Loaded.Up==Peer.Up,TEXT("Profile and cellular save exact round trip"));
-    FString File=FPaths::ProjectSavedDir()/TEXT("SaveGames")/(Slot+TEXT(".sun"));
-    Trial.Save(Peer,Slot);
-    FFileHelper::SaveStringToFile(TEXT("bad"),*File);
-    Check(Load.Load(Loaded,Slot)&&Load.Remaining==Trial.Remaining,TEXT("Fallback after save corruption"));
-    Trial.Save(Peer,Slot);
-    FFileHelper::SaveStringToFile(TEXT("bad"),*File);
-    Check(Load.Load(Loaded,Slot)&&Load.Remaining==Trial.Remaining,TEXT("Recovered backup survives another interrupted save"));
-    IFileManager::Get().Delete(*File);
-    IFileManager::Get().Delete(*(File+TEXT(".previous")));
-    for(int i=0;i<Cells-1100;++i) Load.Expose(i,false);
-    for(int t=0;t<46;++t) Load.Update(.2f);
-    Check(!Load.Remaining&&Load.Gear.Claimed==63&&Load.Progress()==1.f,TEXT("Final cleanup and six rewards"));
-    CheckFailures+=Fail;
-    UE_LOG(LogTemp,Display,TEXT("SUNTEST CORE failures=%d"),Fail);
-}
 void ASunPlayer::TestInput()
 {
     auto Check=[this](bool Good,const TCHAR* Label)
@@ -182,9 +77,9 @@ void ASunPlayer::TestInput()
         for(const auto& Pair:Stage->Parts)
         {
             if(!Pair.Key.StartsWith(Prefix)||!Pair.Value->IsVisible()) continue;
-            const auto* Section=Pair.Value->GetProcMeshSection(0);
-            if(!Section) return false;
-            const auto& Verts=Section->ProcVertexBuffer;
+            const auto* MeshSection=Pair.Value->GetProcMeshSection(0);
+            if(!MeshSection) return false;
+            const auto& Verts=MeshSection->ProcVertexBuffer;
             const auto& Transform=Pair.Value->GetComponentTransform();
             const int Stride=FMath::Max(1,Verts.Num()/192);
             for(int i=0;i<Verts.Num();i+=Stride)
@@ -194,6 +89,23 @@ void ASunPlayer::TestInput()
             }
         }
         return Samples>=64;
+    };
+    auto CoatingMatches=[this](const TCHAR* PartKey,const TCHAR* Source,int Finish)
+    {
+        auto* Item=Stage->Parts.Find(PartKey);
+        const auto* Art=Stage->Library.Find(Source);
+        if(!Item||!Art||!(*Item)->IsVisible()) return false;
+        const auto* PartSection=(*Item)->GetProcMeshSection(0);
+        if(!PartSection||PartSection->ProcVertexBuffer.Num()!=(*Art)->Colors.Num()) return false;
+        int Changed=0;
+        for(int I=0;I<(*Art)->Colors.Num();++I)
+        {
+            const FColor Original=(*Art)->Colors[I];
+            const FColor Applied=PartSection->ProcVertexBuffer[I].Color;
+            if(Applied!=Paint::Refinish(Original,Finish)) return false;
+            Changed+=Original!=Applied;
+        }
+        return Finish?Changed>0:Changed==0;
     };
     auto GlobeFits=[&]()
     {
@@ -268,14 +180,16 @@ void ASunPlayer::TestInput()
             break;
         case 11:
             Check(Screen==EScreen::Workshop,TEXT("Xbox Y opens workshop"));
-            if(Portrait()) for(int i=0;i<4;++i) Press(EKeys::Gamepad_DPad_Down);
+            if(Portrait()) for(int i=0;i<6;++i) Press(EKeys::Gamepad_DPad_Down);
             else Press(EKeys::Gamepad_DPad_Right);
-            Check(Selection==4&&AllButtonsReachable(),TEXT("Every workshop item is reachable in this layout"));
-            if(Portrait()) for(int i=0;i<4;++i) Press(EKeys::Gamepad_DPad_Up);
+            Check(Selection==6&&AllButtonsReachable(),TEXT("Every workshop item is reachable in this layout"));
+            if(Portrait()) for(int i=0;i<6;++i) Press(EKeys::Gamepad_DPad_Up);
             else Press(EKeys::Gamepad_DPad_Left);
             Shot(TEXT("06-Shop"));break;
         case 12:
-            Press(EKeys::Gamepad_FaceButton_Right);Press(EKeys::H);break;
+            Press(EKeys::Gamepad_FaceButton_Right);Press(EKeys::V);
+            Check(Pilot.Load>0&&Orb->Gear.Credits==0,TEXT("V cannot sell early cargo"));
+            Press(EKeys::H);Hold(2.4f);break;
         case 13:
             Check(Orb->CanSell(Pilot),TEXT("Relay recall reaches delivery area"));
             PreviousCount=Pilot.Load;Press(EKeys::E);
@@ -310,16 +224,25 @@ void ASunPlayer::TestInput()
             Check(Screen==EScreen::Survey,TEXT("Touch map"));
             Check(GlobeFits()&&AllButtonsReachable(),TEXT("Travel globe and destinations fit the viewport"));
             Shot(TEXT("09-Atlas"));break;
-        case 20: Tap(1,2);break;
+        case 20:
+            Tap(1,402);Tap(1,2);
+            Check(Screen==EScreen::Survey&&Pilot.Load>0&&Focus==2,TEXT("Loaded touch travel stays locked"));
+            Tap(1,Cmd::Home);Hold(5.6f);break;
         case 21:
-            Check(Screen==EScreen::Play&&FaceAt(Pilot.Up)==2,TEXT("Tapping a sector travels there"));
-            Orb->Gear.Credits=310000;
-            Tap(0,Cmd::Shop);break;
+            Check(Orb->CanSell(Pilot)&&Pilot.Load>0,TEXT("Map shuttle retains the full tank"));
+            Tap(0,Cmd::Use);Tap(0,Cmd::Map);break;
         case 22:
+            Tap(1,402);Tap(1,2);
+            Check(Screen==EScreen::Play&&FaceAt(Pilot.Up)==2,TEXT("Tapping an empty-tank destination lands on that chart"));
+            Orb->Gear.Credits=310000;
+            for(int I=0;I<Cells&&Orb->Cleaned()<13000;++I) Orb->Expose(I,false);
+            Orb->Gear.Grade=13;SetScreen(EScreen::Workshop);break;
+        case 23:
             Tap(1,0);Tap(1,0);Tap(1,1);Tap(1,2);Tap(1,3);
-            Check(Orb->Gear.Tools==2&&Pilot.Tool==2&&Orb->Gear.Jets==1,TEXT("Touch purchases and tool equip"));
-            break;
-        case 23: Tap(1,Cmd::Back);break;
+            Check(Orb->Gear.Purchased()==5,TEXT("Individual touch purchases fit five ranks"));
+            Tap(1,Cmd::Balance);
+            Check(Orb->Available()==0,TEXT("Touch bulk purchase spends only earned ranks"));
+            Tap(1,Cmd::Back);Interaction(EOrder::SelectTool,2);break;
         case 24:
             Press(EKeys::Gamepad_RightShoulder);
             Check(Pilot.Tool==0,TEXT("Shoulder cycles tools"));
@@ -330,20 +253,20 @@ void ASunPlayer::TestInput()
             Check(Pilot.Tool==2&&Options.bThird,TEXT("Previous tool and third person"));Shot(TEXT("10-Pilot"));break;
         case 26: Press(EKeys::Gamepad_DPad_Down);break;
         case 27: Shot(TEXT("11-Garage"));break;
-        case 28: Press(EKeys::Gamepad_DPad_Down);Press(EKeys::Gamepad_FaceButton_Bottom);break;
-        case 29: Check(Screen==EScreen::Workshop&&Selection==5,TEXT("Locked vehicle links to workshop"));Press(EKeys::Gamepad_FaceButton_Bottom);break;
+        case 28: Press(EKeys::Gamepad_DPad_Left);Press(EKeys::Gamepad_FaceButton_Bottom);break;
+        case 29: Check(Screen==EScreen::Garage&&Selection==2&&!Pilot.Vehicle,TEXT("Locked vehicle stays unavailable"));Press(EKeys::Gamepad_DPad_Up);Press(EKeys::Gamepad_FaceButton_Bottom);break;
         case 30:
-            Check(Pilot.Vehicle==1&&Orb->Gear.Vehicles==1,TEXT("Purchase rover"));
-            Press(EKeys::Gamepad_FaceButton_Right);Pilot.Warp(Landing(-944,-422),FVector(.99,.285,0));ToastLeft=0;
+            Check(Pilot.Vehicle==1&&Orb->Gear.HasRig(1),TEXT("Equip unlocked rover"));
+            Pilot.Warp(Landing(-944,-422),FVector(.99,.285,0));ToastLeft=0;
             Keys.bContinuous=true;Key(EKeys::W);Hold(.77f);break;
         case 31: Shot(TEXT("12-Bumble")); Key(EKeys::W,false);break;
-        case 32: Interaction(EOrder::Upgrade,6);Pilot.Warp(Landing(-1580,-188),FVector::ForwardVector);
+        case 32: Orb->Gear.Grade=26;Interaction(EOrder::Ride,2);Pilot.Warp(Landing(-1580,-188),FVector::ForwardVector);
             Pilot.Pitch=-13; Key(EKeys::W);Keys.bContinuous=true;ToastLeft=0;Hold(1);break;
         case 33:
-            Check(FitsMesh(TEXT("garage2/body2")),TEXT("Glider wings fit the chase view"));
+            Check(FitsMesh(TEXT("garage2/body")),TEXT("Glider wings fit the chase view"));
             Shot(TEXT("13-Manta"));Key(EKeys::W,false);break;
         case 34:
-            Keys.Release();Interaction(EOrder::Upgrade,0);Interaction(EOrder::SelectTool,3);
+            Keys.Release();Orb->Gear.Grade=32;Interaction(EOrder::SelectTool,3);
             Options.bThird=false;Pilot.Warp(Landing(-1010,-72),FVector::ForwardVector);Pilot.Pitch=-19;
             ToastLeft=0;Keys.bContinuous=true;Hold(.78f);break;
         case 35: Shot(TEXT("14-Lance"));break;
@@ -356,8 +279,8 @@ void ASunPlayer::TestInput()
             Hold(.52f);break;
         case 41:Shot(TEXT("17-Scan"));break;
         case 42:
-            Interaction(EOrder::Upgrade,4);Interaction(EOrder::Build);
-            Check(Orb->Depots.Num()>=2,TEXT("Portable relay installed during play"));
+            Pilot.Warp(Orb->Sites[62].N,ForwardAt(Orb->Sites[62].N));Interaction(EOrder::Build,1);
+            Check(Orb->Depots.Num()==Sectors+1,TEXT("Portable relay installed during play"));
             SetScreen(EScreen::Link);break;
         case 43:Shot(TEXT("18-Link"));break;
         case 44:Activate(1);break;
@@ -483,7 +406,7 @@ void ASunPlayer::TestInput()
                 !Options.bFrameMeter&&Options.Frame==2,TEXT("Restore graphics defaults with keyboard"));
             Press(EKeys::Escape);Press(EKeys::Escape);Press(EKeys::Escape);break;
         case 67:
-            Keys.Release();Orb->Gear.Vehicles=2;
+            Keys.Release();Orb->Gear.Grade=26;
             Interaction(EOrder::Ride,1);
             Pilot.Warp(Landing(-1540.,-180.),FVector(1.,.1,0.));
             Keys.bContinuous=true; Key(EKeys::W); Hold(.43f);break;
@@ -510,12 +433,179 @@ void ASunPlayer::TestInput()
                 const int F=1+(TestStep-75)/2;
                 if(TestStep%2==1)
                 {
-                    Interaction(EOrder::Travel,F);
+                    Pilot.Warp(FaceDir(F,.5,.5),FOrbit::Garden(F));
                     Pilot.Pitch=9;
                     ToastLeft=0;
                     bPhoto=true;bReframe=true;Hold(.6f);
                 }
                 else FrameShot(FString::Printf(TEXT("Garden%d"),F));
+                break;
+            }
+            if(TestStep>=85&&TestStep<=96)
+            {
+                const int RigId=1+(TestStep-85)/2;
+                if(TestStep%2)
+                {
+                    Orb->Gear.Grade=60;Options.bHighCam=false;
+                    Pilot.Warp(Landing(-1680.,-335.),FVector(1.,.10,0));
+                    Pilot.Pitch=-3;
+                    Interaction(EOrder::Ride,RigId);ToastLeft=GradeTime=0;Hold(.46f);
+                }
+                else
+                {
+                    Check(FitsMesh(*FString::Printf(TEXT("garage%d/"),RigId)),TEXT("Complete fleet rig fits chase view"));
+                    FrameShot(FString::Printf(TEXT("Rig%02d"),RigId));
+                }
+                break;
+            }
+            if(TestStep>=97&&TestStep<=112)
+            {
+                const int RigId=(TestStep-97)/2;
+                if(TestStep%2)
+                {
+                    Options.bThird=false;
+                    Interaction(EOrder::SelectTool,RigId);ToastLeft=GradeTime=0;Hold(.54f);
+                }
+                else
+                {
+                    auto* Head=Stage->Parts.Find(FString::Printf(TEXT("pilot0/tool%dhandhead"),RigId));
+                    Check(Head&&(*Head)->IsVisible()&&FitsScreen(Stage->SpinPivot),TEXT("Tool and matching moving head correctly mounted"));
+                    FrameShot(FString::Printf(TEXT("Tool%02d"),RigId));
+                }
+                break;
+            }
+            if(TestStep>=113&&TestStep<=151)
+            {
+                switch(TestStep)
+                {
+                    case 113:
+                        Pilot.Warp(Landing(-980,-3330),FVector(-.84,.54,0));Pilot.Tool=4;Pilot.Load=2810;
+                        Press(EKeys::Gamepad_DPad_Left);break;
+                    case 114:
+                        Check(Screen==EScreen::Construction&&AllButtonsReachable(),TEXT("Xbox opens accessible construction menu"));
+                        Shot(TEXT("27-Construction"));break;
+                    case 115:
+                        Press(EKeys::Gamepad_FaceButton_Bottom);break;
+                    case 116:
+                        Check(Orb->Lines.Num()==1,TEXT("Construction menu lays a physical conveyor"));
+                        Press(EKeys::Gamepad_FaceButton_Left);Pilot.Front=Reject(FOrbit::Home(),Pilot.Up).GetSafeNormal();
+                        Pilot.Pitch=-12;Options.bThird=true;ToastLeft=0;Hold(.48f);break;
+                    case 117:
+                        Check(Pilot.Load==0&&Orb->InTransit()==2810,TEXT("Xbox X loads ore onto a belt"));
+                        Shot(TEXT("28-Conveyor"));break;
+                    case 118: Press(EKeys::Q);Press(EKeys::J);break;
+                    case 119:
+                        Check(Screen==EScreen::Blueprints&&AllButtonsReachable(),TEXT("Blueprint list fits viewport"));Shot(TEXT("29-Blueprints"));break;
+                    case 120:
+                        Press(EKeys::Gamepad_RightShoulder);Check(BookPage==8,TEXT("Xbox bumper pages through final blueprints"));
+                        Press(EKeys::Gamepad_FaceButton_Right);Press(EKeys::T);break;
+                    case 121:
+                        Check(Orb->Gear.bAuto&&Screen==EScreen::Workshop,TEXT("Auto-fit enabled from keyboard"));
+                        Tap(1,Cmd::AutoTune);Tap(1,Cmd::Back);break;
+                    case 122:
+                        Check(!Orb->Gear.bAuto&&Screen==EScreen::Play,TEXT("Touch can turn off automatic spending"));
+                        Press(EKeys::Eight);Check(Pilot.Tool==7,TEXT("Numeric tool selection includes all eight slots"));break;
+                    case 123: Press(EKeys::R);break;
+                    case 124: Check(AllButtonsReachable(),TEXT("All equipment rows fit and accept pointer input"));Shot(TEXT("30-AllGear"));break;
+                    case 125:
+                        Press(EKeys::Gamepad_DPad_Left);
+                        Check(Selection==PaintEntry,TEXT("Garage final tool links to the paint shop"));
+                        Press(EKeys::Gamepad_DPad_Down);
+                        Check(Selection==0,TEXT("Garage vehicle column wraps to the first row"));
+                        Press(EKeys::Gamepad_DPad_Up);Press(EKeys::Gamepad_FaceButton_Bottom);break;
+                    case 126:
+                        Check(Screen==EScreen::PaintShop&&AllButtonsReachable(),TEXT("Every paint card fits the viewport"));
+                        Press(EKeys::Gamepad_DPad_Up);Press(EKeys::Gamepad_DPad_Left);
+                        Check(Selection==Paint::Count-1,TEXT("Xbox navigation wraps through both paint grid axes"));
+                        Press(EKeys::Gamepad_FaceButton_Bottom);
+                        Check(Screen==EScreen::PaintShop&&Options.Finish==0,TEXT("Locked paint refused before final grade"));break;
+                    case 127:
+                        Press(EKeys::Gamepad_FaceButton_Right);
+                        Check(Screen==EScreen::Garage&&Selection==PaintEntry,TEXT("Xbox B returns to paint shop row"));
+                        Orb->Gear.Cores[0]=63;break;
+                    case 128: Tap(1,PaintEntry);break;
+                    case 129:
+                        Check(Screen==EScreen::PaintShop&&Device==EDevice::Fingers,TEXT("Touch opens the paint shop"));
+                        Shot(TEXT("31-PaintShop"));break;
+                    case 130: Tap(1,2);break;
+                    case 131:
+                        Check(Screen==EScreen::Play&&Pilot.Finish==2&&CurrentPose().Finish==2,TEXT("Earned paint copied to LAN pose"));
+                        Check(CoatingMatches(TEXT("pilot0/helmet"),TEXT("Explorer/helmet"),2)&&
+                            CoatingMatches(TEXT("pilot0/tool7body"),TEXT("Explorer/tool7"),2),TEXT("Selected paint reaches both helmet and tool"));
+                        ToastLeft=0;bPhoto=true;Hold(.5f);break;
+                    case 132: Shot(TEXT("32-Suit"));break;
+                    case 133: bPhoto=false;Interaction(EOrder::Ride,4);ToastLeft=0;Hold(.5f);break;
+                    case 134:
+                        Check(CoatingMatches(TEXT("garage4/body"),VehicleRig(4).Asset,2),TEXT("Selected paint reaches mounted fleet vehicle"));
+                        Shot(TEXT("33-Mule"));break;
+                    case 135:
+                        Press(EKeys::R);Press(EKeys::Up);Press(EKeys::Up);Press(EKeys::Up);Press(EKeys::Up);Press(EKeys::Up);
+                        Press(EKeys::Enter);break;
+                    case 136:
+                        Check(Screen==EScreen::PaintShop&&Selection==2,TEXT("Keyboard reopens current paint"));
+                        Activate(0);break;
+                    case 137:
+                        Check(Pilot.Finish==0&&CoatingMatches(TEXT("garage4/body"),VehicleRig(4).Asset,0),TEXT("Original vehicle finish restored without reloading"));
+                        break;
+                    case 138:
+                        Pilot.Load=381;
+                        Pilot.Warp(Landing(-640,1910),FVector(1.,.64,0));
+                        Press(EKeys::M);Selection=SitesPerSector;break;
+                    case 139:
+                        Check(Screen==EScreen::Survey&&MenuCount()==13&&AllButtonsReachable(),TEXT("Survey route control fits the travel map"));
+                        Shot(TEXT("34-RouteMap"));break;
+                    case 140:
+                        Press(EKeys::Gamepad_FaceButton_Top);
+                        Check(Lap.Sector==0&&Screen==EScreen::Play&&Pilot.Load==381,TEXT("Xbox Y marks a circuit without moving cargo"));
+                        Pilot.Front=Reject(Routes[0].Points[0],Pilot.Up).GetSafeNormal();Pilot.Pitch=-8;
+                        ToastLeft=GradeTime=0;bReframe=true;Hold(.45f);break;
+                    case 141:
+                        Check(Stage->Arches[1]&&Stage->Arches[1]->IsVisible(),TEXT("Golden start arch is drawn on the moon"));
+                        Shot(TEXT("35-Approach"));break;
+                    case 142:
+                        Pilot.Warp(Routes[0].Points[0],Routes[0].Points[1]);
+                        Lap.Reset(Pilot.Up);bReframe=true;break;
+                    case 143:
+                        Check(Lap.Next==1&&Lap.Seconds>0.,TEXT("First gate starts the personal clock"));
+                        Press(EKeys::Escape);break;
+                    case 144:
+                    {
+                        const double T=Lap.Seconds;
+                        UpdateCircuit(5.f);
+                        Check(Screen==EScreen::Pause&&Lap.Seconds==T,TEXT("Menus freeze the survey timer"));
+                        Press(EKeys::Escape);Press(EKeys::H);
+                        break;
+                    }
+                    case 145:
+                        Check(!Lap.Next&&!Lap.Seconds&&Pilot.Returning(),TEXT("Shuttle cancels a timed lap and keeps the course"));
+                        Pilot.Warp(Landing(-640,1910),FVector(1.,.64,0));Lap.Reset(Pilot.Up);
+                        Press(EKeys::M);break;
+                    case 146:
+                        Tap(1,SitesPerSector);
+                        Check(!Lap.Active()&&Screen==EScreen::Play,TEXT("Touch removes the route"));
+                        Press(EKeys::M);Press(EKeys::T);
+                        Check(Lap.Active()&&Screen==EScreen::Play,TEXT("Keyboard marks the route"));break;
+                    case 147:
+                        Pilot.Warp(Routes[0].Points[2],Routes[0].Points[3]);
+                        Lap.Reset(Pilot.Up);Lap.Next=3;Lap.Seconds=12.4;
+                        Pilot.Pitch=-9;bReframe=true;ToastLeft=0;SetDevice(EDevice::Fingers);break;
+                    case 148:
+                        Check(Stage->Arches[0]&&Stage->Arches[0]->IsVisible(),TEXT("Timed gate has a live touch marker"));
+                        Shot(TEXT("36-Timed"));break;
+                    case 149:
+                        Pilot.Warp(Routes[0].Points[0],Routes[0].Points[1]);
+                        Lap.Reset(Pilot.Up);Lap.Next=Circuit::Gates;Lap.Seconds=81.5;
+                        UpdateCircuit(.05f);
+                        Check(!Lap.Active()&&Options.BestMs[0]==81550&&Pilot.Load==381,TEXT("Lap finishes with a local record and no free shipment"));break;
+                    case 150:
+                        Lap.Mark(0,Pilot.Up);Lap.Next=Circuit::Gates;Lap.Seconds=93.;
+                        UpdateCircuit(.05f);
+                        Check(!Lap.Active()&&Options.BestMs[0]==81550,TEXT("Slower lap preserves the previous record"));
+                        Press(EKeys::M);Selection=SitesPerSector;break;
+                    case 151:
+                        Check(AllButtonsReachable(),TEXT("Recorded lap and cargo map controls remain accessible"));
+                        Shot(TEXT("37-BestTime"));break;
+                }
                 break;
             }
             if(Durations.Num()>3)
@@ -527,86 +617,6 @@ void ASunPlayer::TestInput()
             UE_LOG(LogTemp,Display,TEXT("SUNTEST END failures=%d"),CheckFailures);
             FPlatformMisc::RequestExit(false);
             break;
-    }
-}
-void ASunPlayer::TestCrew(float Dt)
-{
-    const bool Guest=FParse::Param(FCommandLine::Get(),TEXT("CrewGuest"));
-    const bool Drop=FParse::Param(FCommandLine::Get(),TEXT("HostEnds"));
-    if(!Guest)
-    {
-        if(TestStep==0&&TestClock>1.f)
-        {
-            FURL URL; URL.Port=17873;URL.Map=GetWorld()->GetMapName();
-            bool Live=GetWorld()->GetNetDriver()||GetWorld()->Listen(URL);
-            UE_LOG(LogTemp,Display,TEXT("SOLARNET LISTEN %d"),int(Live));
-            StartShift();TestStep=1;Pilot.Warp(FVector::UpVector,FVector::ForwardVector);
-            Orb->Brush(FVector::UpVector,400.,500,false); Orb->Gear.Credits=368;
-            PreviousCount=Orb->Remaining;
-        }
-        if(TestStep==1&&Crew.Num()>1)
-        {
-            UE_LOG(LogTemp,Display,TEXT("SOLARNET HOST crew=%d before=%d"),Crew.Num(),PreviousCount);
-            TestStep=2;
-        }
-        if(TestStep==2&&Orb->Gear.Tools==1&&Orb->Gear.Trips==1&&Orb->Remaining<PreviousCount&&Orb->Gear.Credits==173+PreviousCount-Orb->Remaining)
-        {
-            UE_LOG(LogTemp,Display,TEXT("SOLARNET HOST PASS trips=%d dust=%d credits=%d"),Orb->Gear.Trips,Orb->Remaining,Orb->Gear.Credits);
-            FrameShot(TEXT("Host"));TestStep=3;BlockUntil=TestClock+1.8f;
-        }
-        if(Drop&&TestStep==3&&TestClock>BlockUntil)
-        {
-            UE_LOG(LogTemp,Display,TEXT("SOLARNET HOST LEAVING"));
-            FPlatformMisc::RequestExit(false);
-        }
-        if(!Drop&&TestStep==3&&Crew.Num()==1) { UE_LOG(LogTemp,Display,TEXT("SOLARNET LOGOUT PASS")); FPlatformMisc::RequestExit(false); }
-    }
-    else if(!HasAuthority()&&bReady)
-    {
-        if(!TestStep&&Id>0&&Orb->Gear.Credits==368&&Orb->Remaining<Orb->Total)
-        {
-            PreviousCount=Orb->Remaining;
-            UE_LOG(LogTemp,Display,TEXT("SOLARNET GUEST SYNC PASS crew=%d previous=%d"),Crew.Num(),PreviousCount);
-            TestStep=1;
-            Interaction(EOrder::Upgrade,0);
-            Interaction(EOrder::Travel,2);BlockUntil=TestClock+.85f;
-        }
-        if(TestStep==1&&TestClock>BlockUntil&&Pilot.Tool==1&&Orb->Gear.Credits==173&&FaceAt(Pilot.Up)==2&&Crew.Num()==2)
-        {
-            TestStep=2; Keys.bContinuous=true;Keys.Pressed.Add(EKeys::A);
-            UE_LOG(LogTemp,Display,TEXT("SOLARNET GUEST UPGRADE PASS"));
-        }
-        if(TestStep==2&&Pilot.Load>20&&Orb->Remaining<PreviousCount)
-        {
-            UE_LOG(LogTemp,Display,TEXT("SOLARNET GUEST CLEAN PASS load=%d remaining=%d"),Pilot.Load,Orb->Remaining);
-            Keys.Release(); Interaction(EOrder::Home);TestStep=3;BlockUntil=TestClock+.45f;
-        }
-        if(TestStep==3&&TestClock>BlockUntil&&Orb->CanSell(Pilot))
-        {
-            Interaction(EOrder::Use);TestStep=4;
-        }
-        if(TestStep==4&&Orb->Gear.Trips>0&&Pilot.Load==0&&Orb->Gear.Credits==173+PreviousCount-Orb->Remaining)
-        {
-            UE_LOG(LogTemp,Display,TEXT("SOLARNET GUEST SELL PASS credits=%d"),Orb->Gear.Credits);
-            FrameShot(TEXT("Client"));
-            TestStep=5;BlockUntil=TestClock+1.8f;
-        }
-        if(!Drop&&TestStep==5&&TestClock>BlockUntil) FPlatformMisc::RequestExit(false);
-    }
-    if(Drop&&Guest&&HasAuthority()&&Screen==EScreen::Title)
-    {
-        if(TestStep==0&&TestClock>.69f&&!Toast.IsEmpty())
-        {
-            FrameShot(TEXT("Disconnected"));
-            UE_LOG(LogTemp,Display,TEXT("SOLARNET GUEST RETURN PASS '%s'"),*Toast);
-            BlockUntil=TestClock+.35f;TestStep=1;
-        }
-        if(TestStep==1&&TestClock>BlockUntil) FPlatformMisc::RequestExit(false);
-    }
-    if(TestClock>60||(Guest&&HasAuthority()&&TestClock>10))
-    {
-        UE_LOG(LogTemp,Error,TEXT("SOLARNET TIMEOUT guest=%d ready=%d id=%d step=%d crew=%d cargo=%d"),int(Guest),int(bReady),Id,TestStep,Crew.Num(),Pilot.Load);
-        FPlatformMisc::RequestExit(false);
     }
 }
 void ASunPlayer::TestConnection()
@@ -649,6 +659,7 @@ void ASunPlayer::TestTick(float Dt)
 {
     TestClock+=FMath::Min(.1f,Dt);
     AdvanceMix(Dt);
+    if(bScoreCheck) {TestScore();return;}
     if(LoadCrew>1) {TestScale(Dt);return;}
     if(bTestCrew) { TestCrew(Dt);return; }
     if(bTestConnect) {TestConnection();return;}
@@ -658,6 +669,8 @@ void ASunPlayer::TestTick(float Dt)
         Durations.Add(Dt*1000.f);
     if(bCheck && TestClock>.55f&&!CheckMix && FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio"))) CaptureMix(true);
     if(TestClock<1.6f || TestClock<BlockUntil||FScreenshotRequest::IsScreenshotRequested()) return;
+    if(bCheck&&FParse::Param(FCommandLine::Get(),TEXT("SolarCovers"))&&FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen")))
+    {TestCovers();return;}
     TestInput();
 }
 #endif

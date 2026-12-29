@@ -1,8 +1,8 @@
-run,width,height,passes,failures,png_dimensions_checked
-FullHD,1920,1080,71,0,31
-TallFinal,900,1600,71,0,31
-TabletFinal,1440,1080,71,0,31
-SquareFinal,1080,1080,71,0,31
-WideFinal,2560,1080,71,0,31
-ThinFinal,800,1728,71,0,31
-TabletTall,1080,1440,71,0,31
+run,width,height,passed,failures,captures
+V2LaunchMain,1920,1080,154,0,56
+V2LaunchTall,900,1600,154,0,56
+V2LaunchUltra,2560,1080,154,0,56
+V2LaunchNarrow,800,1728,154,0,56
+V2LaunchStandard,1440,1080,154,0,56
+V2LaunchSquare,1080,1080,154,0,56
+V2LaunchSlate,1080,1440,154,0,56

@@ -2,9 +2,9 @@
 param([ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label='Reel',[switch]$EncodeOnly)
 $ErrorActionPreference='Stop'
 $Frames=Join-Path $PSScriptRoot "QA\$Label"
-$Output=Join-Path $PSScriptRoot 'Release'
-$Preview=Join-Path $Output "Sunskim-Gameplay.stage.mp4"
-$Final=Join-Path $Output "Sunskim-Gameplay.mp4"
+$Output=Join-Path $PSScriptRoot 'Release\2.0.0\Downloads'
+$Preview=Join-Path $Output "Sunskim-2.0.0-Gameplay.stage.mp4"
+$Final=Join-Path $Output "Sunskim-2.0.0-Gameplay.mp4"
 $Audio=Join-Path $Frames 'GameMix.wav'
 New-Item -ItemType Directory -Path $Output -Force|Out-Null
 Get-Command ffmpeg.exe,ffprobe.exe -ErrorAction Stop | Out-Null
@@ -34,4 +34,14 @@ if($V.width -ne 1920 -or $V.height -ne 1080 -or $V.r_frame_rate -ne '60/1' -or $
 & ffmpeg.exe -v error -xerror -i $Preview -map 0:v -map 0:a -f null -
 if($LASTEXITCODE){throw 'Video or audio failed the decode check.'}
 Move-Item -LiteralPath $Preview -Destination $Final -Force
-Get-Item -LiteralPath $Final|Select-Object FullName,Length
+$Site=Join-Path $PSScriptRoot 'docs\assets\sunskim-trailer.mp4'
+$Small=Join-Path $PSScriptRoot "BuildLogs\$Label-720p.mp4"
+& ffmpeg.exe -v error -nostdin -y -i $Final -map 0:v -map 0:a -vf 'scale=1280:720:flags=lanczos' -c:v libx264 -crf 20 -maxrate 2950k -bufsize 4800k -preset slow -pix_fmt yuv420p -threads 6 -c:a copy -movflags +faststart $Small
+if($LASTEXITCODE){throw 'Web trailer encoding failed.'}
+$WebVideo=& ffprobe.exe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames -of json $Small | ConvertFrom-Json
+$Track=$WebVideo.streams[0]
+if($Track.width -ne 1280 -or $Track.height -ne 720 -or $Track.r_frame_rate -ne '60/1' -or $Track.nb_frames -ne 2400){throw 'Invalid web trailer.'}
+& ffmpeg.exe -v error -xerror -i $Small -map 0:v -map 0:a -f null -
+if($LASTEXITCODE){throw 'Web trailer decode failed.'}
+Move-Item -LiteralPath $Small -Destination $Site -Force
+Get-Item -LiteralPath $Final,$Site|Select-Object FullName,Length

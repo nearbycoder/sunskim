@@ -4,13 +4,14 @@ const single = {
   Escape:'pause',KeyP:'pause',KeyQ:'shop',KeyR:'garage',KeyH:'home',KeyV:'remote',
   KeyF:'scan',KeyE:'interact',KeyM:'map',Tab:'map',KeyC:'view',KeyT:'toggle',
   Digit1:'tool:0',Digit2:'tool:1',Digit3:'tool:2',Digit4:'tool:3',
+  Digit5:'tool:4',Digit6:'tool:5',Digit7:'tool:6',Digit8:'tool:7',KeyG:'build',
   Space:'jump',KeyL:'lock',KeyB:'boost',BracketLeft:'prev',BracketRight:'next'
 };
 const menuKeys={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',
   KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right'};
 const padKeys=['jump','home','interact','shop','prev','next','toggle',null,'map',
-  'pause','boost','remote','scan','garage',null,'view'];
-const padMenu=['confirm','back',null,null,null,null,null,null,'back','pause'];
+  'pause','boost','remote','scan','garage','build','view'];
+const padMenu=['confirm','back',null,'circuit',null,null,null,null,'back','pause'];
 export function stick(x,y,dead,curve=1) {
   const len=Math.hypot(x,y);
   if (!Number.isFinite(len) || len<=dead) return [0,0];
@@ -18,7 +19,8 @@ export function stick(x,y,dead,curve=1) {
   return [x*coeff,y*coeff];
 }
 export class Pad {
-  constructor() {
+  constructor(prefs={}) {
+    this.prefs=prefs;
     this.buttons=[];
     this.x=this.y=this.yaw=this.pitch=0;
     this.dir='';
@@ -44,10 +46,12 @@ export class Pad {
       return (i===6||i===7) && b.value!==undefined?b.value>(prev[i]?.16:.29):!!b.pressed;
     });
     this.buttons=now;
-    const [x,y]=stick(p.axes[0],-p.axes[1],.17,1.12);
-    const [look,tilt]=stick(p.axes[2],-p.axes[3],.15,1.58);
+    const zone=this.prefs.deadzone??.16;
+    const curve={linear:1,soft:1.42,fine:1.84}[this.prefs.curve]||1.42;
+    const [x,y]=stick(p.axes[0],-p.axes[1],zone,1.09);
+    const [look,tilt]=stick(p.axes[2],-p.axes[3],zone,curve);
     const newKey=now.findIndex((b,i)=>b&&!prev[i]);
-    if (newKey>=0 || Math.hypot(x,y)>.12 || Math.hypot(look,tilt)>.11) active();
+    if (newKey>=0 || Math.hypot(x,y)>.12 || Math.hypot(look,tilt)>.11) active(newKey>=0);
     this.x=x;this.y=y;this.yaw=look;this.pitch=tilt;
     if (this.suppress) {
       this.suppress=now.some(Boolean);
@@ -75,7 +79,7 @@ export class Controls {
     this.canvas=canvas;
     this.prefs=prefs;
     this.api=api;
-    this.pad=new Pad();
+    this.pad=new Pad(prefs);
     this.keys=new Set();
     this.device=matchMedia('(pointer:coarse)').matches?'touch':'keys';
     this.stick=document.querySelector('#stick');
@@ -102,6 +106,7 @@ export class Controls {
     this.stick.style.left=this.stick.style.top='';
     if (cancelToggles) this.auto=this.run=false;
     this.pad.suppress=this.pad.buttons.some(Boolean);
+    this.pad.dir='';
     for (const el of document.querySelectorAll('.pressed')) el.classList.remove('pressed');
   }
   lock() {
@@ -131,21 +136,27 @@ export class Controls {
     },{capture:true});
     document.addEventListener('keydown',e=>{
       if (e.metaKey||e.altKey||e.ctrlKey||e.isComposing) return;
+      if (e.target.closest?.('textarea,input,[contenteditable]')&&e.code!=='Escape') return;
       const k=e.code;
       this.modality('keys');
       this.api.audio();
       if (!this.api.live()) {
         const dir=menuKeys[k];
         if (dir) {e.preventDefault();this.command(dir);}
+        else if (k==='KeyT' && !e.repeat) this.command('circuit');
         else if (k==='Escape' || k==='KeyP') {e.preventDefault();if (!e.repeat) this.command('back');}
         else if (k==='Enter'||k==='Space') {
           if (e.repeat) e.preventDefault();
           else if (!e.target.closest('button,a,summary,input')) {e.preventDefault();this.command('confirm');}
-        } else if (['KeyQ','KeyR','KeyM'].includes(k) && !e.repeat) this.command(single[k]);
+        } else if (['KeyQ','KeyR','KeyM','KeyG'].includes(k) && !e.repeat) this.command(single[k]);
         return;
       }
       if (!(single[k]||menuKeys[k]||['ShiftLeft','ShiftRight','KeyZ'].includes(k))) return;
       e.preventDefault();
+      if(this.prefs.sprint&&k.startsWith('Shift')) {
+        if(!e.repeat) this.command('boost');
+        return;
+      }
       this.keys.add(k);
       if (single[k] && !e.repeat) this.command(single[k]);
     });
@@ -189,8 +200,14 @@ export class Controls {
       const moveSide=this.prefs.mirror?e.clientX>innerWidth*.56:e.clientX<innerWidth*.44;
       if (moveSide&&this.walkId===null) {
         this.walkId=e.pointerId;
-        this.ox=e.clientX;this.oy=e.clientY;
-        this.stick.style.left=this.ox+'px';this.stick.style.top=this.oy+'px';
+        if(this.prefs.fixed) {
+          const box=this.stick.getBoundingClientRect();
+          this.ox=box.left+box.width/2;this.oy=box.top+box.height/2;
+          this.touchMove(e);
+        } else {
+          this.ox=e.clientX;this.oy=e.clientY;
+          this.stick.style.left=this.ox+'px';this.stick.style.top=this.oy+'px';
+        }
       } else if (this.lookId===null) {
         this.lookId=e.pointerId;
         this.lx=e.clientX;this.ly=e.clientY;
@@ -199,11 +216,7 @@ export class Controls {
     });
     c.addEventListener('pointermove',e=>{
       if (e.pointerId===this.walkId) {
-        const size=Math.max(32,this.stick.offsetWidth*.36);
-        const x=(e.clientX-this.ox)/size,y=(this.oy-e.clientY)/size;
-        const len=Math.max(1,Math.hypot(x,y));
-        [this.tx,this.ty]=stick(x,y,.08,.96);
-        this.thumb.style.transform='translate('+size*x/len+'px,'+-size*y/len+'px)';
+        this.touchMove(e);
       } else if (e.pointerId===this.lookId) {
         const sensitivity=2.28/clamp(Math.min(innerWidth,innerHeight),320,700);
         this.dx+=(e.clientX-this.lx)*sensitivity;
@@ -249,21 +262,38 @@ export class Controls {
       }
     });
   }
+  touchMove(e) {
+    const size=Math.max(32,this.stick.offsetWidth*.36);
+    const x=(e.clientX-this.ox)/size,y=(this.oy-e.clientY)/size;
+    const len=Math.max(1,Math.hypot(x,y));
+    [this.tx,this.ty]=stick(x,y,.08,.96);
+    this.thumb.style.transform='translate('+size*x/len+'px,'+-size*y/len+'px)';
+  }
+  vibrate(ms=105,power=.34) {
+    if(!this.prefs.rumble||this.device!=='pad') return;
+    try {
+      const a=navigator.getGamepads?.()[this.pad.index]?.vibrationActuator;
+      a?.playEffect?.('dual-rumble',{duration:ms,strongMagnitude:power*.62,weakMagnitude:power,startDelay:0})?.catch(()=>{});
+    } catch {}
+  }
   poll(dt) {
     let pad=null;
     try {
       const all=navigator.getGamepads?.();
       if (all) pad=all[this.pad.index]||Array.from(all).find(p=>p?.connected && p.mapping==='standard');
     } catch {}
-    this.pad.update(pad,this.api.live(),dt,a=>this.command(a),()=>this.modality('pad'));
+    this.pad.update(pad,this.api.live(),dt,a=>this.command(a),pressed=>{
+      if(pressed||this.device!=='pad') this.api.audio();
+      this.modality('pad');
+    });
   }
   sample(dt) {
     const k=code=>Number(this.keys.has(code));
     const pad=this.pad;
-    const x=k('KeyD')-k('KeyA')+this.tx+pad.x;
-    const y=k('KeyW')-k('KeyS')+this.ty+pad.y;
+    const x=clamp(k('KeyD')-k('KeyA')+this.tx+pad.x,-1,1);
+    const y=clamp(k('KeyW')-k('KeyS')+this.ty+pad.y,-1,1);
     const yaw=(this.dx+dt*(pad.yaw*3.46+(k('ArrowRight')-k('ArrowLeft'))*2.55))*this.prefs.sensitivity;
-    const pitch=(this.dy+dt*(pad.pitch*2.57+(k('ArrowUp')-k('ArrowDown'))*1.8))*this.prefs.sensitivity;
+    const pitch=(this.dy+dt*(pad.pitch*2.57+(k('ArrowUp')-k('ArrowDown'))*1.8))*this.prefs.sensitivity*(this.prefs.invert?-1:1);
     const hold=!!(k('Space')||this.jumpId!==null||(!pad.suppress&&pad.buttons[0]));
     const run=!!(this.run||k('ShiftLeft')||k('ShiftRight'));
     const fire=!!(this.auto||this.mouse||k('KeyZ')||(!pad.suppress&&pad.buttons[7]));

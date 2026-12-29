@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Orbit.h"
+#include "Circuits.h"
 #include "SunGame.generated.h"
 
 class ASunStage;
@@ -13,14 +14,18 @@ class UTexture2D;
 struct FSunSounds;
 class FSunMixCheck;
 
-enum class EScreen : uint8 { Title, Play, Workshop, Survey, Pause, Settings, Guide, Link, Address, Restart, Victory, Garage, Devices, Display };
+// The last garage row pairs the paint shop with the eighth tool.
+inline constexpr int PaintEntry=Sun::ToolCount+Sun::VehicleCount+1;
+static_assert(Sun::ToolCount==Sun::VehicleCount+2);
+enum class EScreen : uint8 { Title, Play, Workshop, Survey, Pause, Settings, Guide, Link, Address, Restart, Victory, Garage, Devices, Display, Construction, Blueprints, PaintShop };
 enum class EDevice : uint8 { Desktop, Controller, Fingers };
-enum class EOrder : uint8 { Use, Upgrade, Build, Remote, Ride, SelectTool, Travel, Home, Save };
+enum class EOrder : uint8 { Use, Upgrade, Fill, Balance, AutoTune, Build, Remote, Ride, SelectTool, Travel, Home, Save };
 namespace Cmd
 {
     constexpr int Accept=101,Back=102,Pause=103,Work=104,Jump=105,Shop=106,Map=107,Use=108,
         Scan=109,Drive=110,ForwardTool=111,PrevTool=112,View=113,Deploy=114,Sprint=115,
-        Home=116,SweepLock=117,Send=118,Left=119,Right=120,FireAim=121,PrevPage=122,NextPage=123;
+        Home=116,SweepLock=117,Send=118,Left=119,Right=120,FireAim=121,PrevPage=122,NextPage=123,
+        Batch=124,Balance=125,AutoTune=126,Catalog=127,ReturnShop=128;
 }
 struct FButton
 {
@@ -51,7 +56,8 @@ struct FControls
 struct FOptions
 {
     int Look=5, PadLook=5, TouchLook=5, Music=5, Fx=7, Fov=90, Motion=4, Frame=2;
-    int RenderScale=6, ShadowTier=2;
+    int RenderScale=6, ShadowTier=2, Finish=0;
+    int BestMs[Sun::Circuit::Count]={};
     bool bVSync=false, bOcclusion=true, bBloom=true, bFrameMeter=false;
     int MoveDead=16, AimDead=14, Response=1, Rumble=7;
     bool bInvert=false,bTouch=false,bThird=false,bHighCam=false;
@@ -75,6 +81,7 @@ struct FSunPose
     UPROPERTY() uint8 Flags=0;
     UPROPERTY() uint8 Tool=0;
     UPROPERTY() uint8 Vehicle=0;
+    UPROPERTY() uint8 Finish=0;
 };
 
 UCLASS()
@@ -96,12 +103,14 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     virtual void Logout(AController* Exiting) override;
     TSharedPtr<Sun::FOrbit> Orb;
-    FString Slot=TEXT("Vesper");
+    FString Slot=TEXT("Vesper2");
+    TFuture<bool> PendingSave;
     Sun::FPilot SavedPilot;
     int NextId=1;
     bool bHasSave=false,bStarted=false,bTest=false;
     float NetClock=0,SaveClock=0;
-    void SaveNow(ASunPlayer* Host);
+    void SaveNow(ASunPlayer* Host,bool bQuiet=false);
+    Sun::FPilot SavePilot(ASunPlayer* Host) const;
     void StartNew(ASunPlayer* Host);
     void SettleGuests();
     virtual void PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& UniqueId,FString& ErrorMessage) override;
@@ -125,6 +134,10 @@ public:
     TSharedPtr<FSunSounds> Sounds;
     Sun::FPilot Pilot;
     FOptions Options;
+    Sun::Circuit::FRoute Routes[Sun::Circuit::Count];
+    Sun::Circuit::FLap Lap;
+    void MarkCircuit();
+    void UpdateCircuit(float Dt);
     FControls Keys;
     TArray<FButton> Buttons;
     TArray<FSunPose> Crew;
@@ -134,8 +147,12 @@ public:
     float Clock=0, ScreenAge=0, ScanLeft=0, ToastLeft=0, PickTime=0, SellTime=0, NetClock=0, ServerClock=0;
     float MeterTime=0, MeterFPS=0;
     int MeterFrames=0;
-    float LastStep=0,LastDustSound=0,EmptySweep=0,PickupGlow=0;
-    int Streak=0;
+    double LastStep=0;
+    float LastDustSound=0,EmptySweep=0,PickupGlow=0;
+    int Streak=0,LastGrade=0,LastRank=0,BookPage=0;
+    uint32 KnownFinishes=0;
+    void UpdateFinish();
+    float GradeTime=0,ScanDuration=0;
     int LastLoad=0, LastTrips=0, LastBoom=0, LastBonus=0, LastEvent=0, LastRemaining=-1;
     float InputScale=1, ViewW=1600, ViewH=900;
     bool bExists=false,bReady=true,bWon=false,bRunning=false,bReframe=true,bPhoto=false,bJumped=false;
@@ -184,6 +201,9 @@ public:
     void TestConnection();
     void TestStress(float Dt);
     void TestDemo(float Dt);
+    bool bScoreCheck=false;
+    void TestScore();
+    void TestCovers();
     void CaptureMix(bool bStart);
     void AdvanceMix(float Seconds);
     TSharedPtr<FSunMixCheck, ESPMode::ThreadSafe> CheckMix;
@@ -195,18 +215,27 @@ public:
     float TestClock=0;
     int TestStep=0;
     FString CheckDir;
-    TArray<uint8> Incoming;
+    TArray<uint8> Incoming,Outgoing;
+    TArray<int32> Deferred;
+    int SentBytes=0,AckedBytes=0,ExpectedBytes=0,LastLayout=-1;
+    float StreamAllowance=0,TravelBudget=124,SyncAge=0;
+    bool bReceiving=false,bApplied=false;
+    void SendState(bool Full);
+    void PumpStream(float Dt);
     TArray<float> Durations;
     UFUNCTION(Server,Reliable) void ServerOrder(uint8 Order,int Arg);
     UFUNCTION(Server,Reliable) void ServerInit();
     UFUNCTION(Server,Unreliable) void ServerPose(FSunPose Pose);
-    UFUNCTION(Client,Reliable) void ReceiveBits(int Offset,const TArray<uint8>& Data,bool bEnd);
+    UFUNCTION(Server,Reliable) void ServerChunkAck(int TotalBytes);
+    UFUNCTION(Client,Reliable) void ReceiveBits(int Offset,const TArray<uint8>& Data,int TotalBytes);
     UFUNCTION(Client,Reliable) void ReceiveCells(const TArray<uint8>& Cells);
     UFUNCTION(Client,Reliable) void ReceiveStatus(const TArray<uint8>& Data);
+    UFUNCTION(Client,Reliable) void ReceiveLayout(const TArray<uint8>& Data);
     UFUNCTION(Client,Unreliable) void ReceiveCrew(const TArray<FSunPose>& People);
     UFUNCTION(Client,Reliable) void ReceiveNotice(const FString& S);
-    UFUNCTION(Client,Reliable) void ReceiveWarp(FVector_NetQuantizeNormal Destination, FVector_NetQuantizeNormal Front, uint16 Serial);
+    UFUNCTION(Client,Reliable) void ReceiveWarp(FVector_NetQuantizeNormal Destination, FVector_NetQuantizeNormal Front, uint16 Serial,bool bMayResume);
     UFUNCTION(Client,Reliable) void ReceiveMotionMode(uint8 Tool,uint8 Vehicle);
+    UFUNCTION(Client,Reliable) void ReceiveFlight(FVector_NetQuantizeNormal Destination,FVector_NetQuantizeNormal Front,float Seconds,uint16 Serial,bool bMayResume);
     FSunPose CurrentPose() const;
 };
 

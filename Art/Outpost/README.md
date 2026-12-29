@@ -1,36 +1,50 @@
-# SUNSKIM · Relay 01
+# SUNSKIM 2.0 · Relay 01
 
-Six original, static environmental meshes for the lunar landing zone. Each file is a single indexed buffer. The lettering, split sunrise insignia, lamps, faces, cables and indicators are geometry with vertex colours. The hub and kiosk are closed machines. The capsule is a separate game object.
+The landing zone uses nine original SKM1 meshes. Exposed steel trusses support the relay cabin and route gate. Warm ceramic panels, orange service edges and copper lines distinguish removable parts from the charcoal frames. The small sunrise, RELAY 01 stencil, scope traces, switches and lamps are all vertex-coloured geometry.
 
-[Landing-zone preview](../../QA/Outpost/landing.png) · [Hub](../../QA/Outpost/relay.png) · [Counter](../../QA/Outpost/counter.png) · [Equipment](../../QA/Outpost/equipment.png) · [Route](../../QA/Outpost/route.png)
+[Landing zone](../../QA/Outpost/landing.png) · [Relay](../../QA/Outpost/relay.png) · [Instruments](../../QA/Outpost/counter.png) · [Equipment](../../QA/Outpost/equipment.png) · [Route and pad](../../QA/Outpost/route.png) · [Conveyor](../../QA/Outpost/conveyor.png) · [Courier](../../QA/Outpost/courier.png)
 
 ## Placement
 
-Use the keys below relative to [MediaData](../../Sunskim/Content/MediaData/). All positions are local Unreal centimetres at unit scale. Put the origin on the terrain at the centre of the footprint. Align local +Z to the ground normal and local +X toward the approaching player. Local +Y is the asset's right when looking along +X. The front lettering reads left to right when seen from +X, with screen right toward −Y.
+[RigV2.json](RigV2.json) gives the local attachment points, limits and cargo sockets. Load the keys below relative to [MediaData](../../Sunskim/Content/MediaData/). Dimensions are centimetres at unit scale. Local +Z points up, +X faces the approaching player and +Y points to the right when looking along +X. Lettering faces +X and reads toward −Y when viewed from the front.
+
+Place the origin on the terrain at the footprint centre. Negative Z values describe buried supports. The ore and [courier](../Bloodshot/README.md) use bottom-centred pivots on their respective contact planes.
 
 | Load key | X range | Y range | Z range | Vertices | Triangles |
 |---|---:|---:|---:|---:|---:|
-| `Outpost/hub` | −280 to 319.9 | −322 to 322 | −61 to 956 | 46,639 | 45,576 |
-| `Outpost/pad` | −185 to 185 | −185 to 185 | −42 to 20 | 8,629 | 7,495 |
-| `Outpost/beacon` | −85.2 to 79.1 | −90 to 90 | −38 to 300 | 6,857 | 7,045 |
-| `Outpost/array` | −64 to 110.2 | −175 to 175 | −43 to 340 | 9,160 | 8,564 |
-| `Outpost/light` | −19 to 19 | −19 to 19 | −27 to 95 | 1,036 | 1,028 |
-| `Outpost/gate` | −118.5 to 118.5 | −756.7 to 756.7 | −166 to 653.1 | 21,284 | 17,796 |
+| `Outpost/hub` | −280 to 319.9 | −322 to 322 | −61 to 956 | 41,940 | 30,678 |
+| `Outpost/pad` | −185 to 185 | −185 to 185 | −42 to 20 | 14,602 | 11,228 |
+| `Outpost/beacon` | −85.175 to 79.093 | −90 to 90 | −38 to 300 | 7,180 | 5,037 |
+| `Outpost/array` | −64 to 110.176 | −175 to 175 | −43 to 340 | 9,917 | 7,176 |
+| `Outpost/light` | −19 to 19 | −19 to 19 | −27 to 95 | 1,034 | 886 |
+| `Outpost/gate` | −118.45 to 118.45 | −756.715 to 756.715 | −166 to 653.1 | 22,600 | 13,508 |
+| `Outpost/belt` | −200 to 200 | −59 to 59 | −58 to 94 | 5,172 | 3,248 |
+| `Outpost/hopper` | −100 to 100 | −110 to 110 | −58 to 147.5 | 9,609 | 6,639 |
+| `Outpost/ore` | −22.5 to 22.5 | −18 to 18 | 0 to 22 | 784 | 268 |
 
-The set uses 87,504 triangles and 3,671,060 bytes on disk. Overhangs, recessed supports and asymmetrical controls are included in those bounds.
+The nine files total 112,838 vertices, 78,668 triangles and 4,103,588 bytes. Each is a single indexed buffer with fewer than 65,535 vertices. The courier has its own mesh and track.
 
-### Gameplay attachments
+### Existing attachment points
 
-- **Hub**. The CRT face is at `(280, 0, 165)`. The illuminated confirm button is at `(305.6, −43, 101)`. A prompt at `(324, 0, 145)` sits just in front of the assembly. The RELAY sign is centred at `(285, 0, 272)`. The front step extends to X = 319.9 and the widest radial extent of the base is 334.7. There is no interior or opening animation.
-- **Pad**. The radius is 185. The highest marking is exactly Z = 20. Place the capsule's bottom at `(0, 0, 20)` plus any desired hover clearance, accounting for its pivot. No part of the pad projects above that plane.
-- **Beacon**. The network screen is at `(68.4, −20, 130)`, the small button at `(76.1, −42, 88.5)` and the mast optic at `(−10, 59, 256)`. The base fits inside a radius of 99.
-- **Array**. The foot radius is 64. The panel banks are pitched 36° toward the sky around local Y at `(0, 0, 224.26)`. This pose is baked into the mesh. The collector overhang reaches X = 110.2 and Y = ±175.
-- **Light**. The optic centre is at `(0, 0, 74)`. The arrow badges face ±X.
-- **Gate**. Travel along ±X. At unit scale the two foot centres are at `(0, ±610, 0)`, each with a 235 × 220 plinth. The opening is 1,000 wide for a vehicle 300 high. The minimum overhead clearance across that entire width is 348.97. Model the two feet separately for collision to preserve the open route. The central roundel faces both ways at Z = 554. Amber mast tips sit at `(0, ±667, 434)`. Telescoping foundations extend under the terrain to bridge curvature and local height changes. Uniform scaling also scales the clear span and height.
+- **Hub** — Target the scope at `(280, 0, 165)`, the illuminated confirm button at `(305.6, −43, 101)` and the prompt at `(324, 0, 145)`. The sign centre is `(285, 0, 272)`. The front step reaches X = 319.9. The roof carries a segmented reflector with a three-arm feed. The controls and sealed rear hatch are static.
+- **Pad** — The radius is 185. Match courier and pad yaw at rest and put the courier origin at `(0, 0, 20)`. Four bearing plates land the shoes clear of the central exhaust grate. Every point on the deck is at or below that contact plane.
+- **Beacon** — The scope is at `(68.4, −20, 130)`, the switch at `(76.1, −42, 88.5)` and the mast optic at `(−10, 59, 256)`. The base fits inside a radius of 99.
+- **Array** — Four photovoltaic banks share a bearing at `(0, 0, 224.26)`. Their surface normals point 36° above the horizon. This pose is baked in. The foot radius is 64.
+- **Light** — Place the light source at `(0, 0, 74)`. The arrow plates face ±X.
+- **Gate** — Travel along ±X. Keep collision separate for the two 235 × 220 plinths centred at `(0, ±610, 0)`. The guaranteed opening is 1,000 wide by 348 high. The measured minimum height across that width is 358.126. The two-sided overhead sign centres on Z = 554. The amber optics are at `(0, ±667, 434)`. Foundations reach Z = −166.
 
-## Build and verification
+### Conveyor assembly
 
-Run from the workspace root using Python 3.12 with NumPy, SciPy and Pillow. No engine, external models, font files, texture maps or online services are needed.
+1. **Run a straight line along +X.** The 400 cm belt carries material from `(−200, 0, 80)` to `(200, 0, 80)`. The 82 cm deck is level. A 78 cm corridor stays clear of both guards up to and above the rail tops at Z = 94.
+2. **Fit the run.** Apply scale `s` in the range 0.75–1.35 to local X only. The inlet and outlet move to ±200 × `s`. Two collinear belts with scales `a` and `b` meet at centre spacing `200 × (a + b)`. Align the actual deck sockets on sloping ground. Four legs per unit include 58 cm of buried extension for terrain variation.
+3. **Seat the hopper.** Keep the open −X side facing the last belt. The hopper origin sits 100 cm beyond the outlet and 80 cm below it. The lip at `(−100, 0, 80)` joins the deck exactly. The chute descends 46 cm per metre toward the breaker at `(0, 0, 34)`.
+4. **Move ore as an independent instance.** Set its pivot on the deck at Z = 80. A centred pile clears both rails at every yaw. For the chute, align its base with the slope and reduce the pile as it reaches the breaker. Recycle the payload at the throat. The belt, rollers and hopper are static geometry. Gameplay supplies the payload transforms.
+
+The [conveyor sheet](../../QA/Outpost/conveyor.png) uses two belts centred at X = −170 and 200 with X scales 1.05 and 0.8. Their seam is at X = 40. The hopper centre is X = 460 and its lip is X = 360. The lower-left image exposes the buried legs.
+
+## Regeneration and checks
+
+Run from the workspace root with the local Python 3.12 environment, NumPy, SciPy and Pillow. The outpost generators need no engine, font files or external art. The pad verification and launch previews read the independent [Bloodshot exports](../Bloodshot/README.md).
 
 ```powershell
 .venv/Scripts/python.exe -B Art/Outpost/build.py
@@ -38,18 +52,20 @@ Run from the workspace root using Python 3.12 with NumPy, SciPy and Pillow. No e
 .venv/Scripts/python.exe -B Art/Outpost/showcase.py --width 1920 --ss 2 --ambient 16 --gallery
 ```
 
-Pass one or more asset names to `build.py` to regenerate a subset. To check just the shipped files, use `verify.py --quick`. For an arbitrary close-up, use the standalone software renderer.
+Pass asset names to `build.py` for a subset. Use `verify.py --quick` to inspect the game files without rewriting the report. Use `showcase.py --plate conveyor --ss 2 --ambient 16` for one sheet. The general renderer also accepts a camera, a target and a field width.
 
 ```powershell
-.venv/Scripts/python.exe -B Art/Outpost/render.py hub --size 900x720 --az 17 --el 4 --target 241 0 159 --span 450 --ss 2 --night
+.venv/Scripts/python.exe -B Art/Outpost/render.py hub --size 900x720 --az 17 --el 4 --target 264 0 160 --span 450 --ss 2 --night
 ```
 
-The [validation report](../../QA/Outpost/validation.json) records the hashes, sizes, bounds, normal alignment and exposure tests. The exporter removes a triangle only when all its vertices are strictly inside another closed convex volume. Verification compares the pre-trim and shipped depth maps from six axial directions and 32 distributed directions per asset. The clearance test projects all gate triangles along the road and clips them to the requested width and height.
+The [validation report](../../QA/Outpost/validation.json) records file hashes, measured bounds, triangle counts, winding, material and clearance checks. The verifier reproduces the web coordinate conversion and quantization, tests both confirm buttons, probes 52 pad contacts, clips all gate triangles against the route and checks belt endpoints and the hopper grade. It compares the original six bounds against their previous envelopes to within 0.0011 cm.
 
-The QA images come from the exported SKM files in a custom CPU rasterizer. The planet, ground, shadows, illustrative object placements and bloom are preview scenery. Only the six SKM files belong in game content. The studio sheets frame each asset independently. The night view on the route sheet exposes the footings for inspection.
+The exporter culls a triangle only when all three vertices are strictly inside the same closed convex part. The full test rebuilds all nine meshes in memory, checks the exact exported buffers, then compares depth images before and after culling from six axial and 32 distributed directions per asset.
 
-### Binary contract
+These images are offscreen CPU renders of the game buffers. The studio sheets frame each asset independently. The night gate view exposes the buried foundations. The landing-zone placements, mountain ridges, planet, regolith, lighting and bloom are illustrative preview scenery. Engine lighting, terrain compliance and gameplay motion need separate runtime checks.
 
-All values use little-endian encoding. The 12-byte header holds ASCII `SKM1`, a uint32 vertex count and a uint32 index count. Each 28-byte vertex stores six float32 values for position and unit normal, then four bytes for sRGB red, green, blue and material. The final buffer contains uint32 triangle indices. The mathematical cross product `(B−A) × (C−A)` points outward. The Unreal loader swaps the second and third indices once.
+## SKM1 encoding
 
-For material bytes 0 through 200, roughness is `code / 200`. Bytes 201 through 255 encode emission as `(code − 200) / 12` with roughness 0.35. The fourth byte is material data and must survive colour conversion unchanged.
+All fields are little-endian. The 12-byte header contains ASCII `SKM1`, a uint32 vertex count and a uint32 index count. A 28-byte vertex stores float32 XYZ position, float32 XYZ unit normal, then four bytes for sRGB red, green, blue and material. The final buffer contains uint32 triangle indices. The cross product `(B−A) × (C−A)` points outward. Unreal swaps the second and third indices once.
+
+For material bytes 0–200, roughness is `code / 200`. Bytes 201–255 encode emission as `(code − 200) / 12` with roughness 0.35. Preserve the fourth byte through colour conversion.

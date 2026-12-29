@@ -7,7 +7,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 if(!$Directory){
-    $Directory=Join-Path $PSScriptRoot 'Release\Windows'
+    $Directory=Join-Path $PSScriptRoot 'Release\2.0.0\Windows'
     if($Development){$Directory=Join-Path $PSScriptRoot 'TestBuild\Windows'}
 }
 $Directory=(Resolve-Path -LiteralPath $Directory).Path
@@ -24,7 +24,7 @@ if(!$Proc.WaitForExit(120000)){
     throw 'Startup check did not return within two minutes.'
 }
 if($Proc.ExitCode){throw "Sunskim launcher returned $($Proc.ExitCode)"}
-$Candidates=@("$UserPath\Saved\Diagnostics","$Directory\Sunskim\Saved\Diagnostics","$env:LOCALAPPDATA\Sunskim\Saved\Diagnostics")
+$Candidates=@("$UserPath\Saved\Diagnostics")
 foreach($Path in $Candidates){
     $Report=Join-Path $Path 'Report.txt'
     if(!(Test-Path -LiteralPath $Report) -or ((Get-Item -LiteralPath $Report).LastWriteTime -lt $Started)){continue}
@@ -47,7 +47,9 @@ foreach($Path in $Candidates){
     }
     Get-Content -LiteralPath $Report
     if(!(Select-String -LiteralPath $Report -Pattern '^Failures=0$' -Quiet)){throw "Diagnostics reported an error."}
-    if(Test-Path -LiteralPath "$UserPath\Saved\SaveGames\Vesper.sun"){throw "Unexpected profile in diagnostic run."}
+    if(!(Select-String -LiteralPath $Report -Pattern '^SUNSKIM 2 startup check$' -Quiet)){throw 'Wrong version of the game.'}
+    $Profiles=Get-ChildItem -LiteralPath $UserPath -Recurse -File -Filter 'Vesper*.sun*'
+    if($Profiles){throw "Unexpected save in the diagnostic profile."}
     Write-Output "Passed $Driver at $Width x $Height on $Launcher, reports in $Output"
     exit 0
 }

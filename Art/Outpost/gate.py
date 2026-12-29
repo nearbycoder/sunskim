@@ -1,181 +1,196 @@
-"""Bidirectional route marker. The roadway follows local X through the arch."""
-import numpy as np
-
+"""Open portal truss. The centreline of the road is X at Y = 0."""
 from mesh import Mesh, bezier
-from identity import (IVORY, PEARL, ORANGE, EMBER, GOLD, TEAL, RUBBER,
-                      NAVY, SLATE, STEEL, SILVER, MINT, AQUA, HONEY,
-                      HOT, LIT, bolt, vent, comet, face_lamp, chevron)
+from hardware import (IVORY, CHALK, CLAY, ALLOY, INOX, STEEL, FRAME, CARBON, SEAL,
+                      COPPER, ORANGE, RUST, MINT, LAMP, AMBER, beam, plate, fastener,
+                      vent, hazard, lightbar, arrow, sunrise)
 
 
-def archline(radius):
-    """Tangent quarter circles and a horizontal span between the shoulders."""
-    t = np.linspace(0,np.pi/2,13)
-    p = np.c_[335+radius*np.cos(t),298+radius*np.sin(t)]
-    return np.vstack([p*(-1,1),p[::-1]])
+def splice(m, x, y, z, width, height, c, bolt=True):
+    """Web splice plate, seen from the approaching vehicle."""
+    plate(m,(x,y,z),(4,width,height),c,3.5,.56,base=True)
+    if bolt:
+        for k in (-1,1):
+            fastener(m,(x+2,y+k*width*.32,z),2.2,INOX)
 
 
-def ribbon(m,x,r0,r1,depth,c,b=0,*,side=None,base=False):
-    path = np.vstack([archline(r1),archline(r0)[::-1]])
-    m.badge((x,0,0),path,depth,c,b,side=side,base=base)
-
-
-def roof_stripe(m,x):
-    """A painted guide stripe follows the outer radius without buried faces."""
-    yz = archline(314.65)
-    normal = np.c_[np.zeros(len(yz)),(yz[:,0]-335*np.sign(yz[:,0]))/314.65,
-                   (yz[:,1]-298)/314.65]
-    verts = np.vstack([np.c_[np.full(len(yz),k),yz] for k in (x-6,x+6)])
-    i = np.arange(len(yz)-1)
-    j = i+len(yz)
-    faces = np.vstack([np.c_[i,j,j+1],np.c_[i,j+1,i+1]])
-    m.add(verts,np.vstack([normal,normal]),IVORY,faces)
-
-
-def arc_strip(m,x,side,r0,r1,lo,hi,c,depth,segments=8):
-    t = np.linspace(np.deg2rad(lo),np.deg2rad(hi),segments+1)
-    def arc(r):
-        return np.c_[side*(335+r*np.cos(t)),298+r*np.sin(t)]
-    path = np.vstack([arc(r1),arc(r0)[::-1]])
-    m.badge((x,0,0),path,depth,c,min(1.3,depth*.25))
-
-
-def arch(m):
-    ribbon(m,0,176,310,133,NAVY,7,side=RUBBER,base=True)
-    ribbon(m,0,278,314,145,ORANGE,6,side=ORANGE,base=True)
-    # Twin racing stripes run over the crown and follow the shoulder radius.
-    for x in (-28,28):
-        roof_stripe(m,x)
-    ribbon(m,0,173,197,143,SLATE,4,side=SLATE,base=True)
-    # Recessed ceiling luminaires. A passing vehicle can see the light
-    # engine as well as the bright strips flush with the fascia.
-    for y in (-220,0,220):
-        m.box((0,y,469),(69,172,11),RUBBER,3,13,3)
-        m.box((0,y,463),(49,149,6),MINT,2,10,3)
-    for side in (-1,1):
-        for a in (26,48,70):
-            t = np.deg2rad(a)
-            with m.at((0,side*(335+171*np.cos(t)),298+171*np.sin(t)),x=side*(a-90)):
-                m.box((0,0,0),(58,45,9),RUBBER,2,6,2)
-                m.box((0,0,-5),(42,35,4),AQUA,1,4,2)
-    # Redundant orange fairings and hardware on both approach faces.
-    for az in (0,180):
-        with m.at(z=az):
-            ribbon(m,72.1,179,189,0,MINT)
-            ribbon(m,66.5,204,274,9,IVORY,2.5,side=PEARL)
-            ribbon(m,73.2,286,294,0,GOLD)
-            for s in (-1,1):
-                # Sweeping dark inserts with amber edge tabs and panel keys.
-                arc_strip(m,72.3,s,213,266,16,74,NAVY,5)
-                arc_strip(m,75.5,s,225,239,24,66,ORANGE,0)
-                arc_strip(m,75.5,s,245,252,24,53,TEAL,0)
-                for a in (10,79):
-                    t = np.deg2rad(a)
-                    for r in (222,253):
-                        bolt(m,(72.3,s*(335+r*np.cos(t)),298+r*np.sin(t)),
-                             5.7,SLATE)
-                # A black and cream enamel chequer repeated across the crown.
-                m.panel((71,s*295,537),(5,95,60),IVORY,1.1,5,2,base=False)
-                for i in range(5):
-                    for j in range(3):
-                        if (i+j)%2 == 0:
-                            m.panel((74.4,s*(259+i*18),519+j*18),(0,18,18),NAVY,base=False)
-                m.panel((72,s*165,537),(12,153,80),ORANGE,2.8,17,3)
-                m.panel((77,s*165,537),(9,144,74),NAVY,2,15,3)
-                for j in range(3):
-                    chevron(m,(82.6,s*(125+j*41),537),37,50,3.5,
-                            [MINT,LIT,TEAL][j],angle=0 if s>0 else 180,b=.9)
-            # The central roundel overhangs both sides of the truss.
-            with m.at((59,0,554),y=90):
-                m.spin([(0,-8),(99,-8),(99,14),(96,22),(91,26),(87,29),
-                        (79,29),(76,24),(71,24),(68,27),(0,27)],
-                       [RUBBER,NAVY,ORANGE,ORANGE,EMBER,IVORY,PEARL,
-                        TEAL,RUBBER,NAVY],36)
-            comet(m,(88,0,548),116,ORANGE,star=HONEY,depth=7)
-            for s in (-1,1):
-                bolt(m,(88.2,s*83,554),4.1,STEEL)
-            # Lamps below the roundel accentuate the centre at night.
-            for j in (-1,0,1):
-                m.rod((81,j*20,507),(87,j*20,507),6.4,RUBBER,10)
-                m.rod((86,j*20,507),(89,j*20,507),4.5,MINT,10)
-    # Bridge the two cast roundels with one deep barrel.
-    m.rod((-55,0,554),(55,0,554),98,NAVY,36,b=3)
-    m.rod((-29,0,554),(29,0,554),99.1,ORANGE,36,b=2)
-
-
-def signal(m):
-    m.spin([(0,0),(15,0),(16,12),(14,21),(10,25),(10,60),(12,63),
-            (12,70),(10,73),(10,88),(8,92),(0,92)],
-           [NAVY,RUBBER,STEEL,STEEL,IVORY,ORANGE,ORANGE,NAVY,HOT,HOT,HOT],12)
-    m.drum(10.5,44,53,ORANGE,12)
-
-
-def pylon(m,s):
-    # The plinth starts exactly 500 cm from the centre of the roadway.
-    # At this span even a smooth 54 m moon falls away by ~35 cm below
-    # the foot centres. A nested support reaches through uneven regolith.
-    m.box((0,s*610,-122),(144,135,88),NAVY,7,20,2)
-    m.box((0,s*610,-105),(163,154,18),RUBBER,4,23,2)
-    m.box((0,s*610,-80),(166,156,67),SLATE,6,24,3)
-    m.box((0,s*610,-94),(171,160,10),ORANGE,2,24,2)
-    m.box((0,s*610,-57),(199,187,20),RUBBER,5,25,3)
-    m.box((0,s*610,-18),(235,220,88),RUBBER,9,37,4)
-    m.box((0,s*610,25),(229,216,25),SLATE,6,35,4)
-    m.box((0,s*609,39),(210,202,17),STEEL,4,27,3)
-    shaft = [(504,38),(509,330),(523,368),(613,392),(646,351),
-             (663,244),(696,89),(696,54),(682,38)]
-    m.badge((0,0,0),np.array(shaft)*(-s,1),174,NAVY,9,side=SLATE,base=True)
-    # Armoured orange spats and vertical guide lights carried at the inside.
-    m.box((0,s*600,79),(201,190,88),ORANGE,8,27,3)
-    m.box((0,s*600,95),(203,191,15),IVORY,3.5,25,3)
-    m.box((0,s*600,113),(202,190.5,6),IVORY,1.2,25,3)
-    with m.at((0,s*521,216),z=-s*90):
-        m.panel((0,0,0),(24,157,184),RUBBER,5,18,3)
-        m.panel((10,0,0),(10,140,159),STEEL,2.5,14,2)
-        for j in (-1,0,1):
-            m.panel((13,0,j*47),(7,105,29),NAVY,1.1,9,2)
-            m.panel((16,0,j*47),(4,90,15),MINT,.8,6,2)
-    # Outer spine has an accessible heat exchanger and protected cable run.
-    with m.at((0,s*658,225),z=s*90):
-        with m.at(y=-10):
-            m.panel((0,0,0),(43,154,225),RUBBER,5,22,3)
-            m.panel((16,0,0),(23,137,210),PEARL,3,17,2)
-            m.panel((24,0,34),(15,121,113),ORANGE,3,14,2)
-            vent(m,(33,0,34),98,89,7,c=STEEL,depth=7)
+def overhead(m):
+    # Through truss with a narrow maintenance walk and longitudinal cable tray.
+    # There is no solid sign behind the Warren webs.
+    for s in (-1,1):
+        x = s*38
+        m.box((x,0,500),(14,924,16),CARBON,1.5)
+        m.box((x,0,590),(12,1022,13),STEEL,1.1)
+        m.box((s*44,0,589),(4.5,1014,10),IVORY,.8)
+        m.box((s*45,0,495),(4,915,3.5),ALLOY,.55)
+        m.rod((s*24,-458,504),(s*24,458,504),3.2,COPPER,8)
+        for i in range(-6,6):
+            ya,yb = i*74,(i+1)*74
+            za,zb = (588,503) if i%2 else (503,588)
+            beam(m,(x,ya,za),(x,yb,zb),8.3,10,CLAY if i%3 else ALLOY,
+                 up=(1,0,0),chamfer=.8)
+        for i in range(-6,7):
+            y = i*74
+            if s>0:
+                m.box((0,y,500 if not i%2 else 590),(75,7,7),FRAME)
+            # Flush gussets where forces transfer to the upper/lower chord.
+            with m.at(z=0 if s>0 else 180):
+                splice(m,45,y,582 if i%2 else 511,29,23,FRAME,abs(i) in (3,5))
+        for i in (-4,-2,2,4):
+            with m.at(z=0 if s>0 else 180):
+                lightbar(m,(45.5,74*i,501),91,10.8,MINT,depth=3.9)
+        beam(m,(x,-453,590),(x,-453,498),11,12,FRAME,chamfer=1.1)
+        beam(m,(x,453,590),(x,453,498),11,12,FRAME,chamfer=1.1)
+    # Horizontal wind bracing between flanges. Conduit is clamped every bay.
+    for j in range(-3,3):
+        y = j*148
+        beam(m,(-38,y,589),(38,y+148,589),6,6,FRAME)
+        m.box((0,y+74,499),(70,7,9),STEEL)
+        m.box((0,y+74,493),(54,21,8),SEAL,1.1,3,1)
+        m.box((0,y+74,488),(42,11,3),LAMP,.5)
+    # Traffic transponder. A modest painted insignia sits between lane lamps.
+    m.box((0,0,548),(74,132,106),CARBON,2.5,9,1)
+    m.box((0,0,606),(70,123,10),STEEL,1.4,8,1)
+    for s in (-1,1):
+        with m.at(z=0 if s>0 else 180):
+            plate(m,(43,0,554),(23,198,89),SEAL,12,2.2,base=True)
+            plate(m,(54,0,554),(10,192,83),IVORY,10,1.2)
+            plate(m,(58,0,554),(8,82,81),CARBON,6,1)
+            sunrise(m,(62.7,0,559),58,ORANGE,line=CHALK,depth=1.2)
+            lightbar(m,(62,0,530),35,5.6,MINT,depth=1.6)
             for j in (-1,1):
-                m.rod((22,40*j,-50),(41,40*j,-50),13.2,NAVY,10,b=1.8)
-                m.rod((38,40*j,-50),(49,40*j,-50),10,TEAL,10)
-            m.hose(bezier((45,40,-50),(84,40,-50),(90,0,-103),
-                          (84,-40,-50),(45,-40,-50)),6.8,RUBBER,8)
-        # Service step and light suspended clear of the outer shell.
-        m.box((8,0,115),(88,136,28),NAVY,4,18,3)
-        m.panel((42,0,117),(24,105,25),ORANGE,3.2,10,2)
-        face_lamp(m,(55,0,117),64,13,HONEY,d=4)
-        with m.at((9,0,127)):
-            signal(m)
-    for az in (0,180):
-        with m.at(z=az):
-            side = s if az==0 else -s
-            fairing = [(517,119),(516,316),(525,339),(542,353),(626,353),
-                       (637,340),(661,172),(651,133),(638,119)]
-            m.badge((87,0,0),np.array(fairing)*(-side,1),17,IVORY,4)
-            # Signal blade continued down the leg.
-            m.panel((95,side*535,225),(10,30,189),NAVY,2.4,14,3)
-            m.panel((100,side*535,225),(6,15,170),MINT,1.5,7,3)
-            m.panel((95,side*598,264),(15,79,153),ORANGE,3,12,2)
-            m.panel((101,side*598,264),(9,71,146),NAVY,2,9,2)
-            for i in range(3):
-                chevron(m,(106,side*598,223+i*41),37,52,5.6,
-                        [TEAL,MINT,LIT][i],angle=90,b=.85)
-            vent(m,(96,side*603,153),79,45,3,c=STEEL,depth=5)
-            for y in (549,649):
-                bolt(m,(101,side*y,68),6.5,SILVER,detail=True)
-            face_lamp(m,(114.5,side*609,25),107,16,AQUA,d=5)
-            m.rod((38,side*667,342),(38,side*562,447),9,STEEL,8,caps=False)
+                plate(m,(59,j*66,554),(4,40,61),FRAME,5,.75)
+                plate(m,(61,j*66,554),(2,34,53),SEAL,4,.28)
+                arrow(m,(62.6,j*66,553),38,24,MINT,angle=-90,thickness=.85)
+                for z in (522,586):
+                    fastener(m,(59,j*84,z),2.1,STEEL)
+                plate(m,(44,j*187,588),(8,135,18),ORANGE,3,.75,base=True)
+                m.panel((49,j*186,588),(3,43,17),IVORY,base=False)
+            m.box((32,0,602),(67,165,6),FRAME,.8,6,1)
+    # Dual whip aerials and a short amber obstruction strobe.
+    for j in (-1,1):
+        with m.at((0,46*j,606)):
+            m.drum(7,0,10,FRAME,8)
+            m.drum(2.4,9,39,INOX,6)
+    m.drum(12,606,618,ORANGE,12,1.5)
+    m.drum(8,617,632,FRAME,8)
+    m.drum(6.4,631,647,AMBER,12,.55)
+    m.drum(7.8,646,653.1,CARBON,10,.8)
+
+
+def footing(m):
+    # The anchor and all telescoping stages stay centred at (0, 610).
+    with m.at((0,610,0)):
+        m.box((0,0,-111),(132,128,110),FRAME,3.5,17,1)
+        m.box((0,0,-116),(143,139,13),SEAL,1.9,16,1)
+        m.box((0,0,-74),(154,152,58),STEEL,2.5,18,1)
+        m.box((0,0,-92),(156,154,9),RUST,1,18,1)
+        m.box((0,0,-38),(183,171,53),CARBON,3,18,1)
+        m.box((0,0,-6),(235,220,51),SEAL,3.2,36,1)
+        m.box((0,0,19),(231,216,16),STEEL,2.3,33,1)
+        m.box((0,0,29),(198,194,10),FRAME,1.8,26,1)
+        for j in (-1,1):
+            for k in (-1,1):
+                with m.at((j*102,k*56,27)):
+                    m.drum(8,-1,2,CARBON,8)
+                    m.drum(5.3,1,6,INOX,6,.45)
+            with m.at(z=0 if j>0 else 180):
+                lightbar(m,(116.17,0,14),77,10.4,MINT,depth=3)
+                # Jack anchor. The cheeks frame a compact service door.
+                m.box((62,1,48),(46,143,33),CARBON,2.5,9,1)
+                plate(m,(89,0,46),(11,128,25),CLAY,4,.9)
+                hazard(m,(95.2,0,47),94,14,8)
+
+
+def leg(m):
+    """One leg on +Y. Rotate the whole support for the opposite road side."""
+    footing(m)
+    for j in (-1,1):
+        # From the base seats, two independent load paths meet the truss.
+        x = j*45
+        beam(m,(x,542,36),(x,542,347),19,18,FRAME,up=(1,0,0),chamfer=1.3)
+        beam(m,(x,679,35),(x,622,367),19,19,STEEL,up=(1,0,0),chamfer=1.3)
+        beam(m,(x,542,324),(x,372,500),13,15,IVORY,up=(1,0,0),chamfer=1)
+        beam(m,(x,620,353),(j*38,495,590),15,14,STEEL,up=(1,0,0),chamfer=1)
+        beam(m,(x,542,329),(x,622,362),10,14,FRAME,up=(1,0,0),chamfer=.8)
+        beam(m,(x,542,333),(j*38,453,500),9,11,ALLOY,up=(1,0,0),chamfer=.7)
+        beam(m,(j*38,460,501),(x,620,357),9,11,CLAY,up=(1,0,0),chamfer=.7)
+        beam(m,(j*38,455,500),(j*38,565,470),8,12,CARBON,up=(1,0,0))
+        # A tapered lattice remains open all the way down the column.
+        nodes = [(543,66),(661,142),(542,214),(636,292),(542,335)]
+        for a,b in zip(nodes,nodes[1:]):
+            beam(m,(x,*a),(x,*b),9,12,ALLOY,up=(1,0,0),chamfer=.7)
+        with m.at(z=0 if j>0 else 180):
+            # Replaceable impact rail, split into sections for field repair.
+            plate(m,(55,542*j,188),(12,28,284),CARBON,5,1,base=True)
+            for z,h,c in [(102,87,ORANGE),(212,117,IVORY),(303,50,IVORY)]:
+                plate(m,(62,542*j,z),(7,24,h),c,3,.9)
+            lightbar(m,(66,542*j,234),9,139,MINT,depth=3)
+            for y,z in ((661,142),(638,289)):
+                splice(m,56,j*y,z,30,32,FRAME)
+            plate(m,(54,j*585,345),(13,113,49),ORANGE,9,1.4,base=True)
+            plate(m,(61,j*585,345),(5,82,32),CARBON,6,.7)
+            lightbar(m,(64,j*585,347),54,9,LAMP,depth=2.4)
+            # Reflective material at each direction change in the knee.
+            with m.at((52,j*413,459),x=-j*46):
+                plate(m,(0,0,0),(9,85,22),ORANGE,3,.9,base=True)
+                for q in (-1,1):
+                    fastener(m,(5,27*q,0),2.5)
+            with m.at((46,j*531,527),x=-j*62):
+                plate(m,(1,0,0),(11,131,21),IVORY,4,.95,base=True)
+                hazard(m,(7.2,0,0),93,11,8)
+            m.rod((35,j*571,69),(35,j*571,322),3.7,COPPER,8)
+            for z in (98,221,320):
+                m.box((34,j*560,z),(15,36,9),FRAME,.7)
+    # Inner traffic scanner, clear of the 10 m swept vehicle prism.
+    for z in (104,215,329):
+        m.box((0,541,z),(105,18,13),FRAME,1)
+    for z in (95,268):
+        beam(m,(-44,542,z),(44,542,z+56),8,10,STEEL,up=(0,1,0))
+    with m.at((0,534,0),z=-90):
+        plate(m,(3,0,191),(18,74,220),CARBON,9,1.6,base=True)
+        for z in (119,188,257):
+            plate(m,(12,0,z),(6,64,53),CLAY,5,.7)
+            lightbar(m,(15,0,z),10,44,MINT,depth=2.1)
+        for k in (-1,1):
+            beam(m,(18,k*34,83),(18,k*34,300),5.5,6,ORANGE,chamfer=.5)
+            for z in (99,188,289):
+                m.box((13,k*34,z),(14,9,8),STEEL,.75)
+    # Outboard variable-frequency drive and protected service loop.
+    with m.at((0,654,0),z=90):
+        with m.at((0,0,198),y=-9.7):
+            plate(m,(0,0,0),(34,93,227),FRAME,9,1.8,base=True)
+            plate(m,(16,0,3),(16,85,200),IVORY,7,1.6)
+            plate(m,(23,0,38),(6,74,114),STEEL,4,1.2)
+            vent(m,(26,0,39),65,92,9,c=ALLOY,depth=4.3)
+            lightbar(m,(25,0,-30),48,8,AMBER,depth=2)
+            for j in (-1,1):
+                m.rod((18,23*j,-68),(41,23*j,-68),10,CARBON,10)
+                m.rod((37,23*j,-68),(46,23*j,-68),7.5,COPPER,10)
+            m.hose(bezier((42,-23,-68),(100,-23,-72),(100,23,-72),
+                          (42,23,-68),n=14),4.9,SEAL,8)
+    # Cantilever, obstruction light and cable-end tensioner at the top of the leg.
+    m.box((0,639,339),(99,126,17),FRAME,1.5,12,1)
+    m.box((0,664,350),(102,86,8),ALLOY,1.25,9,1)
+    for x in (-35,35):
+        beam(m,(x,634,281),(x,693,340),9,8,STEEL,chamfer=1)
+    with m.at((0,667,0)):
+        m.drum(14,352,362,SEAL,10,.9)
+        m.drum(9,359,404,ALLOY,10,.8)
+        m.drum(9.6,377,389,ORANGE,10)
+        m.drum(12,401,421,FRAME,10,.8)
+        m.drum(7.8,420,448,AMBER,12,.85)
+        m.drum(11,446,452,CARBON,10,.8)
+        m.rod((0,0,382),(0,82,382),3.5,STEEL,8)
+        m.box((0,76,383),(18,25,16),FRAME,1)
+        m.box((0,78,391),(21,23,5),IVORY,.8)
+        m.rod((0,84,382),(0,89.715,382),5.2,ORANGE,8)
+        beam(m,(0,18,355),(0,52,382),5,5,STEEL)
 
 
 def gate():
-    m = Mesh()
-    arch(m)
-    for s in (-1,1):
-        pylon(m,s)
+    m=Mesh()
+    overhead(m)
+    for angle in (0,180):
+        with m.at(z=angle):
+            leg(m)
     return m

@@ -1,0 +1,73 @@
+{
+  "version": 2,
+  "format": "SKM1",
+  "units": "cm",
+  "axes": ["+X forward", "+Y right", "+Z up"],
+  "origin": [0, 0, 0],
+  "notes": [
+    "Body key and moving part keys are bare file stems under MediaData/Fleet. Body and root have unit scale. Mount coordinates are final body-local coordinates. Apply each uniform scale to the moving mesh only.",
+    "Wheel local +Y points out. For Y<0 set sign=-1, otherwise +1 (including the trike's centre wheel). Yaw about Z by pi if left, plus steering input times steerRad for front wheels (X>0). Roll first in local Y by sign * travelCm / spinRadiusCm.",
+    "Each disc or rotor spins in local Z. Multiply phase by the matching entry of spinSign. Brush work speed 19 rad/s, lift fans 21 rad/s in motion or 3 at idle. Web mirrors Y, yaw and Z spin.",
+    "contactCm is the nominal centre of the cleaning footprint on the ground plane. Wheel and bristle contact is Z=0. Floating bodies include static ride height. probeXYCm are suggested half-spans for terrain alignment.",
+    "sizeCm is the rounded design envelope (length, width, height above ground). Camera vectors are local eye and aim points at 16:9 and 76 degrees horizontal FOV. boomCm gives suggested chase and raised boom lengths for orbit cameras."
+  ],
+  "parts": {
+    "wheel": {"axis": "Y", "radiusCm": 34},
+    "brush": {"axis": "Z", "radiusCm": 50.5},
+    "fan": {"axis": "Z", "radiusCm": 66.5}
+  },
+  "vehicles": [
+    {
+      "id": 1, "name": "Bumble", "key": "buggy", "mode": "wheel",
+      "sizeCm": [330, 210, 130], "contactCm": [140, 0, 0], "probeXYCm": [74, 77],
+      "steerRad": 0.255, "bankRad": 0,
+      "wheels": {"key": "wheel", "scale": 1, "spinRadiusCm": 34, "mounts": [[-75,-76,34],[-75,76,34],[57,-76,34],[57,76,34]]},
+      "discs": {"key": "brush", "scale": 1, "spinRadiusCm": 50.5, "mounts": [[140,-52.5,10],[140,52.5,10]], "spinSign": [1,-1]},
+      "rotors": null,
+      "camera": {"hfov": 76, "chase": [[-520,0,420],[155,0,50]], "clean": [[-220,0,735],[115,0,55]], "boomCm": [625,838]}
+    },
+    {
+      "id": 2, "name": "Manta", "key": "hover", "mode": "hover",
+      "sizeCm": [440, 500, 150], "contactCm": [155, 0, 0], "probeXYCm": [154, 191],
+      "steerRad": 0, "bankRad": 0.1134464,
+      "wheels": null, "discs": null,
+      "rotors": {"key": "fan", "scale": 1, "spinRadiusCm": 66.5, "mounts": [[-4,-146,82],[-4,146,82]], "spinSign": [-1,1]},
+      "camera": {"hfov": 76, "chase": [[-705,0,520],[195,0,45]], "clean": [[-440,0,910],[135,0,50]], "boomCm": [785,1041]}
+    },
+    {
+      "id": 3, "name": "Kestrel", "key": "scout", "mode": "wheel",
+      "sizeCm": [350, 180, 125], "contactCm": [151, 0, 0], "probeXYCm": [83, 48],
+      "steerRad": 0.28, "bankRad": 0,
+      "wheels": {"key": "wheel", "scale": 1, "spinRadiusCm": 34, "mounts": [[-103,0,34],[63,-70,34],[63,70,34]]},
+      "discs": {"key": "brush", "scale": 1, "spinRadiusCm": 50.5, "mounts": [[151,0,10]], "spinSign": [1]},
+      "rotors": null,
+      "camera": {"hfov": 76, "chase": [[-500,0,410],[145,0,48]], "clean": [[-230,0,700],[95,0,50]], "boomCm": [600,805]}
+    },
+    {
+      "id": 4, "name": "Mule", "key": "hauler", "mode": "wheel",
+      "sizeCm": [430, 230, 165], "contactCm": [177, 0, 0], "probeXYCm": [119, 88],
+      "steerRad": 0.235, "bankRad": 0,
+      "wheels": {"key": "wheel", "scale": 1, "spinRadiusCm": 34, "mounts": [[-145,-88,34],[-145,88,34],[-50,-88,34],[-50,88,34],[91,-88,34],[91,88,34]]},
+      "discs": {"key": "brush", "scale": 1, "spinRadiusCm": 50.5, "mounts": [[177,-52.5,10],[177,52.5,10]], "spinSign": [1,-1]},
+      "rotors": null,
+      "camera": {"hfov": 76, "chase": [[-650,0,530],[165,0,60]], "clean": [[-315,0,900],[115,0,60]], "boomCm": [760,1000]}
+    },
+    {
+      "id": 5, "name": "Strata", "key": "combine", "mode": "wheel",
+      "sizeCm": [480, 360, 185], "contactCm": [206, 0, 0], "probeXYCm": [113, 110],
+      "steerRad": 0.20, "bankRad": 0,
+      "wheels": {"key": "wheel", "scale": 1.4, "spinRadiusCm": 47.6, "mounts": [[-120,-110,47.6],[-120,110,47.6],[88,-110,47.6],[88,110,47.6]]},
+      "discs": {"key": "brush", "scale": 1.1, "spinRadiusCm": 55.55, "mounts": [[206,-114,11],[206,0,11],[206,114,11]], "spinSign": [1,-1,1]},
+      "rotors": null,
+      "camera": {"hfov": 76, "chase": [[-750,0,570],[195,0,65]], "clean": [[-355,0,1030],[130,0,70]], "boomCm": [855,1140]}
+    },
+    {
+      "id": 6, "name": "Aurora", "key": "skimmer", "mode": "hover",
+      "sizeCm": [500, 680, 160], "contactCm": [165, 0, 0], "probeXYCm": [160, 245],
+      "steerRad": 0, "bankRad": 0.10,
+      "wheels": null, "discs": null,
+      "rotors": {"key": "fan", "scale": 0.8, "spinRadiusCm": 53.2, "mounts": [[54,-108,74],[54,108,74],[-68,-222,82],[-68,222,82]], "spinSign": [-1,1,1,-1]},
+      "camera": {"hfov": 76, "chase": [[-835,0,610],[215,0,60]], "clean": [[-465,0,1090],[155,0,65]], "boomCm": [930,1240]}
+    }
+  ]
+}

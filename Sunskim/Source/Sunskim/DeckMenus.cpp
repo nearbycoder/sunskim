@@ -97,67 +97,6 @@ void FFlightDeck::Pause()
         Label(P.IsHost()?TEXT("Host  ")+Address()+TEXT("  /  7777"):TEXT("Connected to crew"),CX,Y+682,18,Mint,1,1);
     Footer(X+40,Y+732,500);
 }
-void FFlightDeck::Shop()
-{
-    const float Wide=Tall?664:1270, High=Tall?1248:754;
-    const float X=CX-Wide*.5f,Y=CY-High*.5f;
-    Panel(X,Y,Wide,High);
-    Header("Shop",TEXT("VESPER   /   EQUIPMENT"),TEXT("Workshop"),X+38,Y+26,Wide-76);
-    const float CoinX=X+Wide-(Tall?318:371);
-    Box(CoinX,Y+45,Tall?194:242,52,Hex(0x24334a),17);
-    Icon("Coin",CoinX+30,Y+71,30,Gold);
-    Label(Digits(Orb.Gear.Credits),CoinX+(Tall?174:210),Y+70,29,Gold,1,2,false,Tall?122:155);
-    const FName Icons[]={"Brush","Pack","Upgrade","Jump","Relay","Ride","Hover","Drone"};
-    for(int i=0;i<ShopItems;++i)
-    {
-        const float L=X+38+(Tall?0:(i/4)*605),Top=Y+136+(Tall?i:i%4)*132;
-        const FOffer Offer=Orb.Gear.Offer(i,Orb.Depots.Num()-1);
-        bool Sel=P.Selection==i, CanBuy=Orb.Gear.Credits>=Offer.Price;
-        if(Sel) Box(L-3,Top-3,594,122,Gold,19);
-        Box(L,Top,588,116,Sel?Hex(0x2c3e57):Hex(0x19293e),17);
-        Badge(Icons[i],L+52,Top+57,69,Sel?Gold:Mint);
-        Label(Offer.Name,L+105,Top+33,28,White,1,0,false,255);
-        Label(Offer.Tag,L+106,Top+63,15,Sel?Gold:Mint,1);
-        Label(Offer.Info,L+105,Top+90,18.5,Dull,0,0,false,464);
-        if(Offer.bMax)
-        {
-            Icon("Check",L+507,Top+34,21,Mint);
-            Label(TEXT("MAX"),L+565,Top+34,17,Mint,1,2);
-        }
-        else
-        {
-            Box(L+423,Top+14,145,41,CanBuy?Gold:Hex(0x0e192b),11);
-            Icon("Coin",L+446,Top+34,22,CanBuy?Dark:Gold);
-            Label(Digits(Offer.Price),L+552,Top+34,22,CanBuy?Dark:White,1,2);
-        }
-        Hit(L,Top,588,116,i);
-    }
-    Footer(X+43,Y+High-50,Wide-90,TEXT("Purchase"));
-    if(!Tall) Label(TEXT("The crew shares credits and upgrades."),CX,Y+704,19,Dull,0,1);
-}
-void FFlightDeck::Garage()
-{
-    float X=CX-499,Y=CY-300;
-    Panel(X,Y,998,600);
-    Header("Ride",TEXT("SWITCH AT ANY TIME"),TEXT("Garage"),X+36,Y+24,926);
-    const FName Icons[]={"Brush","Ride","Hover"};
-    const FString Subtitle[]={TEXT("Use any of your handheld tools."),TEXT("Twin brushes   /   Steer with left and right"),TEXT("High-speed strafe   /   Hold jump to climb")};
-    for(int i=0;i<3;++i)
-    {
-        bool Sel=P.Selection==i,Owned=Orb.Gear.Vehicles>=i;
-        float L=X+37,T=Y+131+i*132;
-        if(Sel) Box(L-3,T-3,930,121,Gold,21);
-        Box(L,T,924,115,Sel?Hex(0x2c3e57):Slate,19);
-        Badge(Icons[i],L+63,T+57,77,Sel?Gold:Mint);
-        Label(VehicleName(i),L+126,T+37,32,White,1);
-        Label(Subtitle[i],L+126,T+78,20,Dull);
-        FString Status=Owned?(i==Pilot.Vehicle?TEXT("ACTIVE"):TEXT("EQUIP")):TEXT("SHOP");
-        Label(Status,L+851,T+55,21,Gold,1,2);
-        Icon("Right",L+884,T+55,25,Gold);
-        Hit(L,T,924,115,i);
-    }
-    Footer(X+39,Y+554,920,TEXT("Select rig"));
-}
 void FFlightDeck::Settings()
 {
     float X=CX-435,Y=CY-419;
@@ -233,18 +172,18 @@ void FFlightDeck::Guide()
     Header("Book",TEXT("FIELD MANUAL"),TEXT("How to play"),X+38,Y+27,Wide-76);
     if(Tall)
     {
-        Label(TEXT("Sweep the dust to uncover solar panels."),X+42,Y+148,25,White,1);
-        Label(TEXT("Ship at a relay for full value, or from the field for 80%."),X+42,Y+184,23,Dull);
-        Label(TEXT("Buy new tools and find 12 sun cores for bonus credits."),X+42,Y+216,23,Dull);
+        Label(TEXT("Clean dust to earn 72 new blueprints."),X+42,Y+148,25,White,1);
+        Label(TEXT("Deposit cargo at a relay or load a conveyor at its intake."),X+42,Y+184,23,Dull);
+        Label(TEXT("Remote shipping unlocks at 97%. Travel with an empty tank."),X+42,Y+216,23,Dull);
     }
     else
     {
-        Label(TEXT("Sweep dust to uncover solar panels. Ship it at a relay for full value, or send it from the field for 80%."),X+42,Y+148,24,White,0,0,false,1118);
-        Label(TEXT("Buy better tools, plant relays and send drones. Recover all 12 sun cores for bonus credits."),X+42,Y+184,22,Dull,0,0,false,1118);
+        Label(TEXT("Sweep to earn new blueprints. Deposit cargo at a relay or load a conveyor at its intake."),X+42,Y+148,24,White,0,0,false,1118);
+        Label(TEXT("Spend credits on 2,304 tuning ranks. Travel with an empty tank. Remote shipping unlocks at 97%."),X+42,Y+184,22,Dull,0,0,false,1118);
     }
     if(P.Device==EDevice::Fingers)
     {
-        const TCHAR* Help[]={P.Options.bLeftHand?TEXT("Drag right to walk. Swipe on the left to look around."):TEXT("Drag on the left to walk. Swipe on the right to look around."),TEXT("Tap the large brush to keep sweeping as you move."),TEXT("Tap the chevrons to jump. Hold with jet boots to fly."),TEXT("Use the arrow to interact with a relay or pick up a sun core."),TEXT("Open the globe to travel. The radar highlights leftover dust."),TEXT("Tap the vehicle icon to change rigs. Use the shop for upgrades.")};
+        const TCHAR* Help[]={P.Options.bLeftHand?TEXT("Drag right to walk. Swipe on the left to look around."):TEXT("Drag on the left to walk. Swipe on the right to look around."),TEXT("Tap the large brush to keep sweeping as you move."),TEXT("Tap the chevrons to jump. Hold with jet boots to fly."),TEXT("Tap the arrow to load a belt, deposit dust or collect a core."),TEXT("Open the globe to travel. Tap the relay icon to build."),TEXT("Tap the vehicle icon to change rigs. Use the shop for upgrades.")};
         FName Icons[]={"Run","Brush","Jump","Use","Globe","Ride"};
         for(int i=0;i<6;++i)
         {
@@ -256,7 +195,7 @@ void FFlightDeck::Guide()
     }
     else
     {
-        const TCHAR* Action[]={TEXT("Move / look"),TEXT("Jump / hold for jet boots"),TEXT("Sprint"),TEXT("Sweep / keep sweeping"),TEXT("Next / previous tool"),TEXT("Ship cargo or interact"),TEXT("Remote shipment"),TEXT("Workshop"),TEXT("Garage"),TEXT("Install relay"),TEXT("Scan remaining dust"),TEXT("Travel map"),TEXT("Switch camera"),TEXT("Return to relay")};
+        const TCHAR* Action[]={TEXT("Move / look"),TEXT("Jump / hold for jet boots"),TEXT("Sprint"),TEXT("Sweep / keep sweeping"),TEXT("Next / previous tool"),TEXT("Deposit / load / collect"),TEXT("Remote ship at 97%"),TEXT("Workshop"),TEXT("Garage"),TEXT("Build conveyor or relay"),TEXT("Scan remaining dust"),TEXT("Travel map"),TEXT("Switch camera"),TEXT("Return to relay")};
         const TCHAR* Desk[]={TEXT("WASD + Mouse"),TEXT("Space"),TEXT("Shift"),TEXT("LMB / RMB"),TEXT("Wheel"),TEXT("E"),TEXT("V"),TEXT("Q"),TEXT("R"),TEXT("G"),TEXT("F"),TEXT("Tab"),TEXT("C"),TEXT("H")};
         const TCHAR* Gamepad[]={TEXT("LS + RS"),TEXT("A"),TEXT("LS"),TEXT("RT / LT"),TEXT("RB / LB"),TEXT("X"),TEXT("RS"),TEXT("Y"),TEXT("D-D"),TEXT("D-L"),TEXT("D-U"),TEXT("View"),TEXT("D-R"),TEXT("B")};
         for(int i=0;i<14;++i)
@@ -267,7 +206,7 @@ void FFlightDeck::Guide()
             Key(Desk[i],Gamepad[i],L+(Tall?473:336),T+25,27);
         }
     }
-    Label(TEXT("Restore every sector to finish the shift. Progress saves automatically."),CX,Y+High-128,21,Mint,1,1,false,Wide-60);
+    Label(TEXT("Find a sun core at each of 72 worksites. The orbital array finishes the last 1%."),CX,Y+High-128,21,Mint,1,1,false,Wide-60);
     Row(0,"Check",TEXT("Got it"),CX-146,Y+High-87,292,58,true);
 }
 void FFlightDeck::Link()
@@ -306,51 +245,6 @@ void FFlightDeck::Link()
     }
     Footer(X+40,Y+615,680);
 }
-void FFlightDeck::Atlas()
-{
-    const float Span=Tall?FMath::Min(W-92,718.f):492.f;
-    const float X=Tall?CX-Span*.5f:57.f,Y=Tall?H-850:CY-390;
-    if(Tall) Shade(Y-200,H-Y+200,true,.93f);
-    else Pic("Fade",0,0,970,H,A(Deep,.96f));
-    Header("Globe",TEXT("VESPER   /   ORBITAL SURVEY"),TEXT("Travel map"),X,Y,Span);
-    for(int i=0;i<6;++i)
-    {
-        float Top=Y+117+i*85;
-        bool Sel=P.Selection==i;
-        float F=Orb.Progress(i);
-        Box(X,Top,Span,74,Sel?Gold:A(Slate,.91f),14);
-        Label(FString::Printf(TEXT("0%d"),i+1),X+20,Top+32,19,Sel?Deep:Dull,1);
-        Label(SectorName(i),X+75,Top+30,26,Sel?Deep:White,1);
-        Label(FString::Printf(TEXT("%.2f%%"),F*100),X+Span-27,Top+31,19,Sel?Deep:Mint,1,2);
-        Bar(X+75,Top+54,Span-102,5,F,Sel?Dark:Mint);
-        Hit(X,Top,Span,74,i);
-    }
-    Label(TEXT("Jump to uncleaned ground in any sector."),X+5,Y+656,21,White,0,0,true);
-    Row(6,"Back",TEXT("Return to work"),X,Y+692,Span,58);
-    Footer(X,Y+798,Span,TEXT("Travel"));
-    Box(W-294,38,252,77,A(Dark,.88f),18);
-    Icon("Core",W-255,76,36,Gold);
-    Label(FString::Printf(TEXT("%d / 12  sun cores"),Orb.Gear.Relics()),W-219,75,22,White,1);
-    FVector2D Pos;
-    for(int i=0;i<Orb.Lost.Num();++i)
-    {
-        if(((Orb.Gear.Finds>>i)&1)||(P.Stage->MapNormal|Orb.Lost[i])<.42||FaceAt(Orb.Lost[i])!=P.Focus) continue;
-        FVector2D Pin;
-        if(P.ProjectWorldLocationToScreen(Ground(Orb.Lost[i],120.),Pin))
-        {
-            Pin/=S;
-            if(Tall?Pin.Y>Y-20:Pin.X<X+Span+25) continue;
-            Dot(Pin.X,Pin.Y,19,A(Deep,.92f));
-            Icon("Core",Pin.X,Pin.Y,26,Gold);
-        }
-    }
-    if((P.Stage->MapNormal|Pilot.Up)>.37&&P.ProjectWorldLocationToScreen(Pilot.Point()+Pilot.Up*180.,Pos))
-    {
-        Pos/=S;if(Tall?Pos.Y>Y-20:Pos.X<X+Span+25) return;
-        Dot(Pos.X,Pos.Y,18,Deep);Dot(Pos.X,Pos.Y,11,Gold);
-        Label(TEXT("YOU"),Pos.X,Pos.Y-36,19,White,1,1,true);
-    }
-}
 void FFlightDeck::Finish()
 {
     if(P.Screen==EScreen::Restart)
@@ -359,7 +253,7 @@ void FFlightDeck::Finish()
         Panel(L,T,730,364);
         const bool Online=P.GetNetMode()==NM_ListenServer;
         Header(Online?"Crew":"Restart",Online?TEXT("HOST SESSION"):TEXT("NEW SHIFT"),Online?TEXT("Close crew?"):TEXT("Restart Vesper?"),L+40,T+22,650);
-        Label(Online?TEXT("Save the shift, ship crew cargo and disconnect everyone."):TEXT("This replaces your current progress and all upgrades."),CX,T+160,23,Dull,0,1,false,662);
+        Label(Online?TEXT("Save crew cargo in the host's tank, then disconnect everyone."):TEXT("This replaces your Vesper 2 progress and all upgrades."),CX,T+160,23,Dull,0,1,false,662);
         Row(0,"Back",TEXT("Keep playing"),L+39,T+238,322,68,true);
         Row(1,Online?"Save":"Restart",Online?TEXT("Save & close"):TEXT("Restart"),L+377,T+238,304,68,true);
         return;
@@ -371,7 +265,7 @@ void FFlightDeck::Finish()
     Label(TEXT("VESPER   /   SHIFT COMPLETE"),X+110,Y+40,23,Mint,1);
     Label(TEXT("100%"),X,Y+168,145,Gold,2);
     Label(TEXT("You lit up a moon."),X+8,Y+273,46,White,2);
-    Label(FString::Printf(TEXT("%d %s    /    %d %s    /    %02d:%02d"),Orb.Gear.Trips,Orb.Gear.Trips==1?TEXT("shipment"):TEXT("shipments"),Orb.Gear.Relics(),Orb.Gear.Relics()==1?TEXT("sun core"):TEXT("sun cores"),int(Orb.Elapsed/60),int(Orb.Elapsed)%60),X+8,Y+337,23,Dull);
+    Label(FString::Printf(TEXT("%d %s    /    %d %s    /    %02d:%02d:%02d"),Orb.Gear.Trips,Orb.Gear.Trips==1?TEXT("shipment"):TEXT("shipments"),Orb.Gear.Relics(),Orb.Gear.Relics()==1?TEXT("sun core"):TEXT("sun cores"),int(Orb.Elapsed/3600),int(Orb.Elapsed/60)%60,int(Orb.Elapsed)%60),X+8,Y+337,23,Dull);
     Row(0,"Globe",TEXT("Explore Vesper"),X+8,Y+418,437);
     Row(1,"Restart",P.GetNetMode()==NM_Standalone?TEXT("New shift"):TEXT("Quit"),X+8,Y+502,437);
 }

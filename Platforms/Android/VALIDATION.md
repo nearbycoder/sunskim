@@ -1,0 +1,77 @@
+# SUNSKIM 2.0 Android validation
+
+The published build and two earlier test snapshots ran in a disposable
+offline Android guest. The launch build used the same 82 gameplay files
+checked in the desktop and Apple packages. Its application ID is
+`com.nearbycoder.sunskim`, version 2.0.0, build 20000.
+
+## Launch build
+
+| Test | Result |
+| --- | --- |
+| Installation | Android's Package Manager installed the release APK. The guest SHA-256 matched the download. APK v2 and v3 signature checks passed. The manifest requests no permissions. |
+| Touch and freight | A touch sweep collected 1,086 dust. The pilot built a 37.545 m conveyor and delivered at the hopper. The tank cleared while credits stayed at zero. All 1,086 credits arrived at the relay. |
+| Cold restart | After Android Back, a force-stop and a new launch, Continue shift loaded the same cleared glass, conveyor, pilot and balance. |
+| Portrait transfer | The system picker exported a 3,003-byte save in portrait. The web save reader verified 1,086 cleaned cells, one delivery, zero aboard and one conveyor. |
+| Browser round trip | The offline minified browser game rejected a damaged file, honoured cancellation, loaded the Android save and swept another 102 dust. It exported 3,047 bytes. The Android picker imported this file and prompted for confirmation. The game resumed in portrait with the same belt, 1,086 credits and 102 dust in the tank. |
+| Xbox prompts | A temporary guest controller opened Pause and navigated to the Xbox guide with Start, D-pad and A. B returned to Pause. Left stick and RT moved and swept, increasing cargo from 102 to 414. Disconnect paused the shift. |
+| Shutdown | No Android crash records appeared. The guest exited cleanly. |
+
+| File | SHA-256 |
+| --- | --- |
+| Release APK | `c1c7a904287c6d3363a158b1cd2bb7c138bd4c96d06fbd9e67653ff43541cc7e` |
+| Android → browser | `b7d4ed1f65acdb77b129ba1c2ecf820443e2dae6f7d472e054571b9465c3caf7` |
+| Browser → Android | `08dbada3d863260a0b8a0f01fafaa321cc7edd6baf41d74285f029ce19be245f` |
+
+See [the transfer fixture](../../Web/test/offline-play.py) for the browser leg.
+The release APK contains no QA commands or test saves.
+
+## Environment
+
+The emulator ran Android 13 (API 33) from a read-only Bliss OS 16.9.7 FOSS
+x86_64 image under headless QEMU 11.2.0 with four virtual CPUs, 4608 MiB
+of RAM and a 1024 × 620 virtual display. The guest had no network interface,
+sound device, host filesystem share or ADB connection. A read-only copy of
+each APK was transferred to the guest. Its SHA-256 was checked there before
+installation through Android's Package Manager. All guest writes were volatile.
+
+The launched activity was `com.nearbycoder.sunskim/.GameActivity`. The guest
+used `com.android.webview` 129.0.6668.70 with WebGL 2 via Google SwiftShader.
+A separate diagnostic page in the same wrapper confirmed a secure context,
+localStorage and IndexedDB access, the private export channel and local fetches
+of MP3, WebP and binary model data with their expected MIME types.
+
+## Earlier snapshots
+
+| Check | Observed result |
+| --- | --- |
+| Offline launch | The 3D campaign ran without an internet permission or network device. |
+| Touch | The stick moved the character. Jump lifted and landed. The brush swept a visible path and collected 71 cargo. The shuttle returned to a relay and delivery yielded 71 credits. |
+| Save and resume | After a forced stop and cold launch, Continue shift restored the position, cleaned terrain and 71 cargo. Backgrounding and returning left the game paused. |
+| Android Back and rotation | Back paused gameplay and navigated out of nested menus. Rotation between landscape and portrait preserved the menu, elapsed game time and active shift. |
+| Campaign transfer | The Android picker exported a 1,930-byte save. The browser game code independently validated and restored the exported terrain and cargo. Import prompted before replacement and restored the pre-delivery location, cargo and credit balance. |
+| Invalid files | The real game rejected malformed saves and a 4,194,305-byte file. A separate transfer test round-tripped a 4,194,304-byte JSON file and a normal save byte for byte. |
+| Updated game assets | Installing the second signed build over the first retained the save. Settings opened from the title and Pause. Render quality and frame meter toggles worked. The relay marker cleared the cargo card, and the portable title omitted the download and online co-op buttons. |
+| Gamepad | An Android virtual controller used Start, D-pad, A and B to navigate to the Xbox guide and back. Its analog stick and right trigger moved the character and swept from 71 to 351 cargo. Disconnect paused play. |
+| Package integrity | Both builds passed DEX, launch activity, manifest, asset, ZIP and signature checks. Two separate builds of the second snapshot were byte-identical. The guest crash log was empty at shutdown. |
+
+| Test artifact | SHA-256 |
+| --- | --- |
+| First campaign snapshot | `8488e024e3900b1aa32a150d637905d4b3119b0ea9c0de07050ec8463dac8523` |
+| Second campaign snapshot | `5d6efe791b8b7b772dde7645b4370f7d6e7d7c9d437c41760b0ecf4b239de0b4` |
+| 1,930-byte exported save | `0104a32d682efef8b8f9174bc6bc6663ec8ba000d5e549fc9985d9c1c364f7f7` |
+
+## Limits
+
+The software renderer ran at only a few frames per second in this guest.
+These checks establish functional behavior under emulation. They cannot
+predict frame rate, battery use or driver compatibility on physical phones.
+Real-device cutouts, physical controller mappings, vibration and audible output
+were not tested. A host test used the game's actual controls and sound code
+with a mock AudioContext to verify suspension on blur and resumption on touch.
+The URL allowlist was tested on the host. The browser transfer used a separate
+headless profile. Only Android 13 received runtime coverage.
+
+The optional emulator, operating system image, test saves and diagnostic APKs
+are local QA materials. None is bundled in the distributable game or required
+by the [release build](README.md).

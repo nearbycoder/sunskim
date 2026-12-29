@@ -1,0 +1,12 @@
+# Release assets are hashed byte-for-byte across the site and offline packages.
+docs/** -text
+docs/play/game.js linguist-generated=true -whitespace
+docs/showroom.js linguist-generated=true -whitespace
+docs/equipment.js linguist-generated=true
+docs/play/sw.js linguist-generated=true
+Sunskim/Content/** -text
+Sunskim/Source/Sunskim/CampaignData.h linguist-generated=true
+Sunskim/Source/Sunskim/CampaignCircuits.h linguist-generated=true
+Sunskim/Source/Sunskim/CampaignPaint.h linguist-generated=true
+Platforms/Android/notices/BLOODSHOT-LICENSE.txt -text whitespace=cr-at-eol
+QA/Evidence/*.csv text eol=lf

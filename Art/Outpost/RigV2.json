@@ -1,0 +1,53 @@
+{
+  "version": 2,
+  "format": "SKM1",
+  "units": "cm",
+  "axes": { "up": "+Z", "front": "+X", "lateral": "+Y" },
+  "origin": "Terrain under footprint centre, except ore on its contact plane and Courier on its landing shoes",
+  "meshes": {
+    "Outpost/belt": {
+      "flow": "+X",
+      "length": 400, "width": 118, "deckWidth": 82, "deckZ": 80,
+      "in": [-200, 0, 80], "out": [200, 0, 80],
+      "clearHalfWidth": 39, "maxRailZ": 94,
+      "footZ": 0, "foundationZ": -58,
+      "suggestedScaleX": [0.75, 1.35],
+      "join": "Align adjacent deck endpoints. Scale along local X only. Keep payloads on the centreline at deck height."
+    },
+    "Outpost/hopper": {
+      "flow": "+X",
+      "length": 200, "width": 220, "in": [-100, 0, 80],
+      "throat": [0, 0, 34], "footZ": 0, "foundationZ": -58,
+      "join": "Place the origin 100 cm beyond the last deck endpoint at ground level. The open side faces -X. Slide ore down the chute toward the throat, then despawn."
+    },
+    "Outpost/ore": {
+      "contact": [0, 0, 0], "size": [45, 36, 22],
+      "placement": "Local +X along travel. The pivot rests on the deck."
+    },
+    "Outpost/gate": {
+      "travel": ["+X", "-X"], "footCentres": [[0, -610, 0], [0, 610, 0]],
+      "footprint": [235, 220], "foundationZ": -166, "clearWidth": 1000, "clearHeight": 348,
+      "overheadSign": [0, 0, 554], "mastOptics": [[0, -667, 434], [0, 667, 434]]
+    },
+    "Outpost/hub": {
+      "display": [280, 0, 165], "confirm": [305.6, -43, 101],
+      "prompt": [324, 0, 145], "sign": [285, 0, 272], "stepX": 319.9,
+      "foundationZ": -61, "tipZ": 956
+    },
+    "Outpost/pad": { "radius": 185, "courier": [0, 0, 20], "foundationZ": -42, "maxZ": 20 },
+    "Outpost/beacon": {
+      "display": [68.4, -20, 130], "confirm": [76.1, -42, 88.5],
+      "mastOptic": [-10, 59, 256], "foundationZ": -38, "tipZ": 300
+    },
+    "Outpost/array": {
+      "pivot": [0, 0, 224.26], "tiltDegreesAboveHorizon": 36, "footRadius": 64,
+      "foundationZ": -43, "tipZ": 340, "spanY": 350
+    },
+    "Outpost/light": { "optic": [0, 0, 74], "foundationZ": -27, "tipZ": 95 },
+    "Courier": {
+      "origin": [0, 0, 0], "diameterLimit": 265, "heightLimit": 360,
+      "motion": { "format": "SKA1", "rateHz": 60, "frames": 100, "channels": ["heightCm", "yawRadians"],
+        "sha256": "f4b3281a32bb181d5dcc30364eec85d38935f0dee3887053178186b20201e107" }
+    }
+  }
+}

@@ -1,0 +1,176 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>SUNSKIM packaged game test</title>
+<iframe id="player" width="800" height="450" allow="gamepad; fullscreen"></iframe>
+<script>
+'use strict';
+// This fixture stays outside the worker scope and loads the untouched production
+// game twice. The test origin refuses to serve any game bytes on the second run.
+const player=document.getElementById('player');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function assert(cond,message){if(!cond) throw Error(message);}
+async function until(check,message,limit=30000) {
+  const stop=performance.now()+limit;
+  do {
+    if(check()) return;
+    await wait(60);
+  } while(performance.now()<stop);
+  throw Error('Timeout '+message);
+}
+const win=()=>player.contentWindow,doc=()=>player.contentDocument;
+const q=sel=>doc().querySelector(sel);
+const screenIs=name=>doc()?.body?.dataset.screen===name;
+const text=id=>q('#'+id).textContent;
+const number=id=>parseInt(text(id).replaceAll(',',''));
+function click(sel) {
+  const button=q(sel);
+  assert(button&&!button.disabled,'Unavailable '+sel);
+  button.click();
+}
+function key(code,type) {
+  (doc().activeElement||doc().body).dispatchEvent(new (win().KeyboardEvent)(type,{code,bubbles:true,cancelable:true}));
+}
+function press(code) {key(code,'keydown');key(code,'keyup');}
+async function load(offline) {
+  const before=doc();
+  player.src='/sunskim/play/?pass='+(offline?2:1);
+  await until(()=>doc()!==before&&q('.start')&&(!q('.start').disabled||!q('#compat').hidden),'loading game '+offline,65000);
+  assert(q('#compat').hidden,'Startup '+text('compat-text'));
+  assert(!win().__testedShift,'Development hooks leaked into the package');
+  await until(()=>!q('#offline').hidden&&win().navigator.serviceWorker.controller,'worker takeover '+offline,60000);
+  assert(!q('#crew-start').hidden,'Browser crew option missing');
+  assert(screenIs('title'),'Wrong initial screen');
+  assert(text('begin-label')===(offline?'Continue shift':'Start shift'),'Wrong campaign prompt '+text('begin-label'));
+}
+const transferURL=null;
+async function exportFile() {
+  let result;
+  function trap(event) {
+    const link=event.target.closest('a[download]');
+    if(!link) return;
+    event.preventDefault();
+    assert(link.download.endsWith('.sunskim')&&link.href.startsWith('blob:'),'Incorrect download');
+    result=win().fetch(link.href).then(r=>r.text());
+  }
+  doc().addEventListener('click',trap,true);
+  try {
+    click('[data-act="export"]');
+    assert(result,'Missing save file');
+    return await result;
+  } finally {
+    doc().removeEventListener('click',trap,true);
+  }
+}
+function chooseFile(bytes) {
+  const file=q('#import-save'),transfer=new (win().DataTransfer)();
+  transfer.items.add(new (win().File)([bytes],'Shift.sunskim',{type:'application/json'}));
+  file.files=transfer.files;
+  file.dispatchEvent(new (win().Event)('change',{bubbles:true}));
+}
+async function resumeOnWeb() {
+  press('KeyP');
+  click('[data-act="files"]');
+  assert(screenIs('files'),'Missing transfer screen');
+  const ours=await exportFile();
+  chooseFile(ours.slice(0,-2));
+  await until(()=>text('toast').includes('valid SUNSKIM'),'rejecting invalid save');
+  assert(screenIs('files')&&await exportFile()===ours,'Bad save replaced current progress');
+  const source=transferURL?await (await fetch(transferURL)).text():ours;
+  const {data,terrain}=JSON.parse(source);
+  chooseFile(source);
+  await until(()=>screenIs('accept'),'import prompt');
+  click('[data-act="back"]');
+  assert(screenIs('files')&&await exportFile()===ours,'Cancelled import changed save');
+  chooseFile(source);
+  await until(()=>screenIs('accept'),'second import prompt');
+  click('[data-act="accept"]');
+  await until(()=>screenIs('game')&&number('credits')===data.credits&&number('load')===data.load,'importing campaign');
+  press('KeyP');
+  click('[data-act="files"]');
+  const check=JSON.parse(await exportFile());
+  assert(JSON.stringify(check.terrain)===JSON.stringify(terrain),'Different glass after reloading');
+  for(const field of ['total','cleaned','credits','sent','grade','load','ranks','found','trips','fees','locker']) {
+    assert(JSON.stringify(data[field])===JSON.stringify(check.data[field]),'Changed field '+field);
+  }
+  assert(data.lines.length===check.data.lines.length&&data.relays.length===check.data.relays.length,'Lost stations');
+  console.log('SUNTEST CHECKPOINT transfer | '+data.cleaned+' cleaned, '+data.credits+' credits, '+data.lines.length+' belts, rejected corrupt and cancelled replacement');
+  if(!transferURL) return;
+  press('Escape');press('Escape');
+  assert(screenIs('game'),'Resume after import');
+  key('KeyD','keydown');key('KeyZ','keydown');
+  await until(()=>number('load')>data.load+100,'sweep with imported campaign');
+  key('KeyD','keyup');key('KeyZ','keyup');
+  press('KeyP');click('[data-act="files"]');
+  const updated=await exportFile(),next=JSON.parse(updated).data;
+  assert(next.credits===data.credits&&next.cleaned===data.cleaned+next.load-data.load,'Return trip cargo mismatch');
+  assert((await fetch(transferURL,{method:'POST',body:updated})).ok,'Saving returned file');
+  console.log('SUNTEST CHECKPOINT return export | '+next.credits+' credits, '+next.load+' aboard');
+}
+async function run() {
+  await load(false);
+  const keys=(await caches.keys()).filter(k=>k.startsWith('sunskim-vesper-'));
+  assert(keys.length===1,'Unexpected campaign caches');
+  const cache=await caches.open(keys[0]),files=(await cache.keys()).length;
+  assert(files>=80,'Missing installed game content');
+  click('.start');
+  assert(screenIs('game'),'Start failed');
+  key('KeyW','keydown');key('KeyZ','keydown');
+  await until(()=>number('load')>=325,'collecting dust',45000);
+  key('KeyW','keyup');key('KeyZ','keyup');
+  await wait(250);
+  const cargo=number('load');
+  press('KeyM');assert(screenIs('map'),'Survey map unavailable');
+  const mark=q('[data-act="circuit:0"]');
+  assert(mark&&mark.textContent.includes('First Light'),'Opening route unavailable');
+  press('KeyT');
+  await until(()=>screenIs('game')&&!q('#arch').hidden&&text('instruction').includes('Start gate'),'starting a circuit with cargo');
+  assert(number('load')===cargo&&number('credits')===0,'Marking a route changed cargo');
+  press('KeyM');
+  click('[data-act="circuit:0"]');
+  await until(()=>screenIs('game')&&q('#arch').hidden,'removing survey route');
+  press('KeyV');
+  assert(text('toast').includes('97%')&&number('credits')===0,'Early remote shipment');
+  press('KeyH');
+  await until(()=>text('toast').includes('At the relay')||text('instruction').includes('Hand over'),'landing at a relay');
+  press('KeyE');
+  await until(()=>number('credits')===cargo&&number('load')===0,'physical delivery');
+  press('KeyR');
+  assert(screenIs('garage'),'Equipment menu');
+  click('[data-act="paint"]');
+  assert(screenIs('paint')&&doc().querySelectorAll('[data-act^="finish:"]').length===12,'Paint choices');
+  click('[data-act="finish:11"]');
+  assert(screenIs('paint')&&text('toast').includes('72'),'Locked paint');
+  click('[data-act="finish:0"]');
+  assert(screenIs('game'),'Paint selection');
+  press('KeyP');assert(screenIs('pause'),'Pause failed');
+  click('[data-act="save"]');
+  await until(()=>text('toast').includes('saved'),'journal commit');
+  console.log('SUNTEST CHECKPOINT first load and sale '+cargo+' | cache '+files);
+  const offline=await fetch('/deny-all-game-requests',{method:'POST'});
+  assert(offline.ok,'Offline mode unavailable');
+  await load(true);
+  click('.start');
+  await until(()=>screenIs('game')&&number('credits')===cargo,'restoring credits');
+  press('KeyM');
+  for(let i=0;i<6;i++) {
+    click('[data-act="region:'+i+'"]');
+    assert(q('[data-act="circuit:'+i+'"]')&&doc().querySelectorAll('.sites button').length===12,'Offline sector '+i);
+  }
+  click('[data-act="circuit:5"]');
+  await until(()=>screenIs('game')&&!q('#arch').hidden&&text('instruction').includes('Nightfall'),'offline route');
+  press('KeyM');click('[data-act="region:5"]');press('KeyT');
+  await until(()=>screenIs('game')&&q('#arch').hidden,'removing offline route');
+  const range=await win().fetch('./assets/driftglass.mp3',{headers:{Range:'bytes=9-45'}});
+  assert(range.status===206&&(await range.arrayBuffer()).byteLength===37,'Offline sound range request');
+  key('KeyS','keydown');key('KeyZ','keydown');
+  await until(()=>number('load')>10,'offline movement and dust',45000);
+  key('KeyS','keyup');key('KeyZ','keyup');
+  click('[data-act="pause"]');
+  assert(screenIs('pause'),'Offline touch pause');
+  click('#back');
+  assert(screenIs('game'),'Offline resume');
+  await resumeOnWeb();
+  console.log('SUNTEST PASS offline production | '+keys[0]+' | '+files+' files | reload, '+cargo+' credits, six survey routes, offline sweep and range read');
+}
+run().catch(e=>console.error('SUNTEST FAIL '+e.message+' '+(e.stack||'').replaceAll('\n',' ').slice(0,280)));
+</script>

@@ -1,0 +1,10 @@
+# Ubuntu 26.04 amd64 release packages, headers only.
+ce951d9f937fa073a50d387d3b5a4d424992c3f76215286f8214685c7bc83e78  https://archive.ubuntu.com/ubuntu/pool/main/g/gtk+3.0/libgtk-3-dev_3.24.52-0ubuntu1_amd64.deb
+27bd62095230d0cd3a2faf5bd1b64b1b3ca2f799980245e2aabd8685d151d88e  https://archive.ubuntu.com/ubuntu/pool/main/p/pango1.0/libpango1.0-dev_1.57.0-1_amd64.deb
+01daf029ba48bc9f4722b505a19918fafd0a70516b516b836a991ae5e37aec9a  https://archive.ubuntu.com/ubuntu/pool/main/g/gdk-pixbuf/libgdk-pixbuf-2.0-dev_2.44.5+dfsg-4ubuntu1_amd64.deb
+29d087ec5e0868c32d5347e161252a995eefc0f3637789b43ccb0d3f11d7e2be  https://archive.ubuntu.com/ubuntu/pool/main/a/at-spi2-core/libatk1.0-dev_2.60.0-1_amd64.deb
+e0ead591a0f6a333ce1f122249d4bcb62a07a980d74c22ba565dccb266d3651a  https://archive.ubuntu.com/ubuntu/pool/main/libs/libsoup3/libsoup-3.0-dev_3.6.6-1_amd64.deb
+0d14c65a387156de88fb544beee7668b080aea96dad8a88d32be30c0ea123cd3  https://archive.ubuntu.com/ubuntu/pool/main/w/webkit2gtk/libjavascriptcoregtk-4.1-dev_2.52.0-1_amd64.deb
+c3c570826762397985205c513854db52e624397fd42087a59c1906f5cb91b273  https://archive.ubuntu.com/ubuntu/pool/main/w/webkit2gtk/libwebkit2gtk-4.1-dev_2.52.0-1_amd64.deb
+# Microsoft.Web.WebView2, static x64 loader.
+911a472128c82ac8baa0c486c23342cc9dd6e7dc50d754e676726642ca065c60  https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3650.58/microsoft.web.webview2.1.0.3650.58.nupkg

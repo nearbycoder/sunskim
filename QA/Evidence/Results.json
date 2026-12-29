@@ -1,0 +1,335 @@
+{
+  "layouts": {
+    "checks": 1078,
+    "captures": 392,
+    "runs": 7,
+    "routeLaps": 42
+  },
+  "unreal": [
+    {
+      "engine": "Unreal",
+      "case": "Mixed",
+      "seconds": 33927.3,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.47,
+      "meanMinutes": 7.854,
+      "maxMinutes": 8.908,
+      "activeSeconds": 32064.92,
+      "simulationHz": 10,
+      "onFoot": false,
+      "deliveries": 259,
+      "manual": 254,
+      "remote": 5
+    },
+    {
+      "engine": "Unreal",
+      "case": "Boots",
+      "seconds": 34176.5,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.51,
+      "meanMinutes": 7.911,
+      "maxMinutes": 8.908,
+      "activeSeconds": 32068.24,
+      "simulationHz": 10,
+      "onFoot": true,
+      "deliveries": 299,
+      "manual": 295,
+      "remote": 4
+    },
+    {
+      "engine": "Unreal",
+      "case": "Sixty",
+      "seconds": 33786.5,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.262,
+      "meanMinutes": 7.821,
+      "maxMinutes": 8.932,
+      "activeSeconds": 32064.92,
+      "simulationHz": 60,
+      "onFoot": false,
+      "deliveries": 256,
+      "manual": 254,
+      "remote": 2
+    }
+  ],
+  "web": [
+    {
+      "engine": "Web",
+      "case": "mixed-1",
+      "seconds": 33982.54,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.265,
+      "meanMinutes": 7.866,
+      "maxMinutes": 9.492,
+      "deliveries": 253,
+      "cores": 71,
+      "belts": 0,
+      "fieldRelays": 0,
+      "beltLoads": 0
+    },
+    {
+      "engine": "Web",
+      "case": "wheels-5",
+      "seconds": 34275.93,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.359,
+      "meanMinutes": 7.934,
+      "maxMinutes": 9.575,
+      "deliveries": 237,
+      "cores": 72,
+      "belts": 0,
+      "fieldRelays": 0,
+      "beltLoads": 0
+    },
+    {
+      "engine": "Web",
+      "case": "boots-9",
+      "seconds": 34465.94,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.319,
+      "meanMinutes": 7.978,
+      "maxMinutes": 9.358,
+      "deliveries": 295,
+      "cores": 54,
+      "belts": 0,
+      "fieldRelays": 0,
+      "beltLoads": 0
+    },
+    {
+      "engine": "Web",
+      "case": "freight-11",
+      "seconds": 33517.68,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.116,
+      "meanMinutes": 7.759,
+      "maxMinutes": 9.391,
+      "deliveries": 253,
+      "cores": 71,
+      "belts": 56,
+      "fieldRelays": 18,
+      "beltLoads": 56
+    },
+    {
+      "engine": "Web",
+      "case": "boots-14",
+      "seconds": 34427.41,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.336,
+      "meanMinutes": 7.969,
+      "maxMinutes": 9.422,
+      "deliveries": 293,
+      "cores": 63,
+      "belts": 0,
+      "fieldRelays": 0,
+      "beltLoads": 0
+    },
+    {
+      "engine": "Web",
+      "case": "wheels-15",
+      "seconds": 34237.95,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.32,
+      "meanMinutes": 7.925,
+      "maxMinutes": 9.412,
+      "deliveries": 237,
+      "cores": 72,
+      "belts": 0,
+      "fieldRelays": 0,
+      "beltLoads": 0
+    },
+    {
+      "engine": "Web",
+      "case": "mixed-22",
+      "seconds": 33955.9,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.283,
+      "meanMinutes": 7.86,
+      "maxMinutes": 9.307,
+      "deliveries": 253,
+      "cores": 72,
+      "belts": 0,
+      "fieldRelays": 0,
+      "beltLoads": 0
+    },
+    {
+      "engine": "Web",
+      "case": "boots-29",
+      "seconds": 34386.24,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.358,
+      "meanMinutes": 7.96,
+      "maxMinutes": 9.465,
+      "deliveries": 292,
+      "cores": 58,
+      "belts": 0,
+      "fieldRelays": 0,
+      "beltLoads": 0
+    },
+    {
+      "engine": "Web",
+      "case": "freight-34",
+      "seconds": 33506.12,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.12,
+      "meanMinutes": 7.756,
+      "maxMinutes": 9.51,
+      "deliveries": 254,
+      "cores": 70,
+      "belts": 55,
+      "fieldRelays": 18,
+      "beltLoads": 55
+    },
+    {
+      "engine": "Web",
+      "case": "freight-43",
+      "seconds": 33557.1,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.103,
+      "meanMinutes": 7.768,
+      "maxMinutes": 9.426,
+      "deliveries": 253,
+      "cores": 71,
+      "belts": 57,
+      "fieldRelays": 18,
+      "beltLoads": 58
+    },
+    {
+      "engine": "Web",
+      "case": "wheels-54",
+      "seconds": 34343.08,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.339,
+      "meanMinutes": 7.95,
+      "maxMinutes": 9.54,
+      "deliveries": 239,
+      "cores": 72,
+      "belts": 0,
+      "fieldRelays": 0,
+      "beltLoads": 0
+    },
+    {
+      "engine": "Web",
+      "case": "mixed-73",
+      "seconds": 33972.76,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.234,
+      "meanMinutes": 7.864,
+      "maxMinutes": 9.438,
+      "deliveries": 253,
+      "cores": 70,
+      "belts": 0,
+      "fieldRelays": 0,
+      "beltLoads": 0
+    }
+  ],
+  "frameTime": [
+    {
+      "width": 1920,
+      "height": 1080,
+      "frames": 7418,
+      "seconds": 64.001,
+      "averageFPS": 115.9,
+      "p50ms": 8.4587,
+      "p95ms": 9.4737,
+      "p99ms": 10.1271,
+      "maxMs": 14.6241,
+      "over16_67ms": 0,
+      "over33_34ms": 0,
+      "metres": 1455.91
+    },
+    {
+      "width": 2560,
+      "height": 1440,
+      "frames": 7434,
+      "seconds": 63.992,
+      "averageFPS": 116.17,
+      "p50ms": 8.4535,
+      "p95ms": 9.3984,
+      "p99ms": 10.0475,
+      "maxMs": 16.4122,
+      "over16_67ms": 0,
+      "over33_34ms": 0,
+      "metres": 1454.99
+    }
+  ],
+  "audio": {
+    "sampleRate": 48000,
+    "channels": 2,
+    "measuredSeconds": 832,
+    "peak": 0.1423,
+    "cueStarts": [
+      {
+        "track": "Starwake",
+        "at": 0.0,
+        "duration": 122.5
+      },
+      {
+        "track": "Driftglass",
+        "at": 194.63,
+        "duration": 132.5
+      },
+      {
+        "track": "Railglow",
+        "at": 399.19,
+        "duration": 151.0
+      },
+      {
+        "track": "Umbra",
+        "at": 622.34,
+        "duration": 138.0
+      },
+      {
+        "track": "Starwake",
+        "at": 832.56,
+        "duration": 122.5
+      }
+    ],
+    "trailer": {
+      "seconds": 40,
+      "frames": 2400,
+      "integratedLUFS": -22.0,
+      "truePeakDBFS": -3.8
+    }
+  },
+  "shipping": [
+    {
+      "api": "D3D12",
+      "width": 1920,
+      "height": 1080,
+      "dust": 208,
+      "credits": 208,
+      "failures": 0
+    },
+    {
+      "api": "D3D11",
+      "width": 1600,
+      "height": 900,
+      "dust": 208,
+      "credits": 208,
+      "failures": 0
+    },
+    {
+      "api": "D3D12",
+      "width": 900,
+      "height": 1600,
+      "dust": 208,
+      "credits": 208,
+      "failures": 0
+    }
+  ]
+}

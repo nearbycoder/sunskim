@@ -81,18 +81,19 @@ void ASunStage::MakeSky()
     Sky=NewPart(Stars,false);
     G.Build(Sky);
 }
-void ASunStage::Upload(int Face,bool First)
+void ASunStage::Upload(int Face,int Tile,bool First)
 {
     FOrbit& O=*PC->Orb;
-    const FLevel& L=O.Parts[Face];
+    FPatch& L=O.Parts[Face].Dirty[Tile];
     const int X0=First?0:L.X0,Y0=First?0:L.Y0;
-    const int W=First?Side:L.X1-X0+1,H=First?Side:L.Y1-Y0+1;
+    const int W=First?TileSize:L.X1-X0+1,H=First?TileSize:L.Y1-Y0+1;
+    const int Base=Face*Area+(Tile/Tiles)*TileSize*Side+(Tile%Tiles)*TileSize;
     auto* Bytes=static_cast<uint8*>(FMemory::Malloc(W*H*4));
     for(int y=0;y<H;++y)
     for(int x=0;x<W;++x)
     {
         const int j=y*W+x;
-        const uint8 C=O.CellsLeft[Face*Area+(Y0+y)*Side+X0+x];
+        const uint8 C=O.CellsLeft[Base+(Y0+y)*Side+X0+x];
         Bytes[4*j]=C==2?255:0;
         Bytes[4*j+1]=0;
         Bytes[4*j+2]=C?255:0;
@@ -100,7 +101,7 @@ void ASunStage::Upload(int Face,bool First)
     }
     if(First)
     {
-        auto* T=UTexture2D::CreateTransient(Side,Side,PF_B8G8R8A8,NAME_None,TConstArrayView64<uint8>(Bytes,Area*4));
+        auto* T=UTexture2D::CreateTransient(TileSize,TileSize,PF_B8G8R8A8,NAME_None,TConstArrayView64<uint8>(Bytes,TileSize*TileSize*4));
         T->SRGB=false;
         T->Filter=TF_Bilinear;
         T->AddressX=T->AddressY=TA_Clamp;
@@ -115,94 +116,51 @@ void ASunStage::Upload(int Face,bool First)
     else
     {
         auto* Rect=new FUpdateTextureRegion2D(X0,Y0,0,0,W,H);
-        Masks[Face]->UpdateTextureRegions(0,1,Rect,W*4,4,Bytes,
+        Masks[Face*MasksPerFace+Tile]->UpdateTextureRegions(0,1,Rect,W*4,4,Bytes,
             [](uint8* Data,const FUpdateTextureRegion2D* Region){FMemory::Free(Data);delete Region;});
     }
-    O.Parts[Face].bDirty=false;
+    L.bDirty=false;
 }
 void ASunStage::MakeTerrain(int Face)
 {
-    Upload(Face,true);
-    constexpr int R=160;
-    FSunGeo G;
-    G.Points.Reserve((R+1)*(R+1));
-    for (int y=0;y<=R;++y)
-    for (int x=0;x<=R;++x)
+    // The material is authored in panel-scale UVs. Keep each tile close
+    // to the original physical size and upload only its dirty rectangle.
+    for(int Tile=0;Tile<MasksPerFace;++Tile)
     {
-        const double U=double(x)/R,V=double(y)/R;
-        const FVector D=FaceDir(Face,U,V);
-        double H=Elevation(D);
-        FVector P=D*(Radius+H);
-        const double Tone=FMath::PerlinNoise3D(D*6.3+FVector(10.74,3.35,2.26));
-        // Smoothly mix the mineral colours around each pole, including across chart seams.
-        const double Ochre=.5+.5*FMath::Clamp(D.X-.75*D.Y,-1.,1.);
-        const double Ice=.5+.5*FMath::Clamp(-D.Z+.6*D.Y,-1.,1.);
-        const double Vary=FMath::PerlinNoise3D(D*25.2);
-        G.Add(P,D,FColor(uint8(FMath::Clamp(182.+H*.14+Vary*58.,48.,250.)),uint8(FMath::Clamp(128.+Tone*176.,4.,252.)),uint8(Ochre*255.),uint8(Ice*255.)),FVector2D(U,V));
-        if(x&&y)
+        Upload(Face,Tile,true);
+        constexpr int R=80;
+        FSunGeo G;
+        G.Points.Reserve((R+1)*(R+1));
+        for (int y=0;y<=R;++y)
+        for (int x=0;x<=R;++x)
+        {
+            const double U=double(x)/R,V=double(y)/R;
+            const FVector D=FaceDir(Face,(Tile%Tiles+U)/Tiles,(Tile/Tiles+V)/Tiles);
+            double H=Elevation(D);
+            FVector P=D*(Radius+H);
+            const double Tone=FMath::PerlinNoise3D(D*6.3+FVector(10.74,3.35,2.26));
+            // Smoothly mix the mineral colours around each pole, including across chart seams.
+            const double Ochre=.5+.5*FMath::Clamp(D.X-.75*D.Y,-1.,1.);
+            const double Ice=.5+.5*FMath::Clamp(-D.Z+.6*D.Y,-1.,1.);
+            const double Vary=FMath::PerlinNoise3D(D*63.2);
+            G.Add(P,D,FColor(uint8(FMath::Clamp(182.+H*.064+Vary*58.,48.,250.)),uint8(FMath::Clamp(128.+Tone*176.,4.,252.)),uint8(Ochre*255.),uint8(Ice*255.)),FVector2D(U,V));
+            if(x&&y)
+            {
+                int I=y*(R+1)+x;
+                G.Quad(I-R-2,I-R-1,I,I-1);
+            }
+        }
+        for (int y=0;y<=R;++y)
+        for (int x=0;x<=R;++x)
         {
             int I=y*(R+1)+x;
-            G.Quad(I-R-2,I-R-1,I,I-1);
+            FVector DX=G.Points[I+(x<R)]-G.Points[I-(x>0)];
+            FVector DY=G.Points[I+(y<R)*(R+1)]-G.Points[I-(y>0)*(R+1)];
+            G.Normals[I]=(x==0||y==0||x==R||y==R)?Slope(G.Points[I].GetSafeNormal()):(DX^DY).GetSafeNormal();
+            G.Tangents.Add(FProcMeshTangent(DX.GetSafeNormal(),false));
         }
+        G.Build(NewPart(Surfaces[Face*MasksPerFace+Tile],true));
     }
-    for (int y=0;y<=R;++y)
-    for (int x=0;x<=R;++x)
-    {
-        int I=y*(R+1)+x;
-        FVector DX=G.Points[I+(x<R)]-G.Points[I-(x>0)];
-        FVector DY=G.Points[I+(y<R)*(R+1)]-G.Points[I-(y>0)*(R+1)];
-        G.Normals[I]=(DX^DY).GetSafeNormal();
-        G.Tangents.Add(FProcMeshTangent(DX.GetSafeNormal(),false));
-    }
-    G.Build(NewPart(Surfaces[Face],true));
-}
-void ASunStage::MakeRocks()
-{
-    // Crop the ridge outcrops to little rafts, leaving every side of the sphere traversable.
-    FRandomStream Rng(78547);
-    FSunGeo Ridge;
-    auto AddStone=[&](const FVector& P,double Size,double Height,FColor Low,FColor High)
-    {
-        FVector X=ForwardAt(P),Y=P^X;
-        FVector B=Ground(P,-Size*.31);
-        double Tilt=Rng.FRandRange(-.31f,.31f);
-        FVector Apex=B+P*(Height*1.02)+X*Size*Tilt;
-        int Sides=Rng.RandRange(5,8);
-        FVector Lower[8],Upper[8];
-        for(int t=0;t<Sides;++t)
-        {
-            float Angle=t*UE_TWO_PI/Sides;
-            FVector Out=(X*FMath::Cos(Angle)+Y*FMath::Sin(Angle)*.76)*Rng.FRandRange(.79f,1.16f);
-            Lower[t]=B+Out*Size;
-            Upper[t]=B+Out*Size*Rng.FRandRange(.47f,.88f)+P*Height*Rng.FRandRange(.61f,.99f)+X*Size*Tilt;
-        }
-        for(int t=0;t<Sides;++t)
-        {
-            int q=(t+1)%Sides;
-            Ridge.Facet(Lower[t],Lower[q],Upper[q],Low);
-            Ridge.Facet(Lower[t],Upper[q],Upper[t],Low);
-            Ridge.Facet(Upper[t],Upper[q],Apex,High);
-        }
-    };
-    FOrbit& O=*PC->Orb;
-    for(const auto& Rock:O.Outcrops)
-    {
-        int Tint=Rng.RandRange(0,25);
-        const FColor Beds[]={FColor(79,70,104),FColor(101,53,51),FColor(52,73,104),FColor(60,57,111),FColor(106,62,83),FColor(47,73,90)};
-        const FColor Tops[]={FColor(148,132,154),FColor(208,108,74),FColor(106,163,171),FColor(108,119,187),FColor(218,120,153),FColor(76,153,149)};
-        const int Region=FaceAt(Rock.N);
-        FColor Bed=Beds[Region],Top=Tops[Region];
-        AddStone(Rock.N,Rock.Radius,Rock.Height,FColor(Bed.R+Tint,Bed.G+Tint,Bed.B+Tint,174),FColor(Top.R+Tint,Top.G+Tint,Top.B+Tint,162));
-    }
-    for(int j=0;j<2800;++j)
-    {
-        FVector P=Rng.VRand();
-        if(P.Z>.967&&Rng.FRand()>.24f) continue;
-        double Size=Rng.FRandRange(2.1f,15.7f);
-        int T=Rng.RandRange(99,149);
-        AddStone(P,Size,Size*.87,FColor(T,T-7,T+12,171),FColor(T+17,T+8,T+29,174));
-    }
-    Ridge.Build(NewPart(Coat));
 }
 void ASunStage::MakeWorld()
 {
@@ -243,11 +201,11 @@ void ASunStage::SpawnProps()
             }
         }
     }
-    if(LiftPath.Num()!=100) UE_LOG(LogTemp,Error,TEXT("Invalid Bloodshot motion track"));
+    if(LiftPath.Num()!=100) UE_LOG(LogTemp,Fatal,TEXT("Invalid Bloodshot motion track"));
     // Prepare the local tools while the world is loading. Switching kit then
     // changes visibility and transforms without reading and decoding geometry.
     Part(TEXT("pilot0/glove"),TEXT("Explorer/glove"),false)->SetVisibility(false);
-    for(int Tool=0;Tool<4;++Tool)
+    for(int Tool=0;Tool<ToolCount;++Tool)
     {
         for(bool First:{true,false})
         {
@@ -257,32 +215,32 @@ void ASunStage::SpawnProps()
             Part(Key+TEXT("head"),Kit+TEXT("spin"),!First)->SetVisibility(false);
         }
     }
-    FSunGeo Jewel;
-    const FVector Z=FVector::UpVector;
-    Jewel.Gem(Z*83.,Z,33.,54.,FColor(255,174,32,227));
-    Jewel.Ring(Z*83.,Z,47.,4.f,FColor(255,203,86,223));
-    for(int i=0;i<RelicCount;++i)
-    {
-        auto* M=NewPart(Coat);
-        Jewel.Build(M);
-        Parts.Add(FString::Printf(TEXT("buoy%d"),i),M);
-    }
+    // Require every cargo asset in production even on a fresh shift.
+    for(const TCHAR* Asset:{TEXT("Outpost/belt"),TEXT("Outpost/hopper"),TEXT("Outpost/ore")})
+        Part(FString(TEXT("freight-"))+Asset,Asset)->SetVisibility(false);
 }
 void ASunStage::Advance(float Dt)
 {
     if(!PC||!PC->Orb) return;
+#if !UE_BUILD_SHIPPING
+    if(PhotoPose.IsSet()) {Time=1.657;Dt=0.f;}
+#endif
     Time+=Dt;
     VisibleNow.Reset();
     UpdateCamera(Dt);
     Sky->SetWorldLocation(View.Location);
-    for(int f=0;f<Sectors;++f)
+    const float Scan=PC->ScanLeft>0?float(FMath::Min(1.f,PC->ScanLeft*2)*(.255+.1*FMath::Sin(Time*4))):0.f;
+    for(int F=0;F<Sectors;++F)
+    for(int Tile=0;Tile<MasksPerFace;++Tile)
     {
-        if (PC->Orb->Parts[f].bDirty) Upload(f);
-        float Scan=PC->ScanLeft>0 ? FMath::Min(1.f,PC->ScanLeft*2)*(.255f+.1f*FMath::Sin(Time*4)) : 0;
-        Surfaces[f]->SetScalarParameterValue(TEXT("Survey"),Scan);
+        if(PC->Orb->Parts[F].Dirty[Tile].bDirty) Upload(F,Tile);
+        if(FMath::Abs(Scan-PreviousScan)>.0001f) Surfaces[F*MasksPerFace+Tile]->SetScalarParameterValue(TEXT("Survey"),Scan);
     }
+    PreviousScan=Scan;
+    RigStep=Dt;
     AnimateProps(Dt);
     AnimateGardens(Dt);
+    AnimateCircuit();
     AnimateFX(Dt);
     for(auto* M:VisibleLast) if(!VisibleNow.Contains(M)) M->SetVisibility(false);
     Swap(VisibleNow,VisibleLast);

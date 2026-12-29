@@ -1,6 +1,6 @@
 param(
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label='Playtest',
-    [ValidateSet('SolarCheck','SolarJourney','SolarDemo','SolarStress','CrewTest','SolarConnect')][string]$Option='SolarCheck',
+    [ValidateSet('SolarCheck','SolarJourney','SolarDemo','SolarStress','SolarCovers','SolarScore','CrewTest','SolarConnect')][string]$Option='SolarCheck',
     [int]$Width=1600,[int]$Height=900,[string]$Extra='',[switch]$Packaged,[switch]$Audio,
     [string]$Engine='D:\Epic Games\UE_5.9'
 )
@@ -10,6 +10,10 @@ $Shots=Join-Path $PSScriptRoot "QA\$Label"
 New-Item -ItemType Directory -Path $Shots, (Split-Path $Log) -Force | Out-Null
 if(Test-Path -LiteralPath $Log){Clear-Content -LiteralPath $Log}
 $Project=Join-Path $PSScriptRoot 'Sunskim\Sunskim.uproject'
+$UserPath=Join-Path $Shots 'Profile'
+New-Item -ItemType Directory -Path $UserPath -Force | Out-Null
+if ($Option -eq 'SolarScore') { $Option='SolarCheck'; $Extra+=' -SolarScore'; $Audio=$true }
+if ($Option -eq 'SolarCovers') { $Option='SolarCheck'; $Extra+=' -SolarCovers' }
 if ($Packaged) {
     $Exe=Join-Path $PSScriptRoot 'TestBuild\Windows\Sunskim\Binaries\Win64\Sunskim.exe'
     $ProjectArgs=''
@@ -18,10 +22,11 @@ if ($Packaged) {
     $ProjectArgs="""$Project"" -game -ModelContextProtocolPort=17877"
 }
 $SoundSwitch=if($Audio){'-DeterministicAudio'}else{'-NoSound'}
-$Arguments="$ProjectArgs $Extra -$Option -SolarDir=""$Shots"" -abslog=""$Log"" -ResX=$Width -ResY=$Height -windowed -ForceRes -RenderOffscreen -Unattended -NoSplash -nop4 -NoLiveCoding -NoScreenMessages -NoVerifyGC $SoundSwitch"
+$Arguments="$ProjectArgs $Extra -UserDir=""$UserPath"" -$Option -SolarDir=""$Shots"" -abslog=""$Log"" -ResX=$Width -ResY=$Height -windowed -ForceRes -RenderOffscreen -Unattended -NoSplash -nop4 -NoLiveCoding -NoScreenMessages -NoVerifyGC $SoundSwitch"
 $Proc=Start-Process -FilePath $Exe -WindowStyle Hidden -PassThru -ArgumentList $Arguments
 Write-Output "Test process $($Proc.Id) recording $Label"
-if(!$Proc.WaitForExit(600000)){
+$Timeout=if($Option -eq 'SolarDemo'){1800000}else{600000}
+if(!$Proc.WaitForExit($Timeout)){
     if(!$Proc.HasExited) {$Proc.Kill();$Proc.WaitForExit()}
     throw "Timeout. See $Log"
 }
@@ -30,5 +35,5 @@ if($Proc.ExitCode){exit $Proc.ExitCode}
 if($Option -in 'SolarCheck','SolarJourney','SolarStress','SolarDemo','SolarConnect'){
     if(!(Select-String -LiteralPath $Log -Pattern 'SUNTEST END failures=0' -Quiet)){throw "Gameplay checks failed. See $Log"}
 }
-if(Select-String -LiteralPath $Log -Pattern 'Fatal error|Assertion failed|ensure condition failed|Missing mesh |SUNSKIM UI image missing|Failed to compile Material' -Quiet){throw "Runtime errors. See $Log"}
+if(Select-String -LiteralPath $Log -Pattern 'Fatal error|Assertion failed|ensure condition failed|Missing sound |Missing mesh |SUNSKIM UI image missing|Failed to compile Material' -Quiet){throw "Runtime errors. See $Log"}
 exit 0

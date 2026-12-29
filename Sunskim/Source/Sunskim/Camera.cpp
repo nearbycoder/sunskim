@@ -4,6 +4,17 @@
 using namespace Sun;
 void ASunStage::UpdateCamera(float Dt)
 {
+#if !UE_BUILD_SHIPPING
+    if(PhotoFov>0)
+    {
+        bMap=false;View.FOV=View.DesiredFOV=PhotoFov;
+        View.Location=PhotoLens.GetLocation();View.Rotation=PhotoLens.GetRotation().Rotator();
+        ViewFront=PhotoLens.GetRotation().GetForwardVector();
+        ViewRight=PhotoLens.GetRotation().GetRightVector();
+        ViewUp=PhotoLens.GetRotation().GetUpVector();
+        return;
+    }
+#endif
     const FPilot& P=PC->Pilot;
     const bool bTitle=!PC->bRunning;
     bMap=PC->Screen==EScreen::Survey||PC->Screen==EScreen::Victory;
@@ -15,6 +26,7 @@ void ASunStage::UpdateCamera(float Dt)
     const double Aspect=PC->ViewW/FMath::Max(PC->ViewH,1.f);
     const bool Tall=PC->Portrait();
     float Fov=PC->Options.Fov;
+    const double PlayWidth=Tall?FMath::Clamp(FMath::Sqrt(.79/Aspect),1.,1.4):1.;
     if (bTitle)
     {
         double T=FMath::Sin(Time*.18);
@@ -42,38 +54,51 @@ void ASunStage::UpdateCamera(float Dt)
     else
     {
         const float Scale=FMath::Clamp(float(P.Velocity.Size()/510.),0.f,1.24f);
-        const bool Third=PC->Options.bThird||P.Vehicle;
+        const bool Third=PC->Options.bThird||P.Vehicle||P.Returning();
         const double HighTarget=P.Vehicle&&PC->Options.bHighCam?1.:0.;
         if(Cut||!P.Vehicle) HighCamMix=HighTarget;
         else HighCamMix+=(HighTarget-HighCamMix)*Ease(9.,Dt);
-        const float OffsetPitch=P.Vehicle?12.f+float(HighCamMix*38.):8.f;
-        const float Pitch=Third?FMath::Clamp(P.Pitch-OffsetPitch,-78.f,36.f):P.Pitch;
-        const double MoveCycle=0.0433*P.Travel;
+        double Boom=P.Returning()?645.:395.;
+        FVector Aim(0,0,Third?124.:EyeHeight);
+        float Pitch=Third?FMath::Clamp(P.Pitch-8.f,-78.f,36.f):P.Pitch;
+        if(P.Vehicle)
+        {
+            const auto& Rig=VehicleRig(P.Vehicle);
+            const FVector LocalEye=FMath::Lerp(Rig.Chase,Rig.Clean,HighCamMix);
+            Aim=FMath::Lerp(Rig.ChaseAim,Rig.CleanAim,HighCamMix);
+            Boom=(Aim-LocalEye).Size();
+            Pitch=FMath::Clamp(float((Aim-LocalEye).Rotation().Pitch)+P.Pitch+9.f,-81.f,31.f);
+            Fov=76.f+(PC->Options.Fov-90.f)*.8f;
+            // Vertical FOV is fixed. A narrow window needs extra boom
+            // distance for the widest wings, even at the lowest user FOV.
+            const double TanH=FMath::Tan(FMath::DegreesToRadians(.5*Fov))*PlayWidth*FMath::Max(.32,Aspect)*.5625;
+            Boom=FMath::Max(Boom,Aim.X+Rig.Size.X*.36+Rig.Size.Y*.565/TanH);
+        }
+        const double MoveCycle=.0367*P.Travel;
         double Tilt=Motion*(-P.Lean*1.04*Scale+FMath::Sin(MoveCycle)*.29*Scale);
         if(P.Vehicle) Tilt*=1.4;
         const FQuat Rotation=Basis(P.Front,P.Up);
         Q=Rotation*FRotator(Pitch,0,Tilt).Quaternion();
-        const double H=Elevation(P.Up);
+        const double H=Elevation(P.Up)+P.DeckRise;
         if(Cut) SmoothHeight=H;
         SmoothHeight+=float((H-SmoothHeight)*Ease(P.Vehicle?13.:24.,Dt));
         SmoothHeight=FMath::Clamp(double(SmoothHeight),H-19.,H+21.);
         const double Bob=P.Lift>0||Third?0.:(FMath::Sin(MoveCycle*2.)*3.4*Scale-P.LandKick*9.)*Motion;
-        double Eye=Third?(P.Vehicle?107.+HighCamMix*77.:111.):146.;
-        Origin=P.Up*(Radius+SmoothHeight+P.Lift+Eye+Bob);
+        Origin=P.Up*(Radius+SmoothHeight+P.Lift+Aim.Z+Bob)+P.Front*Aim.X;
         if(Third)
         {
-            const double Length=P.Vehicle==2?785.+HighCamMix*256.:P.Vehicle?625.+HighCamMix*213.:343.;
-            FVector End=Origin-Q.GetForwardVector()*Length+P.Right()*(P.Vehicle?0.:42.);
+            FVector End=Origin-Q.GetForwardVector()*Boom+P.Right()*(P.Vehicle?0.:42.);
             double Fraction=1.;
             const FVector D=End-Origin;
             // A swept camera boom keeps the view in front of the relay or a ridge.
-            for(const auto& Block:PC->Orb->Blocks)
+            for(int Index:PC->Orb->NearbyBlocks(P.Up))
             {
-                if((Block.N-P.Up).Size()>.254) continue;
+                const auto& Block=PC->Orb->Blocks[Index];
+                if((Block.N-P.Up).SizeSquared()>FMath::Square((Boom+Aim.X+Block.Radius+55.)/Radius)) continue;
                 const FVector A=Ground(Block.N);
                 FVector Flat=Reject(Origin-A,Block.N);
                 FVector V=Reject(D,Block.N);
-                double r=Block.Radius+14.;
+                double r=Block.Clearance()+14.;
                 double a=V.SizeSquared(),h=Flat|V,c=Flat.SizeSquared()-r*r;
                 double disc=h*h-a*c;
                 if(a<1.||disc<0||c<=0.) continue;
@@ -87,7 +112,7 @@ void ASunStage::UpdateCamera(float Dt)
             FVector Dir=Origin.GetSafeNormal();
             double Floor=Radius+Elevation(Dir)+55.;
             if(Origin.Size()<Floor) Origin=Dir*Floor;
-            if(P.Vehicle) Fov-=5;
+            if(P.Returning()) Fov+=5;
         }
         Fov+=Motion*(P.bBoost?5.8f:0.f);
     }
@@ -95,7 +120,7 @@ void ASunStage::UpdateCamera(float Dt)
     // near square aspect ratios, and keep both wings in view on a narrow screen.
     double Widen=1.;
     if(!Tall&&(bTitle||bMap)) Widen=FMath::Max(1.,1.33/Aspect);
-    else if(Tall&&!bTitle&&!bMap) Widen=FMath::Clamp(FMath::Sqrt(.79/Aspect),1.,1.4);
+    else if(!bTitle&&!bMap) Widen=PlayWidth;
     if(Widen>1.) Fov=float(FMath::RadiansToDegrees(2.*FMath::Atan(FMath::Tan(FMath::DegreesToRadians(.5*Fov))*Widen)));
     if(bTitle||bMap||Cut||bPreviousTitle) MotionFov=Fov;
     else MotionFov+=(Fov-MotionFov)*Ease(9,Dt);

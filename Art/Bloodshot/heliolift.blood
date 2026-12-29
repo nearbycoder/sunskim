@@ -1,126 +1,321 @@
-/// Helio Lift. A three-footed courier raises its signal and clears the dock.
-/// Distances are metres, Y up. Frame zero is the parked vehicle for export.
+/// Helio Lift. A four-leg autonomous relay tender carries a sealed sample canister.
+/// Y up, lengths in metres. The first GLB node is the rigid launch frame.
 namespace bloodshot.heliolift
 
 priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
 priv fn p(radius: f32, height: f32) -> bloodshot.Profile3D { bloodshot.profile3d(radius, height) }
 priv fn pos(x: f32, y: f32, z: f32) -> bloodshot.Transform3D { bloodshot.Transform3D.at(v(x, y, z)) }
 
-priv fn pressure_hull() -> bloodshot.Mesh3D {
-    bloodshot.Mesh3D.lathe([
-        p(0.0, 0.32), p(0.54, 0.32), p(0.57, 0.34), p(0.61, 0.42)
-        p(0.77, 0.60), p(0.81, 0.72), p(0.82, 0.79), p(0.82, 1.83)
-        p(0.811, 1.94), p(0.78, 2.04), p(0.69, 2.22), p(0.61, 2.30)
-        p(0.55, 2.34), p(0.0, 2.34)
-    ], 64)
+priv fn barrel() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.lathe_profile([
+        p(0.0, 0.462), p(0.28, 0.462), p(0.31, 0.482), p(0.32, 0.555)
+        p(0.42, 0.59), p(0.42, 0.665), p(0.48, 0.722), p(0.502, 0.814)
+        p(0.52, 0.84), p(0.52, 2.216), p(0.505, 2.275), p(0.0, 2.275)
+    ], bloodshot.LatheOptions { segments: 40u32, crease_deg: 25.0 })
 }
 
-priv fn cap() -> bloodshot.Mesh3D {
-    bloodshot.Mesh3D.lathe([
-        p(0.0, 2.16), p(0.71, 2.16), p(0.735, 2.18), p(0.72, 2.23)
-        p(0.61, 2.43), p(0.44, 2.61), p(0.27, 2.77), p(0.16, 2.83)
-        p(0.07, 2.86), p(0.0, 2.86)
-    ], 64)
+priv fn fairing() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.lathe_profile([
+        p(0.0, 2.251), p(0.51, 2.251), p(0.537, 2.27), p(0.537, 2.333)
+        p(0.507, 2.36), p(0.496, 2.512), p(0.46, 2.585), p(0.245, 3.042)
+        p(0.20, 3.121), p(0.18, 3.137), p(0.0, 3.137)
+    ], bloodshot.LatheOptions { segments: 32u32, crease_deg: 24.0 })
 }
 
-priv fn jet() -> bloodshot.Mesh3D {
-    bloodshot.Mesh3D.lathe([
-        p(0.30, 0.12), p(0.385, 0.106), p(0.396, 0.122), p(0.392, 0.15)
-        p(0.31, 0.29), p(0.31, 0.32), p(0.44, 0.36), p(0.46, 0.40)
-        p(0.0, 0.40), p(0.0, 0.27), p(0.26, 0.26), p(0.3, 0.12)
-    ], 48)
+priv fn radome() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.lathe_profile([
+        p(0.0, 3.10), p(0.209, 3.10), p(0.21, 3.127), p(0.128, 3.273)
+        p(0.071, 3.346), p(0.05, 3.356), p(0.0, 3.356)
+    ], bloodshot.LatheOptions { segments: 24u32, crease_deg: 23.0 })
+}
+
+priv fn nozzle() -> bloodshot.Mesh3D {
+    // Separate inner and outer curves leave a real, open pressure bell.
+    bloodshot.Mesh3D.lathe_profile([
+        p(0.307, 0.147), p(0.342, 0.147), p(0.346, 0.156), p(0.346, 0.183)
+        p(0.33, 0.191), p(0.286, 0.27), p(0.239, 0.337), p(0.18, 0.386)
+        p(0.18, 0.419), p(0.235, 0.446), p(0.256, 0.493), p(0.0, 0.493)
+        p(0.0, 0.435), p(0.123, 0.435), p(0.151, 0.388), p(0.213, 0.324)
+        p(0.263, 0.26), p(0.307, 0.147)
+    ], bloodshot.LatheOptions { segments: 32u32, crease_deg: 27.0 })
+}
+
+priv fn shoe() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.lathe_profile([
+        p(0.0, 0.0), p(0.121, 0.0), p(0.14, 0.014), p(0.14, 0.036)
+        p(0.134, 0.045), p(0.091, 0.049), p(0.075, 0.067), p(0.0, 0.067)
+    ], bloodshot.LatheOptions { segments: 12u32, crease_deg: 19.0 })
+}
+
+priv fn skin() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.arc_shell(bloodshot.ArcShellOptions {
+        r_inner: 0.515, r_outer: 0.542, height: 1.23
+        start_rad: -1.9533, sweep_rad: 0.765, segments: 7
+    })
+}
+
+priv fn girder() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    m.push_box_unit_uv(v(-0.5, -0.5, -0.5), v(0.5, 0.5, 0.5))
+    m
+}
+
+priv fn harness() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for i in 0..2 {
+        let d = if i == 0 { -1.0 } else { 1.0 }
+        m.push_cable(v(d*0.132, 0.76, 0.457), v(d*0.063, 0.292, 0.952), bloodshot.CableOptions {
+            sag: 0.135, radius: 0.012, steps: 8, segments: 7
+        })
+        m.push_tube(v(d*0.132, 0.767, 0.451), v(d*0.132, 0.698, 0.492),
+                    bloodshot.TubeOptions { r0: 0.025, r1: 0.023, segments: 8 })
+        m.push_tube(v(d*0.063, 0.292, 0.952), v(d*0.095, 0.285, 0.935),
+                    bloodshot.TubeOptions { r0: 0.021, r1: 0.019, segments: 8 })
+    }
+    m
 }
 
 @derive(Copy)
 pub struct Courier {
-    priv shell: bloodshot.MeshId
-    priv crown: bloodshot.MeshId
-    priv nozzle: bloodshot.MeshId
-    priv hoop: bloodshot.MeshId
-    priv shoe: bloodshot.MeshId
-    priv box: bloodshot.MeshId
-    priv rivet: bloodshot.MeshId
+    priv hull: bloodshot.MeshId
+    priv nose: bloodshot.MeshId
+    priv dome: bloodshot.MeshId
+    priv bell: bloodshot.MeshId
+    priv tile: bloodshot.MeshId
+    priv foot: bloodshot.MeshId
+    priv loom: bloodshot.MeshId
+    priv ring: bloodshot.MeshId
+    priv drum: bloodshot.MeshId
+    priv bolt: bloodshot.MeshId
+    priv bar: bloodshot.MeshId
+    priv plate: bloodshot.MeshId
+    priv sun: bloodshot.MeshId
     priv card: bloodshot.MeshId
 }
 
 priv fn paint(r: u8, g: u8, b: u8, roughness: f32) -> bloodshot.Material3D {
-    bloodshot.Material3D { albedo: bloodshot.V3.srgb(r, g, b), roughness, clearcoat: 0.2 }
+    bloodshot.Material3D { albedo: bloodshot.V3.srgb(r,g,b), roughness, clearcoat: 0.09 }
+}
+priv fn ceramic() -> bloodshot.Material3D { paint(230u8, 226u8, 211u8, 0.5) }
+priv fn ash() -> bloodshot.Material3D { paint(196u8, 193u8, 180u8, 0.52) }
+priv fn carbon() -> bloodshot.Material3D { paint(35u8, 44u8, 49u8, 0.56) }
+priv fn seal() -> bloodshot.Material3D { paint(18u8, 24u8, 28u8, 0.75) }
+priv fn steel() -> bloodshot.Material3D { paint(75u8, 89u8, 97u8, 0.43) }
+priv fn alloy() -> bloodshot.Material3D { paint(158u8, 176u8, 178u8, 0.31) }
+priv fn copper() -> bloodshot.Material3D { paint(182u8, 104u8, 57u8, 0.37) }
+priv fn orange() -> bloodshot.Material3D { paint(244u8, 98u8, 29u8, 0.44) }
+priv fn signal() -> bloodshot.Material3D {
+    bloodshot.Material3D { emission: v(0.14, 1.24, 1.05), ..paint(93u8, 229u8, 210u8, 0.35) }
+}
+priv fn beacon() -> bloodshot.Material3D {
+    bloodshot.Material3D { emission: v(1.59, 0.49, 0.04), ..paint(255u8, 152u8, 47u8, 0.35) }
 }
 
-priv fn draw_courier(r: Courier, mut s: bloodshot.Scene3D, t: f32) {
-    let rise = ui.clamp01((t - 0.46) * 0.87)
-    let y = 1.82 * rise*rise
-    let root = pos(0.0, y, 0.0).yaw(y * 0.4)
-    let enamel = paint(255u8, 237u8, 197u8, 0.39)
-    let orange = paint(255u8, 93u8, 32u8, 0.32)
-    let ink = paint(23u8, 38u8, 62u8, 0.47)
-    let ocean = paint(12u8, 126u8, 132u8, 0.35)
-    let silver = paint(111u8, 133u8, 153u8, 0.28)
-    let glass = paint(12u8, 47u8, 69u8, 0.13)
-    let lamp = bloodshot.Material3D { emission: v(0.34, 2.83, 2.12), ..paint(81u8, 254u8, 211u8, 0.35) }
-    s.instance(r.shell, root, enamel)
-    s.instance(r.crown, root, orange)
-    s.instance(r.nozzle, root, ink)
-    for j in 0..6 {
-        let ht = [0.628f32, 0.78, 1.73, 1.92, 2.121, 2.60][j]
-        let radius = [0.815f32, 0.844, 0.842, 0.836, 0.782, 0.469][j]
-        let scale = [1.14f32, 0.42, 0.32, 1.56, 0.41, 0.34][j]
-        let band = root.compose(pos(0.0, ht, 0.0)).scaled(radius, scale, radius)
-        if j == 0 || j == 3 { s.instance(r.hoop, band, ink) }
-        else if j == 4 { s.instance(r.hoop, band, ocean) }
-        else if j == 2 { s.instance(r.hoop, band, orange) }
-        else { s.instance(r.hoop, band, lamp) }
+priv fn part(frame: bloodshot.Transform3D, center: bloodshot.V3, size: bloodshot.V3) -> bloodshot.Transform3D {
+    frame.compose(bloodshot.Transform3D.at(center)).scaled(size.x, size.y, size.z)
+}
+
+priv fn rod(frame: bloodshot.Transform3D, a: bloodshot.V3, b: bloodshot.V3, radius: f32) -> bloodshot.Transform3D {
+    let axis = b.sub(a)
+    frame.compose(bloodshot.Transform3D.align_y(a.lerp(b, 0.5),axis)).scaled(radius, axis.length(), radius)
+}
+
+priv fn band(frame: bloodshot.Transform3D, height: f32, radius: f32, width: f32) -> bloodshot.Transform3D {
+    part(frame,v(0.0,height,0.0),v(radius,width,radius))
+}
+
+priv fn landing_gear(r: Courier, mut s: bloodshot.Scene3D, frame: bloodshot.Transform3D) {
+    let pivot = v(0.0, 1.15, 0.57)
+    let pad = v(0.0, 0.119, 1.08)
+    s.instance(r.foot, frame.compose(pos(0.0,0.0,1.08)), carbon())
+    s.instance(r.drum, part(frame,v(0.0,0.077,1.08),v(0.064,0.041,0.064)), copper())
+    s.instance(r.plate, part(frame,pad,v(0.157,0.096,0.131)), steel())
+    s.instance(r.drum, rod(frame,v(-0.102,0.124,1.08),v(0.102,0.124,1.08),0.043), carbon())
+    // Fork at the upper longeron, polished piston and dust seal.
+    s.instance(r.plate, part(frame,v(0.0,1.235,0.539),v(0.186,0.38,0.126)), carbon())
+    s.instance(r.plate, part(frame,v(0.0,1.316,0.61),v(0.121,0.164,0.048)), ash())
+    s.instance(r.drum, rod(frame,v(-0.126,1.15,0.59),v(0.126,1.15,0.59),0.098), steel())
+    s.instance(r.drum, rod(frame,pad,pivot,0.037), alloy())
+    s.instance(r.drum, rod(frame,pad.lerp(pivot,0.46),pivot,0.064), carbon())
+    s.instance(r.drum, rod(frame,pad.lerp(pivot,0.49),pad.lerp(pivot,0.75),0.067), orange())
+    s.instance(r.drum, rod(frame,pad.lerp(pivot,0.432),pad.lerp(pivot,0.48),0.071), steel())
+    s.instance(r.drum, rod(frame,pad.lerp(pivot,0.32),pad.lerp(pivot,0.38),0.044), copper())
+    for j in 0..2 {
+        let sign = if j == 0 { -1.0 } else { 1.0 }
+        let strut = v(sign*0.207, 0.825, 0.443)
+        let ankle = v(sign*0.058, 0.147, 1.063)
+        s.instance(r.bolt, rod(frame,v(sign*0.12,1.15,0.59),v(sign*0.136,1.15,0.59),0.054), alloy())
+        s.instance(r.bolt, rod(frame,v(sign*0.096,0.124,1.08),v(sign*0.111,0.124,1.08),0.026), alloy())
+        s.instance(r.drum, rod(frame,strut,ankle,0.022), steel())
+        s.instance(r.drum, rod(frame,strut,strut.lerp(ankle,0.34),0.032), ash())
+        s.instance(r.drum, rod(frame,strut.lerp(ankle,0.32),strut.lerp(ankle,0.39),0.036), carbon())
+        s.instance(r.drum, rod(frame,ankle.lerp(strut,0.21),pad.lerp(pivot,0.244),0.015), alloy())
     }
-    for i in 0..3 {
-        let angle = i.to_f32() * 2.0943951
-        let face = root.yaw(angle)
-        let feet = root.yaw(angle + 1.0471976)
-        // Retrorocket bell and splayed pressure strut.
-        s.instance(r.shoe, feet.compose(pos(0.0, 0.075, 1.07)), ink)
-        s.instance(r.box, feet.compose(pos(0.0, 0.44, 0.925)).pitch(-0.401).scaled(0.14, 0.82, 0.15), silver)
-        s.instance(r.box, feet.compose(pos(0.0, 0.655, 0.888)).pitch(-0.342).scaled(0.23, 0.48, 0.27), orange)
-        s.instance(r.box, feet.compose(pos(0.0, 1.15, 0.827)).scaled(0.212, 0.834, 0.134), ink)
-        s.instance(r.box, feet.compose(pos(0.0, 1.16, 0.905)).scaled(0.152, 0.61, 0.074), silver)
-        s.instance(r.box, feet.compose(pos(0.0, 1.24, 0.951)).scaled(0.084, 0.395, 0.025), lamp)
-        // Raised hatch with a dark inset and three avionics stripes.
-        s.instance(r.box, face.compose(pos(0.0, 1.255, 0.77)).scaled(0.632, 0.75, 0.192), ocean)
-        s.instance(r.box, face.compose(pos(0.0, 1.278, 0.822)).scaled(0.55, 0.615, 0.146), ink)
-        s.instance(r.box, face.compose(pos(0.0, 1.3, 0.875)).scaled(0.464, 0.451, 0.097), glass)
-        s.instance(r.box, face.compose(pos(0.0, 1.03, 0.911)).scaled(0.28, 0.027, 0.02), lamp)
-        for k in 0..3 {
-            let x = (k.to_f32() - 1.0) * 0.111
-            let tick = face.compose(pos(x, 1.295, 0.933).rotated_about(v(0.0, 0.0, 1.0), -0.285))
-            s.instance(r.box, tick.scaled(0.061, 0.102 + k.to_f32()*0.074, 0.018), orange)
+    s.instance(r.loom, frame, copper())
+}
+
+priv fn canister(r: Courier, mut s: bloodshot.Scene3D, frame: bloodshot.Transform3D, front: bool) {
+    // The square service sill stands just proud of the cylindrical tile seam.
+    s.instance(r.plate, part(frame,v(0.0,1.584,0.506),v(0.491,0.885,0.133)), steel())
+    s.instance(r.plate, part(frame,v(0.0,1.584,0.574),v(0.466,0.835,0.035)), seal())
+    s.instance(r.plate, part(frame,v(0.0,1.584,0.595),v(0.429,0.793,0.033)), ash())
+    if front {
+        // Serialized sample door. The two stripe breaks contain the latch pins.
+        s.instance(r.plate, part(frame,v(0.0,1.668,0.61),v(0.354,0.454,0.024)), ceramic())
+        s.instance(r.sun, frame.compose(pos(0.0,1.693,0.624)).pitch(1.57079633), orange())
+        s.instance(r.bar, part(frame,v(0.0,1.672,0.624),v(0.212,0.017,0.008)), carbon())
+        s.instance(r.bar, part(frame,v(0.0,1.638,0.624),v(0.134,0.014,0.008)), carbon())
+        s.instance(r.bar, part(frame,v(0.0,1.879,0.622),v(0.326,0.028,0.01)), orange())
+        // Optical tracking bars for the loading robot on the dock.
+        for k in 0..11 {
+            let x = (k.to_f32()-5.0)*0.014
+            let w = if k%3 == 1 { 0.011 } else { 0.005 }
+            s.instance(r.bar, part(frame,v(x,1.503,0.623),v(w,0.031,0.005)), steel())
         }
+        s.instance(r.plate, part(frame,v(0.0,1.316,0.618),v(0.328,0.128,0.027)), carbon())
+        s.instance(r.bar, part(frame,v(0.037,1.34,0.632),v(0.162,0.019,0.011)), signal())
+        for j in 0..3 {
+            let x = (j.to_f32() - 1.0)*0.066
+            s.instance(r.bar, part(frame,v(x+0.041,1.296,0.632),v(0.048,0.022,0.012)), steel())
+        }
+        s.instance(r.bolt, rod(frame,v(-0.101,1.316,0.626),v(-0.101,1.316,0.646),0.032), orange())
+    } else {
+        s.instance(r.plate, part(frame,v(0.0,1.64,0.615),v(0.335,0.54,0.032)), carbon())
+        for j in 0..8 {
+            let y = 1.432 + j.to_f32()*0.058
+            s.instance(r.bar, frame.compose(pos(0.0,y,0.64).pitch(-0.42)).scaled(0.295,0.017,0.042), alloy())
+        }
+        for j in 0..2 {
+            let x = if j == 0 { -0.071 } else { 0.071 }
+            s.instance(r.drum, rod(frame,v(x,1.277,0.604),v(x,1.277,0.653),0.047), steel())
+            s.instance(r.bolt, rod(frame,v(x,1.277,0.648),v(x,1.277,0.666),0.031), copper())
+        }
+    }
+    for j in 0..2 {
+        let sign = if j == 0 { -1.0 } else { 1.0 }
         for k in 0..2 {
-            let sign = if k == 0 { -1.0 } else { 1.0 }
-            s.instance(r.rivet, face.compose(pos(sign*0.244, 1.54, 0.894)), silver)
-            s.instance(r.rivet, face.compose(pos(sign*0.244, 1.008, 0.894)), silver)
+            let y = if k == 0 { 1.239 } else { 1.928 }
+            let x = sign * 0.177
+            s.instance(r.bolt, rod(frame,v(x,y,0.601),v(x,y,0.623),0.021), steel())
+        }
+        s.instance(r.bar, part(frame,v(sign*0.229,1.59,0.575),v(0.048,0.196,0.069)), carbon())
+        s.instance(r.drum, rod(frame,v(sign*0.239,1.48,0.607),v(sign*0.239,1.70,0.607),0.027), alloy())
+    }
+}
+
+priv fn bus(r: Courier, mut s: bloodshot.Scene3D, frame: bloodshot.Transform3D) {
+    s.instance(r.plate, part(frame,v(0.0,1.626,0.532),v(0.242,1.237,0.099)), steel())
+    s.instance(r.plate, part(frame,v(0.0,1.685,0.584),v(0.201,0.909,0.037)), carbon())
+    for i in 0..2 {
+        let x = if i == 0 { -0.046 } else { 0.046 }
+        s.instance(r.drum, rod(frame,v(x,1.222,0.614),v(x,2.154,0.614),0.027), copper())
+    }
+    for j in 0..3 {
+        let y = 1.285 + 0.391*j.to_f32()
+        s.instance(r.bar, part(frame,v(0.0,y,0.62),v(0.192,0.047,0.066)), ash())
+    }
+    s.instance(r.plate, part(frame,v(0.0,1.104,0.59),v(0.254,0.181,0.143)), carbon())
+    s.instance(r.bar, part(frame,v(0.0,1.104,0.67),v(0.186,0.049,0.018)), orange())
+}
+
+priv fn maneuver(r: Courier, mut s: bloodshot.Scene3D, frame: bloodshot.Transform3D) {
+    // Shielded attitude-control ports face tangentially, clear of the lift struts.
+    s.instance(r.plate, part(frame,v(0.0,2.268,0.525),v(0.227,0.245,0.15)), carbon())
+    s.instance(r.plate, part(frame,v(0.0,2.311,0.602),v(0.169,0.127,0.038)), steel())
+    s.instance(r.bar, part(frame,v(0.0,2.318,0.623),v(0.107,0.023,0.015)), signal())
+    for j in 0..2 {
+        let d = if j == 0 { -1.0 } else { 1.0 }
+        s.instance(r.drum, rod(frame,v(d*0.097,2.217,0.551),v(d*0.16,2.217,0.551),0.051), alloy())
+        s.instance(r.drum, rod(frame,v(d*0.146,2.217,0.551),v(d*0.165,2.217,0.551),0.034), seal())
+    }
+    s.instance(r.bar, part(frame,v(0.0,2.156,0.604),v(0.182,0.029,0.019)), orange())
+}
+
+priv fn vent(r: Courier, mut s: bloodshot.Scene3D, frame: bloodshot.Transform3D) {
+    // Tangent to the fairing slope. Narrow slots face away from the optical head.
+    let panel = frame.compose(pos(0.0,2.737,0.388).pitch(-0.4397))
+    s.instance(r.plate,part(panel,v(0.0,0.0,0.0),v(0.169,0.202,0.026)), ash())
+    s.instance(r.bar,part(panel,v(0.0,0.0,0.014),v(0.137,0.152,0.008)), carbon())
+    for j in 0..4 {
+        let h = (j.to_f32()-1.5)*0.031
+        s.instance(r.bar, panel.compose(pos(0.0,h,0.023).pitch(-0.26)).scaled(0.116,0.011,0.023), alloy())
+    }
+}
+
+priv fn altitude(t: f32) -> f32 {
+    // Preserve the flight law at 60 Hz. Both runtimes consume the exact baked keys.
+    let rise = ui.clamp01((t - 0.46) * 0.87)
+    1.82 * rise*rise
+}
+
+priv fn draw_courier(r: Courier, mut s: bloodshot.Scene3D, y: f32) {
+    let root = pos(0.0, y, 0.0).yaw(y * 0.4)
+    s.instance(r.hull, root, carbon())
+    s.set_instance_name("Courier")
+    s.instance(r.nose, root, ceramic())
+    s.set_instance_name("Payload fairing")
+    s.instance(r.dome, root, carbon())
+    s.instance(r.bell, root, steel())
+    s.set_instance_name("Expansion nozzle")
+    s.instance(r.ring, band(root,0.183,0.35,0.028), copper())
+    s.instance(r.ring, band(root,0.426,0.232,0.033), copper())
+    s.instance(r.ring, band(root,0.586,0.435,0.039), alloy())
+    s.instance(r.ring, band(root,0.67,0.458,0.067), steel())
+    s.instance(r.ring, band(root,0.863,0.553,0.067), alloy())
+    s.instance(r.ring, band(root,0.924,0.548,0.041), copper())
+    s.instance(r.ring, band(root,2.204,0.562,0.094), carbon())
+    s.instance(r.ring, band(root,2.298,0.551,0.054), orange())
+    s.instance(r.ring, band(root,2.517,0.505,0.031), steel())
+    s.instance(r.ring, band(root,3.103,0.224,0.032), copper())
+    s.instance(r.drum, band(root,3.362,0.056,0.039), alloy())
+    s.instance(r.drum, band(root,3.399,0.036,0.043), beacon())
+    s.instance(r.drum, band(root,3.432,0.042,0.026), steel())
+    for i in 0..8 {
+        let face = root.yaw(i.to_f32()*0.7853981634)
+        s.instance(r.tile, face.compose(pos(0.0,1.561,0.0)), if i%2 == 0 { ceramic() } else { ash() })
+        s.instance(r.plate, part(face,v(0.0,0.758,0.478),v(0.162,0.119,0.096)), steel())
+        s.instance(r.bar, part(face,v(0.0,0.788,0.531),v(0.108,0.027,0.019)), orange())
+        s.instance(r.drum, rod(face,v(0.0,0.583,0.422),v(0.0,0.739,0.512),0.019), copper())
+        // Service seams and narrow lift points in the heat shield.
+        let seam = face.yaw(0.392699082)
+        s.instance(r.bar, part(seam,v(0.0,1.561,0.544),v(0.028,1.24,0.032)), carbon())
+        s.instance(r.bar, seam.compose(pos(0.0,2.814,0.352).pitch(-0.4397)).scaled(0.009,0.504,0.009), steel())
+        s.instance(r.bar, part(seam,v(0.0,2.461,0.501),v(0.034,0.108,0.018)), alloy())
+        for j in 0..2 {
+            let h = if j == 0 { 1.044 } else { 2.07 }
+            s.instance(r.bar,part(seam,v(0.0,h,0.552),v(0.088,0.071,0.037)), steel())
+            s.instance(r.bolt,rod(seam,v(0.0,h,0.564),v(0.0,h,0.583),0.019), alloy())
+        }
+        if i%2 == 1 {
+            landing_gear(r, mut s, face)
+            maneuver(r, mut s, face)
+            vent(r, mut s, face)
+        } else if i%4 == 0 {
+            canister(r, mut s, face, i == 0)
+        } else {
+            bus(r, mut s, face)
         }
     }
-    for i in 0..18 {
-        let rail = root.yaw(i.to_f32() * 0.34906585)
-        s.instance(r.box, rail.compose(pos(0.0, 1.93, 0.836)).scaled(0.132, 0.058, 0.036), silver)
-    }
-    s.instance(r.rivet,root.compose(pos(0.0,2.862,0.0)).scaled(2.74,2.74,2.74),lamp)
-    let target = v(0.0,y+1.24,0.0)
-    s.area_light(r.card, v(-3.5, 5.42, 4.4), target, v(0.0,1.0,0.0), 3.12, 3.61, v(173.0,147.0,132.0))
-    s.area_light(r.card, v(3.67, 3.39, -2.2), target, v(0.0,1.0,0.0), 1.49, 4.62, v(84.0,149.0,198.0))
+    let target = v(0.0,y+1.57,0.0)
+    s.area_light(r.card,v(-3.8,5.1,4.4),target,v(0.0,1.0,0.0),2.7,4.1,v(137.0,124.0,99.0))
+    s.area_light(r.card,v(3.93,4.8,-2.8),target,v(0.0,1.0,0.0),1.4,5.6,v(88.0,138.0,172.0))
 }
 
 impl bloodshot.Painter for Courier {
     fn draw(r: Courier, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
         view.stack("launch", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
-            let t = bloodshot.secs(sample.t_ns)
+            let height = altitude(bloodshot.secs(sample.t_ns))
+            // Follow the actual launch curve. The shoes stay in frame through
+            // the hold, the initial slow ascent and the full yaw manoeuvre.
             let camera = bloodshot.Camera3D {
-                eye: v(3.12, 3.12+t*0.58, 6.8), target: v(0.0, 1.48+t*0.965, 0.0)
-                fov_y_deg: 32.0, focus_distance: 7.25
+                eye: v(3.42,3.1+height*0.88,7.61), target: v(0.0,1.57+height*0.94,0.0)
+                fov_y_deg: 33.0, focus_distance: 8.4
             }
             stage.scene3d.begin(camera, bloodshot.Trace3D {
-                spp: 12u32, bounces: 3u32, environment: v(0.12,0.17,0.28), exposure: 1.2
+                spp: 12u32, bounces: 3u32, environment: v(0.1,0.15,0.21), exposure: 1.12
                 sample_key: .Some(27u64), denoise_passes: 2u32
             })
-            draw_courier(r, mut stage.scene3d, t)
+            draw_courier(r, mut stage.scene3d, height)
         }
     }
 }
@@ -128,11 +323,19 @@ impl bloodshot.Painter for Courier {
 priv fn film() -> bloodshot.Scene<Courier> fails { bloodshot.Error } {
     let g = bloodshot.Geometry3D {}
     let rig = Courier {
-        shell: g.add(pressure_hull()), crown: g.add(cap()), nozzle: g.add(jet())
-        hoop: g.add(bloodshot.Mesh3D.ring(0.88,1.0,0.117,0.016,40))
-        shoe: g.add(bloodshot.Mesh3D.slab_segs(v(0.38,0.15,0.37),0.07,3))
-        box: g.add(bloodshot.Mesh3D.slab_segs(v(1.0,1.0,1.0),0.135,2))
-        rivet: g.add(bloodshot.Mesh3D.icosphere(0.026,1u32)), card: g.add(bloodshot.Mesh3D.panel())
+        hull: g.add(barrel()), nose: g.add(fairing()), dome: g.add(radome()), bell: g.add(nozzle())
+        tile: g.add(skin()), foot: g.add(shoe()), loom: g.add(harness())
+        ring: g.add(bloodshot.Mesh3D.arc_shell(bloodshot.ArcShellOptions {
+            r_inner: 0.82, r_outer: 1.0, height: 1.0, sweep_rad: std.f32.TAU, segments: 32
+        }))
+        drum: g.add(bloodshot.Mesh3D.cylinder(1.0,1.0,12,true))
+        bolt: g.add(bloodshot.Mesh3D.cylinder(1.0,1.0,6,true))
+        bar: g.add(girder())
+        plate: g.add(bloodshot.Mesh3D.slab_segs(v(1.0,1.0,1.0),0.062,1).creased_normals(2.0))
+        sun: g.add(bloodshot.Mesh3D.arc_shell(bloodshot.ArcShellOptions {
+            r_inner: 0.0, r_outer: 0.073, height: 0.009, sweep_rad: std.f32.PI, segments: 16
+        }))
+        card: g.add(bloodshot.Mesh3D.panel())
     }
     let seq = bloodshot.Seq.new()
     let _ = seq.beat("Docked")
@@ -160,4 +363,3 @@ pub fn main() -> u8 {
         }
     }
 }
-

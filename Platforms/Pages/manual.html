@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#060d20">
+  <meta name="robots" content="noindex">
+  <title>Download SUNSKIM for Windows</title>
+  <link rel="icon" href="../../../assets/favicon.png">
+  <link rel="stylesheet" href="../../../site.css?v=200">
+  <link rel="stylesheet" href="./transfer.css">
+  <script src="./download.js" defer></script>
+</head>
+<body>
+  <main id="manual">
+    <div class="wrap">
+      <a class="brand" href="../../../"><img src="../../../assets/emblem.png" alt="">SUNSKIM</a>
+      <h1>Windows <em>Unreal</em></h1>
+      <div class="eyebrow"><i></i> Version @VERSION@ · 64-bit · @SIZE@ MB</div>
+      <p>Choose Download ZIP to save the full Unreal Engine 5.9 game in one file. The download checks each part as it arrives. Extract the ZIP, open the Windows folder and run <strong>Sunskim.exe</strong>.</p>
+      <a class="cta primary" data-build="unreal" href="#files">Download ZIP</a>
+      <a class="text-link" href="../../../#download">Other platforms →</a>
+      <h2 id="files" tabindex="-1">Individual files</h2>
+      <p>If the download stalls or JavaScript is off, save all @COUNT@ parts below to one folder. Keep the original filenames. Open the first part ending in <strong>.zip.001</strong> with <a class="text-link" href="https://www.7-zip.org/">7-Zip</a> and extract the game.</p>
+      <div class="files">
+@LINKS@
+      </div>
+      <p class="checksum">SHA-256 for the complete ZIP<br><code>@HASH@</code></p>
+      <div class="outro"><a class="text-link" href="../../../play/">Play the full browser campaign →</a></div>
+    </div>
+  </main>
+  @DIALOG@
+</body>
+</html>

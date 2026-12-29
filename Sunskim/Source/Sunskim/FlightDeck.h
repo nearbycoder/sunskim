@@ -40,7 +40,10 @@ public:
     void Panel(float X,float Y,float Width,float Height);
     void Title();
     void Shop();
+    void Blueprints();
+    void Construction();
     void Garage();
+    void PaintShop();
     void Atlas();
     void Pause();
     void Guide();

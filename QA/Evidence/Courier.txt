@@ -1,9 +1,0 @@
-﻿CLEAN (100 frames, 0 findings, 2 ms)
-export-glb: wrote Courier.glb at 00:00.000 (79 nodes, 16 meshes, 39708 tris, 7 materials, 0 textures, 243416 bytes)
-Courier.skm 24612 vertices 79 instances
-SUNSKIM motion baked, 79 parts x 100 frames, 60 fps. Last key (np.float64(182.0), 0.7280000483057654)
-
-Extracted-source rebuild, all three SHA-256 hashes matched
-40ef8fb174c8d4759a851ad4dc8578da416bf74db213686676b6e84133c411a1  Courier.glb
-0fab38f8a2ea3d8c8dca26a3f60eb49af7e94e314aaaae57d5a6bdb0b925d4af  Courier.skm
-f4b3281a32bb181d5dcc30364eec85d38935f0dee3887053178186b20201e107  Courier.ska

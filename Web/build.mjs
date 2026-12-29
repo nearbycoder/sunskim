@@ -15,3 +15,11 @@ if (!result.success) {
 }
 await copyFile(resolve(import.meta.dir,'node_modules/three/LICENSE'),resolve(outdir,'THREE-LICENSE.txt'));
 for (const file of result.outputs) console.log(file.path,file.size,'bytes');
+await import('./offline.mjs');
+await import('./equipment.mjs');
+const viewer=await Bun.build({
+  entrypoints:[resolve(import.meta.dir,'src/showroom.js')],
+  target:'browser',format:'esm',minify:true,outdir:resolve(outdir,'..'),naming:'showroom.js',
+  banner:'/*! SUNSKIM 3D garage | Includes Three.js, copyright 2010-2025 Three.js authors. See play/THREE-LICENSE.txt */'
+});
+if(!viewer.success) throw new AggregateError(viewer.logs,'Showroom build failed');

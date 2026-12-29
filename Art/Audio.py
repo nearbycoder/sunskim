@@ -46,3 +46,6 @@ write('Tap',cut(c[:3960],.002,.031),-22)
 write('OK',cut(resample_poly(c[:17400],3,4,axis=0),.002,.11),-22)
 write('Error',cut(filt(resample_poly(c[12800:21700],8,5,axis=0),'lowpass',720),.005,.095),-22)
 write('Scan',cut(np.concatenate((c[26700:55000][::-1],c[26700:69600])),.12,.24),-25)
+
+from Score import build as score
+score()

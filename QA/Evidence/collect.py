@@ -1,0 +1,318 @@
+"""Build the published SUNSKIM evidence from the test outputs, without raw logs.
+
+Run from a checkout with VerifyBatch.ps1, CheckWindows.ps1 and pilot results.
+The input logs stay local. Only allowlisted measurements and screenshots leave
+the test folders. See Verification.md for invocation and test boundaries.
+"""
+import argparse
+import csv
+from hashlib import sha256
+import io
+import json
+from pathlib import Path
+import re
+import statistics
+
+from PIL import Image
+
+OUT = Path(__file__).resolve().parent
+QA = OUT.parent
+ROOT = QA.parent
+LOGS = ROOT/'BuildLogs'
+LAYOUTS = dict(Main=(1920,1080), Tall=(900,1600), Ultra=(2560,1080),
+               Narrow=(800,1728), Standard=(1440,1080), Square=(1080,1080), Slate=(1080,1440))
+STYLES = {1:'mixed', 5:'wheels', 9:'boots', 11:'freight', 14:'boots', 15:'wheels',
+          22:'mixed', 29:'boots', 34:'freight', 43:'freight', 54:'wheels', 73:'mixed'}
+
+
+def check(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def read(path):
+    data = path.read_bytes()
+    return data.decode('utf-16' if data.startswith(b'\xff\xfe') else 'utf-8-sig', errors='replace').replace('\r\n','\n')
+
+
+def emit(name, value):
+    (OUT/name).write_text(value.rstrip()+'\n', encoding='utf8', newline='\n')
+
+
+def table(name, rows):
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=list(rows[0]), lineterminator='\n')
+    writer.writeheader()
+    writer.writerows(rows)
+    emit(name, buf.getvalue())
+
+
+def extract(pattern, text):
+    match = re.search(pattern, text)
+    check(match, 'Missing test record '+pattern)
+    return match.groups()
+
+
+def log(name, suffix='.log'):
+    text = read(LOGS/(name+suffix))
+    if suffix == '.log':
+        check('SUNTEST END failures=0' in text and 'SUNTEST FAIL' not in text, 'Incomplete run '+name)
+    return text
+
+
+def picture(path, name, limit=1440):
+    with Image.open(path) as img:
+        img = img.convert('RGB')
+        img.thumbnail((limit,limit),Image.Resampling.LANCZOS)
+        img.save(OUT/(name+'.webp'), quality=91, method=5)
+
+
+def screens(prefix):
+    layout_rows, checks = [], []
+    for label,(width,height) in LAYOUTS.items():
+        run = prefix+label
+        text = log(run)
+        passed = re.findall('SUNTEST PASS (.*)', text)
+        check(len(passed) >= 154 and (not checks or checks == passed), 'Different checks in '+run)
+        checks = passed
+        check('SUNTEST ROUTES clear=1 gates=72 laps=42 rigs=7' in text, 'Missing route coverage')
+        check('SUNTEST tuning tracks=12 ranks=2304' in text, 'Missing ranks')
+        shots = sorted((QA/run).glob('*.png'))
+        check(len(shots) == 56, 'Incomplete captures '+run)
+        for shot in shots:
+            with Image.open(shot) as image:
+                check(image.size == (width,height), 'Wrong resolution '+shot.name)
+                image.verify()
+        layout_rows.append(dict(run=run,width=width,height=height,passed=len(passed),failures=0,captures=len(shots)))
+    table('Layouts.csv', layout_rows)
+    emit('ControlsQA.txt', '\n'.join('PASS '+check for check in checks))
+    for layout, names in (('Main', ['04-Sweep','05-Xbox','06-Shop','28-Conveyor','31-PaintShop','36-Timed']),
+                          ('Narrow', ['08-Touch','34-RouteMap'])):
+        for name in names:
+            picture(QA/(prefix+layout)/(name+'.png'),name.split('-')[1])
+    return {'checks':sum(row['passed'] for row in layout_rows),'captures':sum(row['captures'] for row in layout_rows),
+            'runs':len(layout_rows),'routeLaps':42}
+
+
+def campaign_summary(engine, case, periods, elapsed, **extra):
+    check(len(periods)==72 and min(periods)>=300 and max(periods)<=600, 'Cadence outside 5-10 minutes '+case)
+    check(elapsed>=8*3600 and abs(sum(periods)-elapsed)<2, 'Invalid duration '+case)
+    return dict(engine=engine,case=case,seconds=round(elapsed,2),blueprints=72,purchased=2304,
+                minMinutes=round(min(periods)/60,3),meanMinutes=round(statistics.mean(periods)/60,3),
+                maxMinutes=round(max(periods)/60,3),**extra)
+
+
+def native_journeys(prefix):
+    grades, summaries = [], []
+    for name in ('Mixed','Boots','Sixty'):
+        text = log(prefix+name)
+        hz, foot = extract('SUNTEST JOURNEY input_hz=10 simulation_hz=([0-9]+) foot=([01])',text)
+        periods = []
+        pattern = (r'SUNTEST JOURNEY grade=(\d+) blueprint=(.+?) period=([\d.]+)s elapsed=([\d.]+)s '
+                   r'active=([\d.]+)s restored=([\d.]+)% ranks=(\d+) shipped=(\d+)')
+        for grade, label, period, elapsed, active, clean, ranks, sent in re.findall(pattern, text):
+            periods.append(float(period))
+            check(int(grade)==len(periods) and int(ranks)==int(grade)*32, 'Bad grade '+grade)
+            check(float(active)>=420*int(grade)-.15, 'Insufficient active cleaning')
+            grades.append(dict(run=name,grade=int(grade),blueprint=label,seconds=period,elapsed=elapsed,
+                               activeSeconds=active,restoredPercent=clean,ranks=ranks,shipped=sent))
+        check(float(grades[-1]['restoredPercent'])==100, 'Unfinished Unreal campaign')
+        result, = extract('SUNTEST JOURNEY result (.*)',text)
+        parts = dict(pair.split('=') for pair in result.split())
+        check(parts['cadence']=='72/72' and parts['left']=='0' and int(parts['remote'])>0, 'Invalid result')
+        summaries.append(campaign_summary('Unreal',name,periods,float(parts['simulated'][:-1]),
+            activeSeconds=float(parts['active'][:-1]),simulationHz=int(hz),onFoot=bool(int(foot)),
+            deliveries=int(parts['shipments']),manual=int(parts['manual']),remote=int(parts['remote'])))
+    table('UnrealGrades.csv', grades)
+    return summaries
+
+
+def web_report(path):
+    data=json.loads(read(path))
+    case=data['scenario']+'-'+str(data['seed'])
+    check(data['grade']==72 and data['saveCount']==12 and data['purchases']==2304, 'Incomplete '+case)
+    check(data['cleared']==data['total']==data['held']+data['shipped']+data['inTransit']==18368263, 'Lost cargo '+case)
+    check(data['remoteFees']>0 and data['records'][-1]['clean']==100, 'Unfinished campaign '+case)
+    periods=[]
+    prev=0
+    for r in data['records']:
+        check(r['grade']==len(periods)+1 and r['ranks']==32*r['grade'], 'Bad rank count')
+        check(abs((r['time']-prev)-r['minutes']*60)<.05, 'Bad grade interval')
+        periods.append(r['minutes']*60)
+        prev=r['time']
+    check(min(periods)>=420-.04 and abs(data['elapsed']-prev)<.1, 'Clock mismatch')
+    if data['scenario']=='freight':
+        check(data['beltLoads']>25 and data['stations']>10, 'Missing freight')
+    summary=campaign_summary('Web',case,periods,data['elapsed'],deliveries=r['shipments'],cores=r['core'],
+                             belts=data['belts'],fieldRelays=data['stations'],beltLoads=data['beltLoads'])
+    return data,summary
+
+
+def web_journeys(prefix):
+    records,summaries=[],[]
+    for seed,style in STYLES.items():
+        data,summary=web_report(LOGS/f'{prefix}-{seed}.json')
+        check(data['seed']==seed and data['scenario']==style, 'Unexpected pilot')
+        summaries.append(summary)
+        for r in data['records']:
+            records.append(dict(run=summary['case'],grade=r['grade'],minutes=r['minutes'],elapsed=r['time'],
+                restoredPercent=r['clean'],equipment=r['kit'],shipments=r['shipments'],
+                belts=r['beltLoads'],ranks=r['ranks'],cores=r['core']))
+    table('BrowserGrades.csv', records)
+    return summaries
+
+
+def timing(prefix):
+    series=[]
+    for label,width,height in [('Fluid',1920,1080),('High',2560,1440)]:
+        run=prefix+label
+        text=log(run)
+        frames=read(QA/run/'Timing.csv')
+        rows=list(csv.DictReader(io.StringIO(frames)))
+        ms=sorted(float(row['time_ms']) for row in rows)
+        n=len(ms)
+        check(n>40 and all(int(r['frame'])==i for i,r in enumerate(rows)), 'Missing samples')
+        recorded, fps, p99, distance=extract(
+            r'SUNTEST STRESS n=(\d+) .*?average_fps=([\d.]+) .*?p99=([\d.]+)ms .*?distance=([\d.]+)m',text)
+        check(int(recorded)==n and abs(float(fps)-1000/statistics.mean(ms))<.015, 'Invalid timing summary')
+        check(abs(float(p99)-ms[int(n*.99)])<.001, 'Invalid p99')
+        check('RTX 4080' in text and 'i9-13900K' in text,'Update test hardware description')
+        check(len(re.findall(r'SUNTEST STRESS .+? restored=',text))==8, 'Missing stress route')
+        emit(f'Timing{height}.csv',frames)
+        series.append(dict(width=width,height=height,frames=n,seconds=round(sum(ms)*.001,3),
+            averageFPS=float(fps),p50ms=ms[int(n*.5)],p95ms=ms[int(n*.95)],p99ms=ms[int(n*.99)],
+            maxMs=ms[-1],over16_67ms=sum(t>16.67 for t in ms),over33_34ms=sum(t>33.34 for t in ms),
+            metres=float(distance)))
+    return series
+
+
+def network(prefix):
+    checks=[]
+    for name in ['Crew','Drop','Large','Finale']:
+        text=log(prefix+name,'.run.txt')
+        rows=re.findall('SOLARNET (.+PASS.*)',text)
+        check(rows and 'SOLARNET FAIL' not in text, name+' failed')
+        checks.extend(name+' '+row for row in rows)
+        if name=='Finale':
+            host,=extract('HOST FINAL PASS (.*)',text)
+            guest,=extract('GUEST FINAL PASS (.*)',text)
+            check(host==guest, 'Final state divergence')
+        elif name=='Drop':
+            check('GUEST RETURN PASS' in text,'Guest did not return after host loss')
+        else:
+            for match in ['HOST BELT PASS','GUEST PAINT PASS','GUEST UPGRADE PASS',
+                          'GUEST SELL PASS','LOGOUT PASS','GUEST LOCK PASS']:
+                check(match in text,name+' missing '+match)
+    check('failed join notice' in log(prefix+'Connect'),'Missing failed join')
+    fleet=log(prefix+'Fleet','.run.txt')
+    participants=re.findall('SOLARSCALE PASS id=([0-9]+) tank=[0-9]+ (.*)',fleet)
+    check(sorted(int(i) for i,_ in participants)==list(range(1,17))
+          and len({state for i,state in participants})==1,'Fleet disagreement')
+    checks.append('Fleet 16 peers '+participants[0][1])
+    web=read(LOGS/(prefix+'Web.txt'))
+    webchecks=re.findall('SUNTEST PASS (.*)',web)
+    check(len(webchecks)==3 and '16 pilots' in web and 'IndexedDB' in web, 'Web loopback failed')
+    checks.extend(webchecks)
+    emit('Crew.txt','\n'.join(checks))
+
+
+def audio(prefix):
+    text=log(prefix+'Score')
+    pieces=re.findall(r'SCORE start=\d+ at=([\d.]+) piece=(\w+) duration=([\d.]+)',text)
+    check([p[1] for p in pieces]==['Starwake','Driftglass','Railglow','Umbra','Starwake'],'Score order')
+    hz,seconds,peak=extract(r'SCORE hz=(\d+) channels=2 seconds=(\d+) peak=([\d.]+)',text)
+    meters=read(QA/(prefix+'Score')/'Score.csv')
+    check(len(meters.splitlines())==int(seconds)+1 and float(peak)<1,'Unexpected score levels')
+    emit('Score.csv',meters)
+    reel=log(prefix+'Reel')
+    check('SUNTEST END failures=0 demo=2400' in reel,'Reel incomplete')
+    check('SUNTEST MIX hz=48000 channels=2 seconds=40.000' in reel, 'Unexpected reel mix')
+    stats=read(LOGS/(prefix+'ReelMeters.txt'))
+    lufs=re.findall(r'I:\s+(-?[\d.]+) LUFS',stats)
+    peaks=re.findall(r'Peak:\s+(-?[\d.]+) dBFS',stats)
+    check(len(lufs)==2 and len(peaks)==2 and all(float(p)<0 for p in peaks),'Missing loudness readings')
+    return {'sampleRate':int(hz),'channels':2,'measuredSeconds':int(seconds),'peak':float(peak),
+            'cueStarts':[{'track':name,'at':float(t),'duration':float(length)} for t,name,length in pieces],
+            'trailer':{'seconds':40,'frames':2400,'integratedLUFS':float(lufs[0]),'truePeakDBFS':float(peaks[0])}}
+
+
+def platforms(prefix):
+    cases=[]
+    for label,w,h,api in [('D3D12',1920,1080,'D3D12'),('D3D11',1600,900,'D3D11'),('Tall',900,1600,'D3D12')]:
+        folder=QA/(prefix+label)
+        report=read(folder/'Report.txt')
+        check(report.startswith('SUNSKIM 2 startup check') and 'Failures=0' in report and
+              'Shipments=1' in report and 'No profile written' in report,'Bad launcher test')
+        dust,credits=extract(r'Dust=(\d+)\s+Credits=(\d+)',report)
+        check(int(dust)>0 and dust==credits, 'Bad delivery')
+        for shot in ['Title','Sweep','Delivery','Map']:
+            with Image.open(folder/(shot+'.png')) as img:
+                check(img.size==(w,h), 'Launcher resolution mismatch')
+                img.verify()
+        cases.append({'api':api,'width':w,'height':h,'dust':int(dust),'credits':int(credits),'failures':0})
+    picture(QA/(prefix+'D3D12')/'Delivery.png','Shipping')
+    picture(QA/(prefix+'Tall')/'Title.png','PortraitTitle')
+    android=LOGS/'AndroidV2/Guest'
+    for name in ['LaunchBuild02','LaunchMobileBack','LaunchXbox','LaunchStickEnd']:
+        picture(android/(name+'.png'),name)
+    return cases
+
+
+def endurance(path, base, require_wall):
+    data,summary=web_report(path)
+    check(data['realtime']==require_wall and (not require_wall or data['seconds']+.01>=data['elapsed']),
+          'Unverified clock')
+    samples=data['samples']
+    check(len(samples)>90 and data['saves']>2500, 'Missing storage snapshots')
+    check(all(b['active']>=a['active'] and b['seconds']>=a['seconds'] and b['cleaned']>=a['cleaned']
+              for a,b in zip(samples,samples[1:])), 'Checkpoints went backwards')
+    changed=[]
+    for key,want in data['inputHashes'].items():
+        path=(ROOT/'Web'/key).resolve()
+        check(path.is_relative_to(ROOT),'Unexpected source path')
+        if sha256(path.read_bytes()).hexdigest()!=want:
+            changed.append(key)
+    if data.get('backend')=='IndexedDB':
+        check(not changed and data['freightReads']>25 and data['finalReload'],'Incomplete IndexedDB run')
+    else:
+        check(set(changed)<={'src/save.js'},'Unexpected pilot change')
+    picks=['started','finished','realtime','seed','scenario','seconds','elapsed','grade','total','cleared','purchases',
+           'held','inTransit','shipped','saveCount','saves','peakBytes','peakExport','inputHashes','backend','credits',
+           'freightReads','finalReload','transactions','writeP50ms','writeP99ms','writeMaxMs','fixtureSha256']
+    summary.update({k:data[k] for k in picks if k in data})
+    summary['wallSeconds']=summary.pop('seconds')
+    summary['simulatedSeconds']=summary.pop('elapsed')
+    summary['sourceChangesSinceStart']=changed
+    table(base+'Samples.csv',samples)
+    emit(base+'.json',json.dumps(summary,indent=2))
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--prefix',default='V2Launch')
+    parser.add_argument('--zip-prefix',default='V2Zip')
+    parser.add_argument('--web-prefix',default='radar')
+    parser.add_argument('--fast',type=Path,default=LOGS/'V2LiveFast01.json')
+    parser.add_argument('--mixed',type=Path)
+    parser.add_argument('--freight',type=Path)
+    args=parser.parse_args()
+    p=args.prefix
+    report={'layouts':screens(p),'unreal':native_journeys(p),'web':web_journeys(args.web_prefix),
+            'frameTime':timing(p),'audio':audio(p),'shipping':platforms(args.zip_prefix)}
+    network(p)
+    endurance(args.fast,'IndexedDB',False)
+    if args.mixed:
+        endurance(args.mixed,'WallClockMixed',True)
+    if args.freight:
+        endurance(args.freight,'WallClockFreight',True)
+    emit('Results.json',json.dumps(report,indent=2))
+    print('PASS',report['layouts'])
+    for group in ['unreal','web']:
+        runs=report[group]
+        print(group,len(runs),'runs, hours',min(r['seconds'] for r in runs)/3600,max(r['seconds'] for r in runs)/3600,
+              'minutes per grade',min(r['minMinutes'] for r in runs),max(r['maxMinutes'] for r in runs))
+    print(report['frameTime'])
+
+
+if __name__=='__main__':
+    main()

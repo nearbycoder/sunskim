@@ -36,20 +36,26 @@ void ASunPlayer::DiagnosticsTick(float Dt)
             if(Pilot.Load<=5||Sun::Distance(CheckPosition,Pilot.Up)<190||Screen!=EScreen::Play) ++CheckFailures;
             Shot(TEXT("Sweep"));Keys.Release();BlockUntil=TestClock+.16f;break;
         case 4:
-            PreviousCount=Pilot.Load;Interaction(EOrder::Home);Interaction(EOrder::Use);
+            PreviousCount=Pilot.Load;Interaction(EOrder::Remote);
+            if(Orb->Gear.Credits||Pilot.Load!=PreviousCount) ++CheckFailures;
+            Interaction(EOrder::Home);SetDevice(EDevice::Controller);
+            BlockUntil=TestClock+.2f;break;
+        case 5:
+            if(Pilot.Returning()&&TestClock<20.f) {--TestStep;break;}
+            if(!Orb->CanSell(Pilot)||Pilot.Load!=PreviousCount||Orb->Gear.Credits) ++CheckFailures;
+            Interaction(EOrder::Use);
             if(Orb->Gear.Credits!=PreviousCount||Pilot.Load) ++CheckFailures;
-            SetDevice(EDevice::Controller);
             BlockUntil=TestClock+.89f;break;
-        case 5: Shot(TEXT("Delivery"));BlockUntil=TestClock+.21f;break;
-        case 6:
+        case 6: Shot(TEXT("Delivery"));BlockUntil=TestClock+.21f;break;
+        case 7:
             SetDevice(EDevice::Fingers);Dispatch(Cmd::Map);
             BlockUntil=TestClock+.75f;break;
-        case 7: Shot(TEXT("Map"));BlockUntil=TestClock+.24f;break;
+        case 8: Shot(TEXT("Map"));BlockUntil=TestClock+.24f;break;
         default:
         {
-            if(Screen!=EScreen::Survey||Stage->Masks.Num()!=Sun::Sectors||Orb->Gear.Trips!=1||Orb->Total-Orb->Remaining!=PreviousCount)
+            if(Screen!=EScreen::Survey||Stage->Masks.Num()!=Sun::MaskCount||Orb->Depots.Num()!=Sun::Sectors||Orb->Lost.Num()!=Sun::SiteCount||Orb->Gear.Trips!=1||Orb->Total-Orb->Remaining!=PreviousCount)
                 ++CheckFailures;
-            FString Report=FString::Printf(TEXT("SUNSKIM startup check\nFailures=%d\nDust=%d\nCredits=%d\nShipments=%d\nNo profile written\n"),
+            FString Report=FString::Printf(TEXT("SUNSKIM 2 startup check\nFailures=%d\nDust=%d\nCredits=%d\nShipments=%d\nNo profile written\n"),
                 CheckFailures,Orb->Total-Orb->Remaining,Orb->Gear.Credits,Orb->Gear.Trips);
             FFileHelper::SaveStringToFile(Report,*(CheckDir/TEXT("Report.txt")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
             FPlatformMisc::RequestExit(false);

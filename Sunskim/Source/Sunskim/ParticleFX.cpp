@@ -24,7 +24,7 @@ void ASunStage::AnimateFX(float Dt)
                 double T=i/64.;
                 auto V=FaceDir(PC->Focus,k<2?T:double(k-2),k<2?double(k):T);
                 FVector Point=Ground(V,63.);
-                if(i&&i%4!=0) LightGeo.Tube(Prev,Point,10.5,10.5,Amber,4,false);
+                if(i&&i%4!=0) LightGeo.Tube(Prev,Point,48.,48.,Amber,4,false);
                 Prev=Point;
             }
         }
@@ -35,7 +35,7 @@ void ASunStage::AnimateFX(float Dt)
         const bool Full=P.Load>=World.Gear.Capacity(P.Vehicle);
         const FColor Color=Full ? Amber : Aqua;
         // Place the edge guide against the actual terrain, even where the arc crosses a face seam.
-        if(!P.Vehicle || P.bFiring)
+        if(!P.Returning()&&(!P.Vehicle||P.bFiring))
         {
             int Segments=48;
             for(int k=0;k<Segments;++k)
@@ -52,7 +52,7 @@ void ASunStage::AnimateFX(float Dt)
                 LightGeo.Quad(Base,Base+1,Base+2,Base+3);
             }
         }
-        if(P.bWorking)
+        if(P.bWorking&&!P.Returning())
         {
             const float Rate=(PC->PickTime>0?132.f:24.f)*(1+P.Vehicle*1.45f);
             Carry+=Rate*Dt;
@@ -68,8 +68,9 @@ void ASunStage::AnimateFX(float Dt)
             if(!P.Vehicle)
             {
                 // Visible flow lines meet the actual animated tool, with beads following a curved intake path.
-                const float RadiusAtHead=P.Tool==3?2.4f:.63f;
-                int Lines=P.Tool==3?1:3;
+                const bool Plasma=P.Tool==3||P.Tool==7;
+                const float RadiusAtHead=Plasma?2.4f:.63f;
+                int Lines=P.Tool==3?1:P.Tool==7?5:3;
                 for(int k=0;k<Lines;++k)
                 {
                     FVector Last=ToolTip;
@@ -79,8 +80,8 @@ void ASunStage::AnimateFX(float Dt)
                         double Phase=Time*9.7+k*2.094+T*2.8;
                         FVector Pt=FMath::Lerp(ToolTip,Aim,T)+N*(FMath::Sin(PI*T)*13.)+
                             (Fwd*FMath::Sin(Phase)+East*FMath::Cos(Phase))*T*T*(Lines>1?R*.54:1.);
-                        if(P.Tool==3 || (j+int(Time*27.f))%5<2)
-                            LightGeo.Tube(Last,Pt,RadiusAtHead*(.35+T),RadiusAtHead*(.5+T),P.Tool==3?Amber:Aqua,4,false);
+                        if(Plasma || (j+int(Time*27.f))%5<2)
+                            LightGeo.Tube(Last,Pt,RadiusAtHead*(.35+T),RadiusAtHead*(.5+T),Plasma?Amber:Aqua,4,false);
                         Last=Pt;
                     }
                 }
@@ -91,9 +92,9 @@ void ASunStage::AnimateFX(float Dt)
             FVector Point=P.Point()-P.Front*29.+P.Up*68.;
             for(double Sign:{-1.,1.}) LightGeo.Tube(Point+P.Right()*Sign*22,Point+P.Right()*Sign*22-P.Up*(60.+17.*Noise.FRand()),10,2,Aqua);
         }
-        if(PC->ScanLeft>4.6f)
+        if(PC->ScanLeft>0&&PC->ScanLeft>PC->ScanDuration-1.4f)
         {
-            float RadiusNow=70+(6.f-PC->ScanLeft)*1490;
+            float RadiusNow=70+(PC->ScanDuration-PC->ScanLeft)*1850;
             FVector Last;
             for(int i=0;i<=120;++i)
             {
@@ -128,7 +129,11 @@ void ASunStage::AnimateFX(float Dt)
         double Scale=S.Size*FMath::Clamp(S.Life/S.MaxLife*2.f,0.f,1.f);
         (S.bGlow?LightGeo:DustGeo).Gem(S.P,Up,Scale,Scale*1.42,S.Color);
     }
-    for(FVector Where:World.AutoTargets)
-        LightGeo.Tube(Ground(Where,269),Ground(Where,5),3.,13.,Aqua,6,false);
+    for(int I=0;I<ScoutOrbit.Num();++I)
+    {
+        const FVector From=ScoutOrbit[I],To=P.ScoutTargets[I];
+        if((From-To).SizeSquared()<FMath::Square(660./Radius))
+            LightGeo.Tube(Ground(From,289.+FMath::Sin(I+Time*3)*14.),Ground(To,5),2.6,11.,Aqua,6,false);
+    }
     DustGeo.Build(Effects); LightGeo.Build(Traces);
 }

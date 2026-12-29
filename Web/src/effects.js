@@ -56,13 +56,13 @@ export class Effects {
     const clean=s.surface.remaining;
     this.hot=this.last>clean?1:Math.max(0,this.hot-dt*4.2);
     this.last=clean;
-    this.ring(n,s.front,s.radius,s.working?.036:.021,s.done||s.full?0:s.working?.93:.68);
-    const age=10-s.scanTime;
-    this.scan(s.up,s.front,age*16,.16,clamp(1-age/1.7,0,.78));
-    this.ray.visible=s.working && !s.vehicle && s.tool>=2;
+    this.ring(n,s.front,s.radius,s.working?.036:.021,s.done||s.full||s.flight?0:s.working?.93:.68);
+    const age=s.scanTime>0?s.scanAge:3;
+    this.scan(s.up,s.front,age*32,.16,clamp(1-age/1.7,0,.78));
+    this.ray.visible=s.working && !s.vehicle && [2,3,5,7].includes(s.tool);
     const p=ground(n,.095);
     if (this.ray.visible) {
-      const d=p.clone().sub(tip), width=s.tool===3?.045:.015;
+      const d=p.clone().sub(tip), width=s.tool===3||s.tool===7?.041:.013;
       this.ray.position.copy(tip).lerp(p,.5);
       this.ray.scale.set(width,d.length(),width);
       this.ray.quaternion.setFromUnitVectors(V(0,1),d.normalize());

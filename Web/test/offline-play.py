@@ -1,0 +1,142 @@
+"""Exercise the minified WebGL game, Service Worker and save across a network cutoff.
+
+The test origin binds only to loopback, with a clean headless profile and no
+connection to any running browser. Pass --docs to test a downloaded Pages mirror.
+"""
+import argparse
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import mimetypes
+import os
+import secrets
+from pathlib import Path
+import subprocess
+import tempfile
+from threading import Thread, Event
+import time
+from urllib.parse import urlsplit
+
+
+HERE = Path(__file__).resolve().parent
+
+
+def exercise(shell, root, transfer=None, returned=None):
+    root = root.resolve(strict=True)
+    installed = Event()
+    fallback = []
+    fixture = (HERE / 'offline-play.html').read_bytes()
+    endpoint = '/save-' + secrets.token_hex(24)
+    saved = None
+    outbound = []
+    if transfer:
+        if transfer.suffix != '.sunskim' or not 0 < transfer.stat().st_size <= 4194304:
+            raise ValueError('Supply a small test campaign with the .sunskim extension')
+        if returned and (returned.exists() or returned.suffix != '.sunskim'):
+            raise ValueError('Use a new .sunskim path for the return file')
+        saved = transfer.read_bytes()
+        fixture = fixture.replace(b'const transferURL=null', b"const transferURL='" + endpoint.encode() + b"'")
+
+    class Origin(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def reply(self, status, kind='text/plain', data=b''):
+            self.send_response(status)
+            self.send_header('Content-Type', kind)
+            self.send_header('Content-Length', str(len(data)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            if data:
+                self.wfile.write(data)
+
+        def do_POST(self):
+            if self.path == endpoint and saved:
+                size = int(self.headers.get('Content-Length', 0))
+                if outbound or not 0 < size <= 4194304:
+                    return self.reply(400)
+                outbound.append(self.rfile.read(size))
+                return self.reply(204)
+            if self.path == '/deny-all-game-requests':
+                installed.set()
+                self.reply(204)
+            else:
+                self.reply(404)
+
+        def do_GET(self):
+            path = urlsplit(self.path).path
+            if path == '/fixture':
+                return self.reply(200, 'text/html; charset=utf-8', fixture)
+            if path == endpoint and saved:
+                return self.reply(200, 'application/json', saved)
+            if not path.startswith('/sunskim/'):
+                return self.reply(404)
+            if installed.is_set():
+                fallback.append(path)
+                return self.reply(503)
+            file = (root / path[len('/sunskim/'):]).resolve()
+            if file.is_dir():
+                file = file / 'index.html'
+            if not file.is_relative_to(root) or not file.is_file():
+                return self.reply(404)
+            kind = {'.js':'text/javascript','.webmanifest':'application/manifest+json',
+                    '.html':'text/html; charset=utf-8','.woff2':'font/woff2'}.get(file.suffix)
+            return self.reply(200, kind or mimetypes.guess_type(file.name)[0] or 'application/octet-stream', file.read_bytes())
+
+    with tempfile.TemporaryDirectory(prefix='sunskim-release-', ignore_cleanup_errors=True) as temp, \
+            ThreadingHTTPServer(('127.0.0.1', 0), Origin) as origin:
+        service = Thread(target=origin.serve_forever, daemon=True)
+        service.start()
+        folder = Path(temp)
+        args = [str(shell), '--headless', '--disable-background-networking', '--disable-component-update',
+                '--no-first-run', '--disable-sync', '--disable-extensions', '--disable-default-apps',
+                '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio',
+                '--window-size=890,600', '--user-data-dir='+str(folder / 'profile'),
+                'http://127.0.0.1:%d/fixture' % origin.server_port]
+        log = folder / 'console.log'
+        with log.open('wb') as stream:
+            opts = {'creationflags':subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
+            p = subprocess.Popen(args, stdout=stream, stderr=stream, **opts)
+            try:
+                stop = time.monotonic()+190
+                done = set()
+                while time.monotonic()<stop:
+                    lines = log.read_text('utf8', errors='replace').splitlines()
+                    for line in lines:
+                        if 'SUNTEST ' in line and line not in done:
+                            done.add(line)
+                            result = line[line.index('SUNTEST '):].split('", source:')[0]
+                            if 'SUNTEST FAIL' in result:
+                                raise RuntimeError(result)
+                            if 'SUNTEST PASS' in result:
+                                if not installed.is_set() or any(n!='/sunskim/play/sw.js' for n in fallback):
+                                    raise RuntimeError('Worker did not serve content: '+str(fallback))
+                                if saved:
+                                    if len(outbound) != 1:
+                                        raise RuntimeError('Missing campaign export')
+                                    if returned:
+                                        with returned.open('xb') as out:
+                                            out.write(outbound[0])
+                                print(result, flush=True)
+                                return
+                            print(result, flush=True)
+                    if p.poll() is not None:
+                        break
+                    time.sleep(.15)
+                raise RuntimeError('Missing result. '+str(lines[-6:]))
+            finally:
+                if p.poll() is None:
+                    p.terminate()
+                    p.wait(timeout=15)
+                origin.shutdown()
+                service.join(timeout=5)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('shell', type=Path, help='Path to chrome-headless-shell')
+    parser.add_argument('--docs', type=Path, default=HERE.parents[1] / 'docs')
+    parser.add_argument('--transfer', type=Path, help='Optional disposable solo test save, on foot with an empty tank')
+    parser.add_argument('--returned', type=Path, help='New file to receive the resumed browser campaign')
+    args = parser.parse_args()
+    if args.returned and not args.transfer:
+        parser.error('--returned requires --transfer')
+    exercise(args.shell.resolve(strict=True), args.docs, args.transfer, args.returned)

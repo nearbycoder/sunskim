@@ -1,0 +1,39 @@
+{
+  "shared": [
+    "OFL.txt",
+    "emblem.png",
+    "wordmark.png",
+    "apple-touch-icon.png",
+    "favicon.png",
+    "Barlow-SemiBold.woff2",
+    "Barlow-BlackItalic.woff2",
+    "Barlow-ExtraBold.woff2",
+    "tool0.webp",
+    "tool1.webp",
+    "tool2.webp",
+    "tool3.webp",
+    "tool4.webp",
+    "tool5.webp",
+    "tool6.webp",
+    "tool7.webp",
+    "rover.webp",
+    "glider.webp",
+    "scout.webp",
+    "hauler.webp",
+    "combine.webp",
+    "skimmer.webp",
+    "belt.webp",
+    "hopper.webp",
+    "beacon.webp",
+    "hub.webp",
+    "rocket.webp",
+    "helmet.webp",
+    "finishes.webp"
+  ],
+  "play": [
+    "game.js",
+    "game.css",
+    "index.html",
+    "THREE-LICENSE.txt"
+  ]
+}

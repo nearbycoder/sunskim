@@ -56,7 +56,40 @@ void ASunPlayer::TestDemo(float Dt)
         bReframe=true;bPhoto=false;
         Stage->Motes.Reset();
     };
-    auto& G=Orb->Gear;
+    auto& O=*Orb;
+    auto& G=O.Gear;
+    // Cut to a later campaign in memory. Advance the same surface, site
+    // totals, blueprint and rank calculations used by a real save. Leave an
+    // unworked apron by the relay so the last shot can sweep fresh dust.
+    auto Checkpoint=[&](int Grade,bool Fit=true)
+    {
+        Keys.Release();
+        if(Pilot.Load)
+        {
+            Pilot.Warp(Landing(530,-260),FVector::ForwardVector);
+            if(!O.Sell(Pilot)) ++CheckFailures;
+            Stage->LastShip=LastBoom=O.LaunchCount;
+            Stage->LaunchTime=30;
+        }
+        const int Start=O.Cleaned();
+        const int Target=Grade==71?int(int64(O.Total)*976/1000):Campaign::Threshold(O.Total,Grade);
+        for(int I=Cells-1;I>=0&&O.Cleaned()<Target;--I)
+        {
+            if(I<Area&&FMath::Abs(I%Side-Side/2)<190&&FMath::Abs(I/Side-Side/2)<190) continue;
+            O.Expose(I,false);
+        }
+        const int Added=O.Cleaned()-Start;
+        G.Shipped+=Added;G.Credits+=Added;
+        G.Trips+=FMath::Max(1,Added/G.Capacity());
+        O.FinishParts();
+        if(Fit) O.Buy(INDEX_NONE,Campaign::Ranks);
+        LastGrade=G.Grade;LastRank=G.Purchased();LastBonus=O.LatestBonus;
+        LastLoad=0;Pilot.bCanResume=false;
+        GradeTime=0;SellTime=0;
+        if(G.Grade!=Grade||G.Shipped+O.InTransit()!=O.Cleaned()) ++CheckFailures;
+        UE_LOG(LogTemp,Display,TEXT("SUNTEST DEMO cut grade=%d clean=%.2f%% tuned=%d in_transit=%d"),
+            G.Grade,100.*O.Progress(),G.Purchased(),O.InTransit());
+    };
     if(N==118) Tap(EKeys::Enter);
     if(N>=118&&N<465)
     {
@@ -74,118 +107,171 @@ void ASunPlayer::TestDemo(float Dt)
         UE_LOG(LogTemp,Display,TEXT("SUNTEST DEMO first tank=%d"),Pilot.Load);
         Keys.Release();Tap(EKeys::H);
     }
-    if(N>=465&&N<645)
+    if(N>=465&&N<694&&!Pilot.Returning())
     {
-        double Age=T-7.75;
-        double Lift=FMath::Clamp((Age-1.38)*58.,0.,47.);
-        Look(3.+Lift,Age<.83?22.:0.);
+        const FVector Target=N<=597?Ground(FOrbit::Pad(),194.):Stage->CourierPose.TransformPosition(FVector(0,0,164));
+        const FVector Aim=(Target-Pilot.Point()-Pilot.Up*EyeHeight).GetSafeNormal();
+        const double Angle=FMath::Atan2(Pilot.Right()|Aim,Pilot.Front|Aim);
+        const double Pitch=FMath::RadiansToDegrees(FMath::Asin(Aim|Pilot.Up));
+        Look(Pitch-3.,(FMath::RadiansToDegrees(Angle)+8.)*Ease(10.,Dt)/Dt);
     }
-    if(N==507)
+    if(N==597)
     {
         Tap(EKeys::E);
         if(G.Trips!=1||G.Credits<195) ++CheckFailures;
         UE_LOG(LogTemp,Display,TEXT("SUNTEST DEMO shipment=%d"),G.Credits);
     }
-    if(N==645) Tap(EKeys::Q);
-    if(N==700)
+    if(N==694)
     {
-        Tap(EKeys::Enter);
-        if(G.Tools!=1) ++CheckFailures;
+        Checkpoint(6,false);
+        Tap(EKeys::Q);
     }
-    if(N==753)
+    if(N==716) Tap(EKeys::B);
+    if(N==744)
     {
-        Tap(EKeys::Escape);
-        ResetShot(Landing(-880.,-264.),FVector(1,.41,0),-16,false,EDevice::Controller);
+        Tap(EKeys::J);
+        if(Screen!=EScreen::Blueprints||G.Purchased()!=192) ++CheckFailures;
+    }
+    if(N==780)
+    {
+        ResetShot(Landing(-980,-3330),FVector(-.84,.54,0),-21,false,EDevice::Controller);
+        Pilot.Tool=4;
         Key(EKeys::Gamepad_RightTrigger,true);
     }
-    if(N>=753&&N<976)
+    if(N==821)
     {
-        const double U=T-12.55;
-        Keys.Stick=FVector2D(.44,.88);
-        Keys.Aim=FVector2D(U<1.5?.42:.19,.0);
-        if(N==837) Tap(EKeys::Gamepad_FaceButton_Bottom);
+        Key(EKeys::Gamepad_RightTrigger,false);
+        Tap(EKeys::Gamepad_DPad_Left);
+        if(Screen!=EScreen::Construction||!Pilot.Load) ++CheckFailures;
     }
-    if(N==976)
-    {
-        Keys.Release();Tap(EKeys::Gamepad_Special_Left);
-        Focus=Selection=0;
-    }
-    if(N==1020||N==1065) Tap(EKeys::Gamepad_DPad_Down);
-    if(N==1125)
+    if(N==875)
     {
         Tap(EKeys::Gamepad_FaceButton_Bottom);
-        Pilot.Pitch=3;ToastLeft=0;
-        G.Tools=2;G.Jets=2;G.Pack=3;G.Width=1;
-        Pilot.Tool=2;Pilot.Load=0;
-        Keys.Release();Options.bThird=true;
-        SetDevice(EDevice::Fingers);bReframe=true;
+        if(O.Lines.Num()!=1) ++CheckFailures;
+        Options.bThird=true;bReframe=true;
     }
-    if(N==1140)
+    if(N>=875&&N<947)
+    {
+        const FVector ToRelay=Reject(FOrbit::Home(),Pilot.Up).GetSafeNormal();
+        const double Angle=FMath::Atan2(Pilot.Right()|ToRelay,Pilot.Front|ToRelay);
+        Look(-12.,FMath::RadiansToDegrees(Angle)*Ease(4.2,Dt)/Dt);
+    }
+    if(N==947)
+    {
+        Keys.Aim.X=0;
+        Pilot.Front=Reject(FOrbit::Home(),Pilot.Up).GetSafeNormal();
+        Pilot.Pitch=-12;
+        Tap(EKeys::Gamepad_FaceButton_Left);
+        if(!O.InTransit()||Pilot.Load) ++CheckFailures;
+        UE_LOG(LogTemp,Display,TEXT("SUNTEST DEMO belt=%d cargo=%d eta=%.2fs"),O.Lines.Num(),O.InTransit(),O.TransitTime(0));
+    }
+    if(N>=969&&N<1074) Keys.Stick=FVector2D(.19,.75);
+    if(N==1074)
+    {
+        Checkpoint(13);
+        ResetShot(Landing(-3530,-1120),FVector(1,-.37,0),-1,true,EDevice::Fingers);
+        Pilot.Tool=2;
+    }
+    if(N==1082)
     {
         Finger(0,ETouchType::Began,161,ViewH-166);
         Finger(1,ETouchType::Began,ViewW-220,ViewH-159);
         Finger(1,ETouchType::Ended,ViewW-220,ViewH-159);
         Finger(2,ETouchType::Began,ViewW*.68,ViewH*.43);
     }
-    if(N>=1140&&N<1350)
+    if(N>=1082&&N<1320)
     {
-        const double U=T-19.;
-        Finger(0,ETouchType::Moved,135+50.*FMath::Sin(U*.7),ViewH-249);
-        Finger(2,ETouchType::Moved,ViewW*.68-U*59,ViewH*.43+U*29);
+        const double U=(N-1082)/60.;
+        Finger(0,ETouchType::Moved,188+25.*FMath::Sin(U*.7),ViewH-236);
+        Finger(2,ETouchType::Moved,ViewW*.68+U*33,ViewH*.43+U*21);
         if(N==1192) Finger(3,ETouchType::Began,ViewW-86,ViewH-113);
         if(N==1238) Finger(3,ETouchType::Ended,ViewW-86,ViewH-113);
     }
-    if(N==1350)
+    if(N==1320)
     {
-        ResetShot(Landing(-1640.,-269.),FVector(1,.015,0),-13,true,EDevice::Controller);
-        G.Vehicles=1;G.Credits=465;Pilot.Vehicle=1;Pilot.Load=0;
-        Keys.bContinuous=true;
+        UE_LOG(LogTemp,Display,TEXT("SUNTEST DEMO touch load=%d belt_left=%d"),Pilot.Load,O.InTransit());
+        if(!Pilot.Load||O.InTransit()) ++CheckFailures;
+        Checkpoint(46);
+        ResetShot(O.Lost[17],ForwardAt(O.Lost[17]),-12,true,EDevice::Controller);
+        Tap(EKeys::Gamepad_FaceButton_Left);
+        if(!G.Found(17)) ++CheckFailures;
+        Tap(EKeys::Gamepad_DPad_Down);Activate(PaintEntry);
+        Selection=1;
+        if(Screen!=EScreen::PaintShop) ++CheckFailures;
     }
-    if(N>=1350&&N<1584)
+    if(N==1392)
     {
-        const double Age=T-22.5;
-        Keys.Stick=FVector2D(Age<1.2?-.072:Age<2.4?.50:-.31,.87);
-        if(N==1458) Tap(EKeys::Gamepad_FaceButton_Bottom);
+        Tap(EKeys::Gamepad_FaceButton_Bottom);
+        if(Options.Finish!=1) ++CheckFailures;
+        Routes[1].Prepare(O,1);
+        const FVector Arch=Routes[1].Points[0];
+        const FVector Near=Offset(Arch,Reject(FaceDir(1,.5,.5),Arch).GetSafeNormal()*2320.);
+        ResetShot(Near,Arch,-6,true,EDevice::Controller);
+        Pilot.Vehicle=5;
+        Tap(EKeys::Gamepad_Special_Left);
+        Tap(EKeys::Gamepad_FaceButton_Top);
+        if(Lap.Sector!=1) ++CheckFailures;
+        ToastLeft=0;
+        Key(EKeys::Gamepad_RightTrigger,true);
     }
-    if(N==1584)
+    if(N>=1392&&N<1554)
     {
-        ResetShot(FaceDir(3,.718,.412),-ForwardAt(FaceDir(3,.718,.412)),-14,true,EDevice::Desktop);
-        G.Vehicles=2;G.Width=3;G.Drones=2;G.Pack=4;Pilot.Vehicle=2;Pilot.Load=0;
-        Keys.bContinuous=true;
-        Key(EKeys::W,true);
+        const FVector ToGate=Reject(Routes[1].Points[Lap.Next%Circuit::Gates],Pilot.Up).GetSafeNormal();
+        const double Angle=FMath::Atan2(Pilot.Right()|ToGate,Pilot.Front|ToGate);
+        const double Turn=FMath::Clamp(Angle*1.85,-.83,.83);
+        Keys.Stick=FVector2D(Turn,.99);Keys.bRunLock=true;
     }
-    if(N>=1584&&N<1884)
+    if(N==1554)
     {
-        const double U=T-26.4;
-        Look(-16.-FMath::Min(U,3.)*4.,32.0*FMath::Sin(U*1.13)+8.);
-        if(N==1644) Key(EKeys::SpaceBar,true);
-        if(N==1717) Key(EKeys::SpaceBar,false);
-        if(N==1790) Key(EKeys::LeftShift,true);
+        UE_LOG(LogTemp,Display,TEXT("SUNTEST DEMO finish=%d route=%d gates=%d cargo=%d"),Pilot.Finish,Lap.Sector,Lap.Next,Pilot.Load);
+        if(!Pilot.Load||Lap.Next<1||Pilot.Finish!=1) ++CheckFailures;
+        Lap.Clear();
+        Checkpoint(60);
+        ResetShot(Landing(-3890,4110),FVector(1,.55,0),-7,true,EDevice::Desktop);
+        Pilot.Vehicle=6;
+        Keys.bContinuous=true;Key(EKeys::W,true);
     }
-    if(N==1884)
+    if(N>=1554&&N<1854)
     {
-        ResetShot(Landing(-845,60),FVector(1,-.41,0),-21,false,EDevice::Desktop);
-        G.Tools=3;Pilot.Vehicle=0;Pilot.Tool=3;Pilot.Load=0;
-        Keys.bContinuous=true;
-        Key(EKeys::D,true);
+        const double U=(N-1554)/60.;
+        Look(-7.-FMath::Min(U,3.)*3.,21.*FMath::Sin(U*1.4)-8.);
+        if(N==1624) Key(EKeys::SpaceBar,true);
+        if(N==1688) Key(EKeys::SpaceBar,false);
+        if(N==1740) Key(EKeys::LeftShift,true);
     }
-    if(N>=1884&&N<2148)
+    if(N==1854)
     {
-        const double Age=T-31.4;
-        Look(-24.+7.*FMath::Sin(Age*1.86),-46.+14.*FMath::Cos(Age*1.64));
-        if(N==1950) Tap(EKeys::F);
-        if(N==2080) Key(EKeys::D,false);
+        if(!Pilot.Load) ++CheckFailures;
+        Checkpoint(71);
+        ResetShot(Landing(-2380,2950),FVector(1,-.41,0),-21,false,EDevice::Desktop);
+        Pilot.Vehicle=0;Pilot.Tool=7;
+        Keys.bContinuous=true;Key(EKeys::D,true);
+    }
+    if(N>=1854&&N<2148)
+    {
+        const double Age=(N-1854)/60.;
+        Look(-24.+7.*FMath::Sin(Age*1.86),-34.+14.*FMath::Cos(Age*1.64));
+        if(N==1900) Tap(EKeys::F);
+        if(N==2032) Keys.Release();
+        if(N==2040)
+        {
+            const int Before=Pilot.Load;
+            Tap(EKeys::V);
+            if(!O.RemoteReady()||O.CanSell(Pilot)||!Before||Pilot.Load||O.LastShipment!=Before*4/5) ++CheckFailures;
+            UE_LOG(LogTemp,Display,TEXT("SUNTEST DEMO remote=%.2f%% cargo=%d paid=%d"),100.*O.Progress(),Before,O.LastShipment);
+        }
     }
     if(N==2148)
     {
         Keys.Release();ToastLeft=ScanLeft=0;
-        SetScreen(EScreen::Survey);Focus=Selection=0;
+        Tap(EKeys::Tab);
     }
-    if(N==2202) Tap(EKeys::Down);
+    if(N==2202) {Tap(EKeys::Right);Selection=SitesPerSector;}
     if(N==2274)
     {
         bRunning=false;
         bExists=false;
+        Orb->ResetShift();Stage->LastShip=LastBoom=0;Stage->LaunchTime=30;
         SetScreen(EScreen::Title);
         ToastLeft=SellTime=ScanLeft=0;
     }

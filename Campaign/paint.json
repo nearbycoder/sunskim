@@ -1,0 +1,22 @@
+{
+  "enamel": [
+    ["e8e2d3","e6e5d9","f2f2ea"],
+    ["c8c6bb","c3cbc8","b9b09f"],
+    ["ed551d","f26527"],
+    ["20303c","1c272d"]
+  ],
+  "finishes": [
+    {"name":"Flight white","panels":["e8e2d3","c8c6bb","ed551d","20303c"],"goal":"Standard","count":1,"label":"Starting finish"},
+    {"name":"Prospector","panels":["f2b849","ce7e31","263c52","233449"],"goal":"Cores","count":1,"label":"Recover a sun core"},
+    {"name":"Morning tide","panels":["5dc5be","248790","ffe3a1","13394a"],"goal":"Sector","sector":0,"count":6,"label":"Daybreak cores"},
+    {"name":"Iron oxide","panels":["c94332","922d26","ffe1b1","392933"],"goal":"Sector","sector":1,"count":6,"label":"Ember Shelf cores"},
+    {"name":"Kelp forest","panels":["308974","246456","f4ce65","142e32"],"goal":"Sector","sector":2,"count":6,"label":"Ribbon Sea cores"},
+    {"name":"Cobalt","panels":["416ea7","294770","c8ecff","182940"],"goal":"Sector","sector":3,"count":6,"label":"Blue Hour cores"},
+    {"name":"Wild rose","panels":["e4a29d","a95764","fbefd4","532f40"],"goal":"Sector","sector":4,"count":6,"label":"Petal Crater cores"},
+    {"name":"Dark orchid","panels":["8069ac","504476","96edd7","242343"],"goal":"Sector","sector":5,"count":6,"label":"Night Garden cores"},
+    {"name":"Signal orange","panels":["f06d2b","b44725","eff2dc","302c32"],"goal":"Belts","count":10,"label":"Lay conveyor lines"},
+    {"name":"Titanium","panels":["93a1ac","596677","73f2de","192735"],"goal":"Ranks","count":2304,"label":"Fit all tuning ranks"},
+    {"name":"Total eclipse","panels":["292f40","161d2a","f5bf57","69442e"],"goal":"Cores","count":72,"label":"Find every sun core"},
+    {"name":"Sunrise","panels":["fff5db","e3b561","e48921","764111"],"goal":"Restoration","count":72,"label":"Earn grade 72"}
+  ]
+}

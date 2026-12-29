@@ -1,4 +1,4 @@
-﻿"""SUNSKIM procedural hard-surface and softgoods modelling tools.
+"""SUNSKIM procedural hard-surface and softgoods modelling tools.
 
 Local frames use +Z for extrusion. All normals are computed before frame
 transforms. Mirrored frames swap the last two triangle indices at assembly.
@@ -8,12 +8,21 @@ from contextlib import contextmanager
 from pathlib import Path
 from math import pi, tau, sin, cos, sqrt, radians
 import struct
+import os
+import json
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 MEDIA = ROOT / "Sunskim" / "Content" / "MediaData" / "Explorer"
 QA = ROOT / "QA" / "Explorer"
+CACHE = ROOT / "BuildLogs" / "ExplorerV2"
+if os.environ.get("SUNSKIM_EXPLORER_PREVIEW") == "1":
+    MEDIA = CACHE / "meshes"
+    QA = CACHE / "proofs"
+RIG = json.loads((HERE / "RigV2.json").read_text(encoding="utf8"))
+PIVOTS = {name: np.array(p, float) for name, p in RIG["character"]["pivots"].items()}
+TOOLS = RIG["tools"]
 X, Y, Z = np.eye(3)
 O = np.zeros(3)
 V = lambda *v: np.array(v, float)
@@ -44,34 +53,39 @@ def mix(a,b,t):
 def shade(c, f):
     return tuple(int(min(255, round(x*f))) for x in c[:3])+(c[3],)
 
-CREAM = paint("FFF0CD",76)
-WHITE = paint("FFFAEB",69)
-CERAMIC = paint("E6D9BD",88)
-KHAKI = paint("B8A786",108)
-ORANGE = paint("FF632B",72)
-EMBER = paint("BB3722",91)
-TANGERINE = paint("FF9B32",70)
-YELLOW = paint("FFCA53",69)
-GOLD = paint("D88D36",48)
-NAVY = paint("122338",88)
-STEEL = paint("3B5565",72)
-MID = paint("244257",94)
-BLACK = paint("091628",116)
-RUBBER = paint("192632",148)
-SEAL = paint("0A1421",135)
-OLIVE = paint("535B47",146)
-SAGE = paint("818069",158)
-INK = paint("233340",122)
-ALLOY = paint("94AFB2",51)
-SILVER = paint("D5E3D8",49)
-TEAL = paint("23C4AF",66)
-AQUA = paint("70EDD2",64)
-OCEAN = paint("067B79",85)
-PETROL = paint("145161",86)
-MINT = paint("81FFE0",221)
-ICE = paint("C0FFF0",232)
-FIRE = paint("FF8A30",219)
-SUN = paint("FFDC77",229)
+# Linear roughness is packed in the fourth channel. Small lights are the
+# only surfaces above the emissive threshold. All paint colours are sRGB.
+CREAM = paint("E8E2D3",82)
+WHITE = paint("F9F5E9",73)
+CERAMIC = paint("C8C6BB",93)
+KHAKI = paint("A4A398",117)
+ORANGE = paint("ED551D",83)
+EMBER = paint("A43519",103)
+TANGERINE = paint("FF812F",78)
+YELLOW = paint("FFBC55",78)
+GOLD = paint("DA934F",51)
+COPPER = paint("BD693B",55)
+BRONZE = paint("834B37",62)
+NAVY = paint("20303C",88)
+STEEL = paint("53636B",63)
+MID = paint("364550",94)
+BLACK = paint("10171D",98)
+RUBBER = paint("21282D",156)
+SEAL = paint("12181F",144)
+INK = paint("313A40",162)
+CLOTH = paint("707874",171)
+WEAVE = paint("ACADA1",161)
+STRAP = paint("424C4D",147)
+ALLOY = paint("889598",56)
+SILVER = paint("C2CBC8",46)
+TEAL = paint("12A79A",72)
+AQUA = paint("77D9C5",71)
+OCEAN = paint("137E7B",89)
+PETROL = paint("19525A",84)
+MINT = paint("58E5CB",213)
+ICE = paint("CCF4EF",224)
+FIRE = paint("FD8C48",217)
+SUN = paint("FFD37A",225)
 
 def curve(*control, count=12):
     p = np.array(control, float)
@@ -272,6 +286,8 @@ class Mesh:
         self.disc((a+b)*.5,b-a,r,np.linalg.norm(b-a),c,edge,n)
 
     def serialize(self):
+        if not 0 < self.count < 65535:
+            raise ValueError(self.name + " exceeds the web mesh vertex limit")
         p,n,c,f = [np.concatenate(q).astype(dtype) for q,dtype in zip((self.xyz,self.norm,self.color,self.faces),("<f4","<f4","u1","<u4"))]
         if not np.isfinite(p).all() or not np.isfinite(n).all(): raise ValueError(self.name+" non-finite")
         if np.max(abs(np.linalg.norm(n,axis=1)-1))>.0001: raise ValueError(self.name+" invalid normals")

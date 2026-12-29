@@ -1,64 +1,80 @@
-﻿"""Full-turn clearance check by sampling axial sections of the mesh pair.
+"""Full-turn clearance for the exported tool halves.
 
-For each section, a triangle intersects the plane in a line or a point.
-Project that line to the interval of radii it occupies. The union over all
-faces is the surface swept by rotation. No interval overlap at any section
-means no crossed surfaces there, for any phase of the drive.
+A rotating point retains its axial coordinate and its distance from the axis.
+Each triangle is contained in a rectangle in that two-dimensional space.
+Cover those rectangles with closed cells, including end caps. Empty overlap
+is conservative for all phases. A flagged cell needs a closer inspection
+because the rectangular bounds can include empty space near a taper.
 """
 import numpy as np
 from scipy.ndimage import label,find_objects
 from audit import read
+from kit import TOOLS
 
-def section(name,i,zs,rs,step):
-    p,_,_,f=read(name)
-    if i==0:
-        p=(p-[54,0,7])[:,[1,0,2]]
-    else: p=p-[0,0,7]
+
+def bounds(name,i,web=False,data=None):
+    p,_,_,f=read(name,None if data is None else data[name])
+    if web:
+        p=np.rint(p*16.)/16.
+    axis=TOOLS[i]["axis"]
+    p=p-TOOLS[i]["pivot"]
+    if axis=="+Y":
+        p=p[:,[1,0,2]]
+    elif axis!="+X":
+        raise ValueError(f"Unhandled drive axis {axis}")
     tri=p[f]
-    tri=tri[np.arange(len(tri))[:,None],np.argsort(tri[:,:,0],axis=1)]
-    # The two portions of the sorted triangle share the long edge. A fully
-    # perpendicular cap is represented by its incident sidewalls at this
-    # resolution, so the sweep is a sampled diagnostic, not a solid proof.
-    def half(a,b,s,t):
-        i0=np.searchsorted(zs,a[:,0])
-        i1=np.searchsorted(zs,b[:,0])
-        counts=i1-i0
-        ii=np.repeat(np.arange(len(counts)),counts)
-        k=np.arange(len(ii))+np.repeat(i0-np.r_[0,np.cumsum(counts[:-1])],counts)
-        def interp(x,y):
-            x,y=x[ii],y[ii]
-            return x[:,1:] + (y[:,1:]-x[:,1:])*((zs[k]-x[:,0])/(y[:,0]-x[:,0]))[:,None]
-        l,r=interp(a,b),interp(s,t)
-        delta=r-l
-        u=np.clip(-(delta*l).sum(1)/np.maximum(1.e-15,(delta*delta).sum(1)),0,1)
-        near=np.linalg.norm(l+delta*u[:,None],axis=1)
-        far=np.maximum(np.linalg.norm(l,axis=1),np.linalg.norm(r,axis=1))
-        # Mark any pair closer than approximately one radial sampling cell.
-        j0=np.floor(near/step).astype(int)
-        j1=np.floor(far/step).astype(int)+1
-        keep=(j0<len(rs))&(j1>0)
-        columns=np.zeros((len(zs),len(rs)+1),dtype=np.int32)
-        np.add.at(columns,(k[keep],np.maximum(j0[keep],0)),1)
-        np.add.at(columns,(k[keep],np.minimum(j1[keep],len(rs))),-1)
-        return np.cumsum(columns[:,:-1],axis=1,dtype=np.int32)>0
-    a,b,c=tri.transpose(1,0,2)
-    return half(a,b,a,c)|half(b,c,a,c)
+    a=tri[:,:,1:]
+    b=np.roll(a,-1,axis=1)
+    d=b-a
+    t=np.clip(-(d*a).sum(2)/np.maximum(1.e-16,(d*d).sum(2)),0,1)
+    closest=np.linalg.norm(a+t[:,:,None]*d,axis=2).min(1)
+    # The nearest projected point may be in the interior of the triangle.
+    # A degenerate projection has no interior, but may include the origin
+    # on an edge, already handled above.
+    sign=a[:,:,0]*b[:,:,1]-a[:,:,1]*b[:,:,0]
+    inside=((sign>=-1.e-10).all(1)|(sign<=1.e-10).all(1)) & (np.abs(sign.sum(1))>1.e-10)
+    closest[inside]=0.
+    farthest=np.linalg.norm(a,axis=2).max(1)
+    return np.column_stack((tri[:,:,0].min(1),closest,tri[:,:,0].max(1),farthest))
 
-def intersections(i,step=.035):
-    lo,hi=[(-11.,11.),(57.,59.),(10.,28.),(34.,59.)][i]
-    zs=np.arange(lo+step*.41,hi,step)
-    rs=np.arange(0.,20.,step)
-    a,b=[section(f"tool{i}{name}",i,zs,rs,step) for name in ("","spin")]
-    regions,count=label(a&b,structure=np.ones((3,3)))
+
+def section(rects,lo,hi,step,margin):
+    """Rasterise conservative intervals via four-corner difference updates."""
+    start=np.floor((rects[:,:2]-lo-margin)/step).astype(int)
+    stop=np.floor((rects[:,2:]-lo+margin)/step).astype(int)+1
+    size=np.ceil((hi-lo)/step).astype(int)+1
+    grid=np.zeros(tuple(size+1),np.int32)
+    i0,j0=np.clip(start,0,size).T
+    i1,j1=np.clip(stop,0,size).T
+    for x,y,amount in [(i0,j0,1),(i1,j1,1),(i0,j1,-1),(i1,j0,-1)]:
+        np.add.at(grid,(x,y),amount)
+    grid.cumsum(0,out=grid)
+    grid.cumsum(1,out=grid)
+    return grid[:-1,:-1]>0
+
+
+def intersections(i,step=.0125,web=False,margin=.0,data=None):
+    fixed,drive=[bounds(f"tool{i}{suffix}",i,web,data) for suffix in ("","spin")]
+    # Limit the grid to the rotor's projection, including the requested gap.
+    lo=drive[:,:2].min(0)-margin-2*step
+    hi=drive[:,2:].max(0)+margin+2*step
+    overlap=section(fixed,lo,hi,step,margin)&section(drive,lo,hi,step,0.)
+    if not overlap.any():
+        return []
+    regions,_=label(overlap,structure=np.ones((3,3)))
     boxes=[]
     for item in find_objects(regions):
         z,r=item
-        boxes.append((int((a&b)[item].sum()),round(float(zs[z.start]),3),round(float(zs[z.stop-1]),3),
-                      round(float(rs[r.start]),3),round(float(rs[r.stop-1]),3)))
+        boxes.append((int(overlap[item].sum()),round(float(lo[0]+step*z.start),3),
+                      round(float(lo[0]+step*z.stop),3),round(float(lo[1]+step*r.start),3),
+                      round(float(lo[1]+step*r.stop),3)))
     return sorted(boxes,reverse=True)
 
+
 if __name__=="__main__":
-    for i in range(4):
-        q=intersections(i)
-        print(f"Tool {i}   {len(q)} contact regions    (cells, start, end, near, far)")
-        for item in q[:14]: print("   ",item)
+    for t in TOOLS:
+        i=t["index"]
+        contacts=intersections(i)
+        print(f"Tool {i}   {len(contacts)} regions    (cells, start, end, near, far)")
+        for item in contacts[:14]:
+            print("   ",item)

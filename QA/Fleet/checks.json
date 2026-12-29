@@ -1,139 +1,480 @@
 {
   "files": {
     "buggy": {
-      "vertices": 15004,
-      "triangles": 21746,
-      "bytes": 681076,
+      "vertices": 20306,
+      "triangles": 15628,
+      "bytes": 756116,
+      "web_geometry_bytes": 357746,
+      "web_min_area_cm2": 0.022777,
       "min_cm": [
-        -127.95,
-        -93.65,
-        20.5
+        -135.0,
+        -95.0,
+        13.0
       ],
       "max_cm": [
-        150.6,
-        93.65,
-        176.9
+        152.8,
+        95.0,
+        120.36
       ],
-      "min_area_cm2": 0.0165,
-      "min_normal_dot_face": 0.57733,
-      "max_unit_normal_error": 8.344650268554688e-07,
-      "sha256": "b7d4307f4ac379cda75240a36f6bb9171eade5f27f181e4480a12e5710c1cca8"
+      "min_area_cm2": 0.03182,
+      "min_normal_dot_face": 0.49165,
+      "max_unit_normal_error": 7.748603820800781e-07,
+      "sha256": "39c0aa63a0143039f1505b7685c9d809e758147d2732a21239939c779ac2963c"
     },
     "hover": {
-      "vertices": 21935,
-      "triangles": 27160,
-      "bytes": 940112,
+      "vertices": 24754,
+      "triangles": 21626,
+      "bytes": 952636,
+      "web_geometry_bytes": 451558,
+      "web_min_area_cm2": 0.013102,
       "min_cm": [
-        -213.0,
-        -243.9147,
-        18.4444
+        -206.1,
+        -245.05,
+        17.0
       ],
       "max_cm": [
-        216.92,
-        243.9147,
-        155.0
+        221.05,
+        245.05,
+        141.4195
       ],
-      "min_area_cm2": 0.024,
-      "min_normal_dot_face": 0.45355,
+      "min_area_cm2": 0.01796,
+      "min_normal_dot_face": 0.74407,
       "max_unit_normal_error": 8.344650268554688e-07,
-      "sha256": "db64db2e83ea9432aeb9e0a34aec07aaf3773151bcd2ec687c1351b038548b75"
+      "sha256": "9de62d98973766f91b3c069a98ae9ce3a4289f06d2ed29d52216cc074e924370"
+    },
+    "scout": {
+      "vertices": 10036,
+      "triangles": 8032,
+      "bytes": 377404,
+      "web_geometry_bytes": 178660,
+      "web_min_area_cm2": 0.095703,
+      "min_cm": [
+        -144.05,
+        -83.0,
+        16.0
+      ],
+      "max_cm": [
+        163.8,
+        83.0,
+        124.8012
+      ],
+      "min_area_cm2": 0.088,
+      "min_normal_dot_face": 0.66166,
+      "max_unit_normal_error": 8.344650268554688e-07,
+      "sha256": "5b732f087945505ae042f21bad3126ce1ebcf2bd27b649aa793a5667c33637d0"
+    },
+    "hauler": {
+      "vertices": 29388,
+      "triangles": 23194,
+      "bytes": 1101204,
+      "web_geometry_bytes": 521208,
+      "web_min_area_cm2": 0.046875,
+      "min_cm": [
+        -195.5,
+        -108.5,
+        16.0
+      ],
+      "max_cm": [
+        189.8,
+        108.5,
+        159.3512
+      ],
+      "min_area_cm2": 0.05657,
+      "min_normal_dot_face": 0.49165,
+      "max_unit_normal_error": 8.344650268554688e-07,
+      "sha256": "9853eb2d450d3dd1a98c9169788670be6285221008c2558d2ac2bae9ddbc24ea"
+    },
+    "combine": {
+      "vertices": 33478,
+      "triangles": 27520,
+      "bytes": 1267636,
+      "web_geometry_bytes": 600334,
+      "web_min_area_cm2": 0.054688,
+      "min_cm": [
+        -209.05,
+        -175.18,
+        20.0
+      ],
+      "max_cm": [
+        231.0,
+        175.18,
+        183.55
+      ],
+      "min_area_cm2": 0.0558,
+      "min_normal_dot_face": 0.36094,
+      "max_unit_normal_error": 8.344650268554688e-07,
+      "sha256": "3b7430e5b6022fb00ec2d106bc4f76753b65e21a854f86cef03167fe5a385988"
+    },
+    "skimmer": {
+      "vertices": 27666,
+      "triangles": 19678,
+      "bytes": 1010796,
+      "web_geometry_bytes": 477726,
+      "web_min_area_cm2": 0.030131,
+      "min_cm": [
+        -244.9928,
+        -339.3477,
+        18.0
+      ],
+      "max_cm": [
+        246.05,
+        339.3477,
+        154.2957
+      ],
+      "min_area_cm2": 0.03657,
+      "min_normal_dot_face": 0.74788,
+      "max_unit_normal_error": 8.344650268554688e-07,
+      "sha256": "c3c4dd266f164e6328f27e4e7645014e72b7fd2189152888a9e2f6e6852bedaf"
     },
     "wheel": {
-      "vertices": 3550,
-      "triangles": 2680,
-      "bytes": 131572,
+      "vertices": 5142,
+      "triangles": 3476,
+      "bytes": 185700,
+      "web_geometry_bytes": 87702,
+      "web_min_area_cm2": 0.257812,
       "min_cm": [
-        -33.9995,
+        -33.9992,
         -13.2,
-        -33.991
+        -33.9992
       ],
       "max_cm": [
-        33.9995,
-        18.475,
-        33.991
+        33.9992,
+        18.48,
+        33.9992
       ],
-      "min_area_cm2": 0.27176,
-      "min_normal_dot_face": 0.86602,
+      "min_area_cm2": 0.27024,
+      "min_normal_dot_face": 0.85355,
       "max_unit_normal_error": 8.344650268554688e-07,
-      "sha256": "47c53b98324d2e9f151c0c52cb3f821dc4269f2140d461febec53e82f9bbf85a"
-    },
-    "fan": {
-      "vertices": 1612,
-      "triangles": 1784,
-      "bytes": 66556,
-      "min_cm": [
-        -66.4982,
-        -66.4982,
-        -10.0
-      ],
-      "max_cm": [
-        66.4982,
-        66.4982,
-        12.75
-      ],
-      "min_area_cm2": 0.25167,
-      "min_normal_dot_face": 0.81052,
-      "max_unit_normal_error": 8.344650268554688e-07,
-      "sha256": "5eeef3e95559754ec8165f787fe2e14f4508adf4443869225fe980a80f190afc"
+      "sha256": "5719f3163ae273ba517500ab270cd1694c207ba57edb986799575599e8046565"
     },
     "brush": {
-      "vertices": 2362,
-      "triangles": 1848,
-      "bytes": 88324,
+      "vertices": 3078,
+      "triangles": 2470,
+      "bytes": 115836,
+      "web_geometry_bytes": 54834,
+      "web_min_area_cm2": 0.413804,
       "min_cm": [
-        -50.3966,
-        -50.3966,
+        -50.403,
+        -50.403,
         -10.0
       ],
       "max_cm": [
-        50.3966,
-        50.3966,
+        50.403,
+        50.403,
         11.6
       ],
-      "min_area_cm2": 0.97427,
+      "min_area_cm2": 0.4407,
       "min_normal_dot_face": 0.86602,
-      "max_unit_normal_error": 7.748603820800781e-07,
-      "sha256": "7aaf67d4b87f33d404db4994254fc9b7d086c929945f3154e4cee336c0ada0a8"
+      "max_unit_normal_error": 7.152557373046875e-07,
+      "sha256": "ccb5e16738c382b3975e0ac017f554c3c0a23bdc4789d91de3fb9f929be5c371"
+    },
+    "fan": {
+      "vertices": 1934,
+      "triangles": 2152,
+      "bytes": 79988,
+      "web_geometry_bytes": 38054,
+      "web_min_area_cm2": 0.10233,
+      "min_cm": [
+        -66.1379,
+        -66.3639,
+        -10.0
+      ],
+      "max_cm": [
+        66.4374,
+        66.4949,
+        12.75
+      ],
+      "min_area_cm2": 0.0874,
+      "min_normal_dot_face": 0.8798,
+      "max_unit_normal_error": 8.344650268554688e-07,
+      "sha256": "51160590373833878cb766bd75e817304ea5120b22b8cd2119ae97fb55c90a5d"
     }
   },
-  "front_steering_limit_radians": 1,
   "assembled_triangles": {
-    "buggy": 36162,
-    "hover": 30728
+    "buggy": 34472,
+    "hover": 25930,
+    "scout": 20930,
+    "hauler": 48990,
+    "combine": 48834,
+    "skimmer": 28286
   },
-  "conservative_clearance_cm_capped_at_25": {
-    "tread_0": 4.1218,
-    "outer_hub_0": 9.1218,
-    "tread_1": 4.1218,
-    "outer_hub_1": 9.1218,
-    "tread_2": 4.1218,
-    "outer_hub_2": 9.1218,
-    "full_steering_sweep_2": 1.6493,
-    "tread_3": 4.1218,
-    "outer_hub_3": 9.1218,
-    "full_steering_sweep_3": 1.6493,
-    "bristles_0": 25.0,
-    "brush_cap_0": 25.0,
-    "brush_hub_0": 25.0,
-    "bristles_1": 25.0,
-    "brush_cap_1": 25.0,
-    "brush_hub_1": 25.0,
-    "between_brushes": 4.0,
-    "fan_blades_0": 2.8907,
-    "fan_motor_0": 25.0,
-    "fan_blades_1": 2.8907,
-    "fan_motor_1": 25.0,
-    "tire_to_bristles": 2.8934,
-    "tire_to_brush_cap": 8.3001
+  "vehicles": {
+    "buggy": {
+      "id": 1,
+      "name": "Bumble",
+      "mesh_instances": 7,
+      "size_cm_at_phase_0_48": [
+        325.428,
+        205.851,
+        120.36
+      ],
+      "spin_radius_cm": 34,
+      "steering_limit_radians": 0.255,
+      "max_tire_runout_cm": 0.01194,
+      "minimum_body_height_cm": 13.0,
+      "clearance_cm_capped_at_25": {
+        "tread_0": 4.6499,
+        "outer_hub_0": 9.65,
+        "tread_1": 4.6499,
+        "outer_hub_1": 9.65,
+        "tread_2": 4.6499,
+        "outer_hub_2": 9.65,
+        "full_steering_sweep_2": 1.4,
+        "tread_3": 4.6499,
+        "outer_hub_3": 9.65,
+        "full_steering_sweep_3": 1.4,
+        "between_wheels": 25.0,
+        "bristles_0": 25.0,
+        "brush_cap_0": 19.1921,
+        "brush_hub_0": 25.0,
+        "bristles_1": 25.0,
+        "brush_cap_1": 19.1921,
+        "brush_hub_1": 25.0,
+        "tire_to_bristles": 2.8934,
+        "tire_to_cap": 8.3001,
+        "between_discs": 4.0
+      },
+      "normalized_frame_xyxy": {
+        "chase": [
+          0.38593,
+          0.52195,
+          0.61407,
+          0.842
+        ],
+        "clean": [
+          0.4062,
+          0.44133,
+          0.5938,
+          0.89972
+        ]
+      }
+    },
+    "hover": {
+      "id": 2,
+      "name": "Manta",
+      "mesh_instances": 3,
+      "size_cm_at_phase_0_48": [
+        427.15,
+        490.1,
+        141.419
+      ],
+      "spin_radius_cm": 66.5,
+      "steering_limit_radians": 0,
+      "max_tire_runout_cm": null,
+      "minimum_body_height_cm": 17.0,
+      "clearance_cm_capped_at_25": {
+        "fan_blades_0": 2.6952,
+        "fan_motor_0": 25.0,
+        "fan_blades_1": 2.6952,
+        "fan_motor_1": 25.0,
+        "between_rotors": 25.0
+      },
+      "normalized_frame_xyxy": {
+        "chase": [
+          0.29628,
+          0.45865,
+          0.70372,
+          0.80433
+        ],
+        "clean": [
+          0.32778,
+          0.41217,
+          0.67222,
+          0.87844
+        ]
+      }
+    },
+    "scout": {
+      "id": 3,
+      "name": "Kestrel",
+      "mesh_instances": 5,
+      "size_cm_at_phase_0_48": [
+        345.473,
+        176.96,
+        124.801
+      ],
+      "spin_radius_cm": 34,
+      "steering_limit_radians": 0.28,
+      "max_tire_runout_cm": 0.01194,
+      "minimum_body_height_cm": 16.0,
+      "clearance_cm_capped_at_25": {
+        "tread_0": 2.9999,
+        "outer_hub_0": 8.0,
+        "tread_1": 3.8061,
+        "outer_hub_1": 25.0,
+        "full_steering_sweep_1": 1.257,
+        "tread_2": 3.8061,
+        "outer_hub_2": 25.0,
+        "full_steering_sweep_2": 1.257,
+        "between_wheels": 25.0,
+        "bristles_0": 25.0,
+        "brush_cap_0": 25.0,
+        "brush_hub_0": 25.0,
+        "tire_to_bristles": 7.8934,
+        "tire_to_cap": 13.3001
+      },
+      "normalized_frame_xyxy": {
+        "chase": [
+          0.41571,
+          0.49906,
+          0.58429,
+          0.86322
+        ],
+        "clean": [
+          0.42175,
+          0.39884,
+          0.57825,
+          0.88586
+        ]
+      }
+    },
+    "hauler": {
+      "id": 4,
+      "name": "Mule",
+      "mesh_instances": 9,
+      "size_cm_at_phase_0_48": [
+        422.928,
+        217.0,
+        159.351
+      ],
+      "spin_radius_cm": 34,
+      "steering_limit_radians": 0.235,
+      "max_tire_runout_cm": 0.01194,
+      "minimum_body_height_cm": 16.0,
+      "clearance_cm_capped_at_25": {
+        "tread_0": 1.9999,
+        "outer_hub_0": 7.0,
+        "tread_1": 1.9999,
+        "outer_hub_1": 7.0,
+        "tread_2": 1.9999,
+        "outer_hub_2": 7.0,
+        "tread_3": 1.9999,
+        "outer_hub_3": 7.0,
+        "tread_4": 4.6499,
+        "outer_hub_4": 9.65,
+        "full_steering_sweep_4": 2.1775,
+        "tread_5": 4.6499,
+        "outer_hub_5": 9.65,
+        "full_steering_sweep_5": 2.1775,
+        "between_wheels": 22.0551,
+        "bristles_0": 25.0,
+        "brush_cap_0": 25.0,
+        "brush_hub_0": 25.0,
+        "bristles_1": 25.0,
+        "brush_cap_1": 25.0,
+        "brush_hub_1": 25.0,
+        "tire_to_bristles": 5.8934,
+        "tire_to_cap": 11.3001,
+        "between_discs": 4.0
+      },
+      "normalized_frame_xyxy": {
+        "chase": [
+          0.39246,
+          0.46118,
+          0.60754,
+          0.86613
+        ],
+        "clean": [
+          0.41365,
+          0.42106,
+          0.58635,
+          0.89774
+        ]
+      }
+    },
+    "combine": {
+      "id": 5,
+      "name": "Strata",
+      "mesh_instances": 8,
+      "size_cm_at_phase_0_48": [
+        470.521,
+        350.36,
+        183.55
+      ],
+      "spin_radius_cm": 47.6,
+      "steering_limit_radians": 0.2,
+      "max_tire_runout_cm": 0.01672,
+      "minimum_body_height_cm": 20.0,
+      "clearance_cm_capped_at_25": {
+        "tread_0": 6.5099,
+        "outer_hub_0": 13.51,
+        "tread_1": 6.5099,
+        "outer_hub_1": 13.51,
+        "tread_2": 6.5099,
+        "outer_hub_2": 13.51,
+        "full_steering_sweep_2": 2.2256,
+        "tread_3": 6.5099,
+        "outer_hub_3": 13.51,
+        "full_steering_sweep_3": 2.2256,
+        "between_wheels": 25.0,
+        "bristles_0": 25.0,
+        "brush_cap_0": 25.0,
+        "brush_hub_0": 25.0,
+        "bristles_1": 25.0,
+        "brush_cap_1": 25.0,
+        "brush_hub_1": 25.0,
+        "bristles_2": 25.0,
+        "brush_cap_2": 25.0,
+        "brush_hub_2": 25.0,
+        "tire_to_bristles": 24.0274,
+        "tire_to_cap": 25.0,
+        "between_discs": 2.9
+      },
+      "normalized_frame_xyxy": {
+        "chase": [
+          0.37913,
+          0.47882,
+          0.62087,
+          0.83415
+        ],
+        "clean": [
+          0.399,
+          0.41849,
+          0.601,
+          0.87466
+        ]
+      }
+    },
+    "skimmer": {
+      "id": 6,
+      "name": "Aurora",
+      "mesh_instances": 5,
+      "size_cm_at_phase_0_48": [
+        491.043,
+        678.695,
+        154.296
+      ],
+      "spin_radius_cm": 53.2,
+      "steering_limit_radians": 0,
+      "max_tire_runout_cm": null,
+      "minimum_body_height_cm": 18.0,
+      "clearance_cm_capped_at_25": {
+        "fan_blades_0": 2.1087,
+        "fan_motor_0": 20.0,
+        "fan_blades_1": 2.1087,
+        "fan_motor_1": 20.0,
+        "fan_blades_2": 2.1087,
+        "fan_motor_2": 20.0,
+        "fan_blades_3": 2.1087,
+        "fan_motor_3": 20.0,
+        "between_rotors": 25.0
+      },
+      "normalized_frame_xyxy": {
+        "chase": [
+          0.22305,
+          0.47811,
+          0.77695,
+          0.78871
+        ],
+        "clean": [
+          0.27712,
+          0.42721,
+          0.72288,
+          0.88653
+        ]
+      }
+    }
   },
-  "ground_gap_cm": {
-    "wheel": [
-      -0.0,
-      0.04184
-    ],
-    "brush": [
-      0.0,
-      0.0
-    ]
-  }
+  "web_geometry_bytes": 2767822,
+  "contract_version": 2
 }

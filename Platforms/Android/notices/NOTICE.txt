@@ -1,0 +1,12 @@
+SUNSKIM 2.0 for Android
+
+The game includes Three.js under the MIT License and Barlow under the SIL
+Open Font License 1.1. Their full notices are included in the APK at
+assets/www/play/THREE-LICENSE.txt and assets/www/assets/OFL.txt.
+
+The original courier animation was prepared with Bloodshot, an offline art
+tool by Anomaly. Its MIT license is included in BLOODSHOT-LICENSE.txt.
+
+The launcher emblem uses the original SUNSKIM artwork from Art/FlightDeck.py.
+Android System WebView is supplied by the device. The APK does not ship
+a browser engine or any Android build tools.

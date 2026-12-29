@@ -80,7 +80,7 @@ bool FSunGeo::Load(const FString& Key)
     static_assert(sizeof(FDiskVertex)==28);
     uint32 Header[3];
     FMemory::Memcpy(Header,Data.GetData(),sizeof(Header));
-    if(Header[0]!=0x314D4B53||Header[1]>2500000||Header[2]>10000000||Header[2]%3||12LL+Header[1]*28LL+Header[2]*4LL!=Data.Num()) return false;
+    if(Header[0]!=0x314D4B53||Header[1]<3||Header[2]<3||Header[1]>2500000||Header[2]>10000000||Header[2]%3||12LL+Header[1]*28LL+Header[2]*4LL!=Data.Num()) return false;
     const int V=Header[1],I=Header[2];
     Clear();
     Points.Reserve(V);Normals.Reserve(V);Colors.Reserve(V);UV.Reserve(V);
@@ -89,6 +89,8 @@ bool FSunGeo::Load(const FString& Key)
     {
         FDiskVertex D;
         FMemory::Memcpy(&D,Bytes+j*28,28);
+        for(int Axis=0;Axis<3;++Axis)
+            if(!FMath::IsFinite(D.P[Axis])||!FMath::IsFinite(D.N[Axis])) {Clear();return false;}
         Add(FVector(D.P[0],D.P[1],D.P[2]),FVector(D.N[0],D.N[1],D.N[2]),
             FColor(D.Color[0],D.Color[1],D.Color[2],D.Color[3]));
     }
@@ -101,14 +103,21 @@ bool FSunGeo::Load(const FString& Key)
     }
     return true;
 }
-void FSunGeo::Build(UProceduralMeshComponent* Mesh,bool bUpdate) const
+void FSunGeo::Build(UProceduralMeshComponent* Mesh,bool bUpdate,int Finish) const
 {
     if (!Mesh) return;
     if (Points.IsEmpty()) { Mesh->SetVisibility(false); return; }
     Mesh->SetVisibility(true);
+    TArray<FColor> Painted;
+    if(Finish)
+    {
+        Painted.Reserve(Colors.Num());
+        for(FColor Source:Colors) Painted.Add(Sun::Paint::Refinish(Source,Finish));
+    }
+    const auto& Coating=Finish?Painted:Colors;
     if (bUpdate && Mesh->GetNumSections() && Mesh->GetProcMeshSection(0)->ProcVertexBuffer.Num()==Points.Num())
-        Mesh->UpdateMeshSection(0,Points,Normals,UV,Colors,Tangents);
-    else Mesh->CreateMeshSection(0,Points,Indices,Normals,UV,Colors,Tangents,false);
+        Mesh->UpdateMeshSection(0,Points,Normals,UV,Coating,Tangents);
+    else Mesh->CreateMeshSection(0,Points,Indices,Normals,UV,Coating,Tangents,false);
 }
 
 UProceduralMeshComponent* ASunStage::NewPart(UMaterialInterface* Mat,bool Casts)
@@ -127,20 +136,28 @@ UProceduralMeshComponent* ASunStage::NewPart(UMaterialInterface* Mat,bool Casts)
 }
 UProceduralMeshComponent* ASunStage::Part(const FString& Name,const FString& Asset,bool bCast)
 {
-    if(auto* Ptr=Parts.Find(Name)) return Ptr->Get();
+    // A pilot can change finish or return a vehicle to the display lot.
+    // Reuse the original geometry, including its factory colors, in both cases.
+    if(auto* Ptr=Parts.Find(Name))
+    {
+        uint8& PreviousFinish=PartFinishes.FindChecked(Name);
+        if(PreviousFinish!=ActiveFinish)
+        {
+            Library.FindChecked(Asset)->Build(Ptr->Get(),true,ActiveFinish);
+            PreviousFinish=ActiveFinish;
+        }
+        return Ptr->Get();
+    }
     TSharedPtr<FSunGeo>& G=Library.FindOrAdd(Asset);
     if(!G)
     {
         G=MakeShared<FSunGeo>();
-        if(!G->Load(Asset))
-        {
-            UE_LOG(LogTemp,Warning,TEXT("Missing mesh %s"),*Asset);
-            G->Gem(FVector(0,0,70),FVector::UpVector,38,70,FColor(254,133,42,100));
-        }
+        if(!G->Load(Asset)) UE_LOG(LogTemp,Fatal,TEXT("Missing mesh or invalid data for %s"),*Asset);
     }
     auto* Obj=NewPart(Coat,bCast);
-    G->Build(Obj);
+    G->Build(Obj,false,ActiveFinish);
     Parts.Add(Name,Obj);
+    PartFinishes.Add(Name,ActiveFinish);
     return Obj;
 }
 void ASunStage::Reveal(UProceduralMeshComponent* Mesh,const FTransform& T)

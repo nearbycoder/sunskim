@@ -21,6 +21,13 @@ const TCHAR* Settings=TEXT("Sunskim.Input");
 }
 void FOptions::Read()
 {
+    for(int I=0;I<Sun::Circuit::Count;++I)
+    {
+        GConfig->GetInt(Settings,*FString::Printf(TEXT("Circuit%d"),I),BestMs[I],GGameUserSettingsIni);
+        if(BestMs[I]<0) BestMs[I]=0;
+    }
+    GConfig->GetInt(Settings,TEXT("Finish"),Finish,GGameUserSettingsIni);
+    if(Finish<0||Finish>=Sun::Paint::Count) Finish=0;
     GConfig->GetInt(Settings,TEXT("Mouse"),Look,GGameUserSettingsIni);
     GConfig->GetInt(Settings,TEXT("Pad"),PadLook,GGameUserSettingsIni);
     GConfig->GetInt(Settings,TEXT("Touch"),TouchLook,GGameUserSettingsIni);
@@ -56,6 +63,9 @@ void FOptions::Read()
 }
 void FOptions::Write() const
 {
+    for(int I=0;I<Sun::Circuit::Count;++I)
+        GConfig->SetInt(Settings,*FString::Printf(TEXT("Circuit%d"),I),BestMs[I],GGameUserSettingsIni);
+    GConfig->SetInt(Settings,TEXT("Finish"),Finish,GGameUserSettingsIni);
     GConfig->SetInt(Settings,TEXT("Mouse"),Look,GGameUserSettingsIni);
     GConfig->SetInt(Settings,TEXT("Pad"),PadLook,GGameUserSettingsIni);
     GConfig->SetInt(Settings,TEXT("Touch"),TouchLook,GGameUserSettingsIni);
@@ -202,6 +212,19 @@ bool ASunPlayer::InputKey(const FInputKeyEventArgs& Args)
     if(K==EKeys::F9&&Screen==EScreen::Play) {bPhoto=!bPhoto;return true;}
     if(Screen!=EScreen::Play)
     {
+        if(Screen==EScreen::Workshop)
+        {
+            if(K==EKeys::B||K==EKeys::Gamepad_RightShoulder) {Dispatch(Cmd::Balance);return true;}
+            if(K==EKeys::X||K==EKeys::Gamepad_FaceButton_Left) {Dispatch(Cmd::Batch);return true;}
+            if(K==EKeys::T||K==EKeys::Gamepad_FaceButton_Top) {Dispatch(Cmd::AutoTune);return true;}
+            if(K==EKeys::J||K==EKeys::Gamepad_LeftShoulder) {Dispatch(Cmd::Catalog);return true;}
+        }
+        if(Screen==EScreen::Survey&&(K==EKeys::T||K==EKeys::Gamepad_FaceButton_Top)) {MarkCircuit();return true;}
+        if(Screen==EScreen::Survey&&(K==EKeys::H||K==EKeys::Gamepad_FaceButton_Left)) {Dispatch(Cmd::Home);return true;}
+        if((Screen==EScreen::Survey||Screen==EScreen::Blueprints)&&(K==EKeys::PageUp||K==EKeys::PageDown))
+        {
+            Dispatch(K==EKeys::PageUp?Cmd::PrevPage:Cmd::NextPage);return true;
+        }
         if (Screen==EScreen::Address)
         {
             const FKey Digits[]={EKeys::Zero,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine};
@@ -220,9 +243,9 @@ bool ASunPlayer::InputKey(const FInputKeyEventArgs& Args)
             return true;
         }
         if(K==EKeys::RightMouseButton||K==EKeys::Escape||K==EKeys::Gamepad_FaceButton_Right||K==EKeys::Gamepad_Special_Right||
-            (Screen==EScreen::Workshop&&(K==EKeys::Q||K==EKeys::Gamepad_FaceButton_Top))||
+            (Screen==EScreen::Workshop&&K==EKeys::Q)||(Screen==EScreen::Construction&&K==EKeys::G)||
             (Screen==EScreen::Survey&&(K==EKeys::Tab||K==EKeys::M||K==EKeys::Gamepad_Special_Left))||
-            (Screen==EScreen::Garage&&K==EKeys::R)) { Dispatch(Cmd::Back);return true; }
+            ((Screen==EScreen::Garage||Screen==EScreen::PaintShop)&&K==EKeys::R)) { Dispatch(Cmd::Back);return true; }
         if(K==EKeys::Enter||K==EKeys::SpaceBar||K==EKeys::Gamepad_FaceButton_Bottom||K==EKeys::E){ Dispatch(Cmd::Accept);return true; }
         if(K==EKeys::Up||K==EKeys::W||K==EKeys::Gamepad_DPad_Up||K==EKeys::MouseScrollUp) { Navigate(-1);return true; }
         if(K==EKeys::Down||K==EKeys::S||K==EKeys::Gamepad_DPad_Down||K==EKeys::MouseScrollDown) { Navigate(1);return true; }
@@ -246,9 +269,12 @@ bool ASunPlayer::InputKey(const FInputKeyEventArgs& Args)
     else if(K==EKeys::V||K==EKeys::Gamepad_RightThumbstick) Dispatch(Cmd::Send);
     else if(K==EKeys::Gamepad_LeftThumbstick) Dispatch(Cmd::Sprint);
     else if(K==EKeys::RightMouseButton||K==EKeys::Gamepad_LeftTrigger) Dispatch(Cmd::SweepLock);
-    else if(K==EKeys::One||K==EKeys::Two||K==EKeys::Three||K==EKeys::Four)
-        Interaction(EOrder::SelectTool,K==EKeys::One?0:K==EKeys::Two?1:K==EKeys::Three?2:3);
-    else return Super::InputKey(Args);
+    else
+    {
+        const FKey Tools[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight};
+        for(int I=0;I<Sun::ToolCount;++I) if(K==Tools[I]) {Interaction(EOrder::SelectTool,I);return true;}
+        return Super::InputKey(Args);
+    }
     return true;
 }
 
@@ -333,7 +359,7 @@ Sun::FDrive ASunPlayer::ReadInput(float Dt)
                 if(Device==EDevice::Desktop)
                 {
                     Hovered=Hit(Pos);
-                    if(Hovered>=0&&Hovered<MenuCount()) {Selection=Hovered; if(Screen==EScreen::Survey&&Selection<6) Focus=Selection;}
+                    if(Hovered>=0&&Hovered<MenuCount()) Selection=Hovered;
                 }
             }
         }

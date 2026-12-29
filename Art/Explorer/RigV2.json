@@ -1,0 +1,43 @@
+{
+  "version": 2,
+  "units": "cm",
+  "axes": { "forward": "+X", "right": "+Y", "up": "+Z" },
+  "character": {
+    "description": "SKM1 coordinates are absolute in the character bind pose. All six joints rotate independently around their own pivots in character space.",
+    "floor": [0, 0, 0],
+    "standingHeight": 190,
+    "eyeHeight": 173,
+    "pivots": {
+      "body":   [0, 0, 121],
+      "helmet": [2, 0, 171],
+      "legL":   [0, -10, 94],
+      "legR":   [0, 10, 94],
+      "armL":   [0, -22, 143],
+      "armR":   [0, 22, 143]
+    },
+    "grip": [34, 25, 113],
+    "gripRelativeToArmRPivot": [34, 3, -30],
+    "gripPitchYawRollDegrees": [-11, 0, -1],
+    "workingShoulderMinPitchDegrees": -28,
+    "workingShoulderRollDegrees": -2,
+    "mount": "Mount the complete tool at grip in character space, then rotate the assembly around armR. A pivot-parented grip uses gripRelativeToArmRPivot instead. For first person, mount glove and both tool halves together, with no additional grip rotation."
+  },
+  "firstPerson": {
+    "gloveOrigin": [0, 0, 0],
+    "inspectionGrip": [37, 20.7, -19],
+    "inspectionPitchYawRollDegrees": [-7, -7.6, -5],
+    "inspectionWorkingGripDelta": [4, -3.5, 0.88],
+    "inspectionWorkingPitchDeltaDegrees": -3.7,
+    "inspectionHorizontalFovDegrees": 90
+  },
+  "tools": [
+    { "index": 0, "name": "Whisk field broom",            "pivot": [72, 0, 7], "axis": "+Y", "tip": [81, 0, 7] },
+    { "index": 1, "name": "Spin mop",                     "pivot": [62, 0, 7], "axis": "+X", "tip": [77, 0, 7] },
+    { "index": 2, "name": "Vortex suction",               "pivot": [29, 0, 7], "axis": "+X", "tip": [68, 0, 7] },
+    { "index": 3, "name": "Sun lance",                    "pivot": [55, 0, 7], "axis": "+X", "tip": [80, 0, 7] },
+    { "index": 4, "name": "Split wide bristle broom",     "pivot": [80, 0, 7], "axis": "+Y", "tip": [88, 0, 7] },
+    { "index": 5, "name": "Twin axial extractor",         "pivot": [41, 0, 7], "axis": "+X", "tip": [74, 0, 7] },
+    { "index": 6, "name": "Magnetic rake",                "pivot": [67, 0, 7], "axis": "+Y", "tip": [83, 0, 7] },
+    { "index": 7, "name": "Solar plasma finishing array", "pivot": [64, 0, 7], "axis": "+X", "tip": [85, 0, 7] }
+  ]
+}

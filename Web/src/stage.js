@@ -1,9 +1,11 @@
 import * as T from 'three';
-import { V, R, ground, clamp, height, blocks, ease } from './world.js';
+import { V, R, ground, clamp, height, nearby, ease } from './world.js';
 import { meshFactory, skyDome, Moon } from './art.js';
 import { Outpost } from './base.js';
-import { Rig } from './rig.js';
+import { Rig, chassis } from './rig.js';
+import { Arches } from './arches.js';
 import { Effects } from './effects.js';
+import {installationNear,deckHeight} from './freight.js';
 
 export class Stage {
   constructor(canvas,art,prefs) {
@@ -18,26 +20,29 @@ export class Stage {
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=coarse?T.PCFShadowMap:T.PCFSoftShadowMap;
     const scene=this.scene=new T.Scene();
-    const camera=this.camera=new T.PerspectiveCamera(58,1,.038,230);
+    const camera=this.camera=new T.PerspectiveCamera(58,1,.035,630);
     scene.add(camera);
     this.sky=skyDome(art.sky);
     this.sky.rotation.y=.188;
     scene.add(this.sky);
-    const key=this.key=new T.DirectionalLight(0xffe4c5,2.3);
+    const key=this.key=new T.DirectionalLight(0xffe4c5,3.21);
     key.castShadow=true;
     key.shadow.mapSize.setScalar(coarse?768:1536);
     Object.assign(key.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:.5,far:67});
     key.shadow.camera.updateProjectionMatrix();
     key.shadow.normalBias=.028;
     key.shadow.bias=-.00024;
-    const sky=this.ambient=new T.HemisphereLight(0xe6efff,0xc1aeca,1.74);
-    const fill=this.fill=new T.DirectionalLight(0x99ceff,.8);
+    const sky=this.ambient=new T.HemisphereLight(0xc7ddff,0xae96c5,1.21);
+    const fill=this.fill=new T.DirectionalLight(0x92bdff,.46);
     scene.add(key,key.target,sky,fill,fill.target);
-    const meshes=meshFactory(art);
-    this.ground=new Moon(scene,art.grain);
-    this.base=new Outpost(scene,meshes,art.track);
+    this.mesh=meshFactory(art);
+    const meshes=this.mesh;
+    this.crew=new Map();
+    this.ground=new Moon(scene,art.grain,renderer,art.sky);
+    this.base=new Outpost(scene,meshes,art.track,art.grain);
     this.rig=new Rig(scene,camera,meshes);
     this.effects=new Effects(scene);
+    this.arches=new Arches(scene);
     this.time=this.frames=this.sample=0;
     this.arm=4;
     this.resize();
@@ -70,7 +75,7 @@ export class Stage {
   }
   view(s,dt) {
     const cam=this.camera, rig=s.vehicle;
-    const first=!rig && s.view===1;
+    const first=!rig && s.view===1 && !s.flight;
     const high=rig?s.altView:s.view===2;
     const n=s.up, f=s.front;
     const portrait=clamp((1.25-cam.aspect)*1.33,0,1);
@@ -81,34 +86,34 @@ export class Stage {
     this.mode=viewKey;
     const motion=this.prefs.motion?1:0;
     const kick=s.kick*motion;
-    const boost=motion*clamp((s.velocity.length()-5)/12,0,1);
-    const fov=(first?62:57)+(first?14:17)*portrait+4*boost;
+    const boost=motion*clamp((s.velocity.length()-6)/14,0,1);
+    const fov=(first?60:rig?52:55)+(first?14:17)*portrait+4*boost;
     if (Math.abs(cam.fov-fov)>.01) {
       cam.fov=reset?fov:T.MathUtils.lerp(cam.fov,fov,ease(7,dt));
       cam.updateProjectionMatrix();
     }
     let eye, aim;
     if (first) {
-      const bob=motion*.024*Math.sin(s.travel*8.66)*Math.min(1,s.velocity.length()/4.8);
-      eye=ground(n,1.37+s.lift+bob-kick*.08);
+      const bob=motion*.024*Math.sin(s.travel*6.58)*Math.min(1,s.velocity.length()/4.8);
+      eye=ground(n,1.73+s.lift+bob-kick*.08);
       aim=f.clone().multiplyScalar(Math.cos(s.pitch)).addScaledVector(n,Math.sin(s.pitch));
     } else {
-      const reach=([4.22,6.65,8.02][rig]+(high?2:0))*(1+portrait*(rig?.50:.24));
-      const target=ground(n,s.lift+[1.12,.99,1.28][rig]-.075*kick);
-      const tilt=clamp((high?1.03:rig?.47:.336)-(s.pitch+.16)*.87,-.16,1.35);
+      const reach=(rig?chassis[rig].camera.boomCm[high?1:0]/100:high?6.9:4.57)*(1+portrait*(rig?.51:.19));
+      const target=ground(n,s.lift+(rig?chassis[rig].sizeCm[2]*.0068:1.24)-.075*kick);
+      const tilt=clamp((high?1.035:rig?.48:.326)-(s.pitch+.16)*.87,-.16,1.35);
       const shoulder=(!rig&&!high)?.392*(1-.54*portrait):0;
       const toCam=f.clone().multiplyScalar(-Math.cos(tilt)).addScaledVector(n,Math.sin(tilt)).addScaledVector(s.right,shoulder);
       let arm=reach;
       // Sweep the boom toward the focus, keeping the eye above the terrain
       // and in front of solid buildings when the pilot rounds a tight corner.
-      const p=V(), dir=V();
+      const p=V(), dir=V(), works=installationNear(s,n);
       for (let j=1;j<=18;j++) {
         const d=reach*j/18;
         p.copy(target).addScaledVector(toCam,d);
         dir.copy(p).normalize();
         const alt=p.length()-R-height(dir);
-        if (alt<.2 || blocks.some(b=>b.tall>1 && alt<b.tall+.12 &&
-            dir.distanceToSquared(b.n)<((b.radius+.24)/R)**2)) {
+        const blocked=b=>b.tall>1&&alt<b.tall+.12&&dir.distanceToSquared(b.n)<((b.radius+.24)/R)**2;
+        if (alt<.2||alt<1.45&&alt<deckHeight(s,dir,0)+.12||nearby(dir).some(blocked)||works.some(blocked)) {
           arm=Math.max(1.1,d-reach/16);
           break;
         }
@@ -126,8 +131,8 @@ export class Stage {
     this.sky.position.copy(eye);
     const center=ground(n).addScaledVector(f,4.2);
     this.ambient.position.copy(n);
-    const light=V(-.23,.81,.65).normalize();
-    const sun=light.clone().multiplyScalar(.72).addScaledVector(n,.96).normalize();
+    const light=V(-.34,.84,.27).normalize();
+    const sun=light.clone().projectOnPlane(n).multiplyScalar(.88).addScaledVector(n,.78).normalize();
     this.key.position.copy(center).addScaledVector(sun,31);
     this.key.target.position.copy(center);
     this.key.color.set(0xc2ccff).lerp(new T.Color(0xffefd5),clamp(.62+n.dot(light),.1,1));
@@ -137,10 +142,28 @@ export class Stage {
   draw(s,dt=0) {
     this.time+=dt;
     this.view(s,dt);
-    this.ground.update(s.surface);
+    this.ground.update(s.surface,s.up,s.lift,s.vehicle?chassis[s.vehicle].sizeCm[0]*.0074:1.03);
     this.rig.update(s,dt,this.time,this.prefs.motion?1:0);
-    this.base.update(s,this.time);
+    this.base.update(s,this.time,dt);
     this.effects.update(s,this.rig.tip,dt,this.time);
+    this.arches.update(s,this.prefs.motion?this.time:0);
+    for(const [id,p] of s.peers) {
+      let root=this.crew.get(id);
+      const visible=p.up.dot(s.up)>.958;
+      if(!root&&visible) {
+        root=new T.Group();
+        root.rig=new Rig(root,null,this.mesh);
+        this.scene.add(root);
+        this.crew.set(id,root);
+      }
+      if(!root) continue;
+      root.visible=visible;
+      if(visible) root.rig.update(p,dt,this.time,1);
+    }
+    for(const [id,o] of this.crew) if(!s.peers.has(id)) {
+      this.scene.remove(o);
+      this.crew.delete(id);
+    }
     this.renderer.render(this.scene,this.camera);
   }
   project(n,z=1) {

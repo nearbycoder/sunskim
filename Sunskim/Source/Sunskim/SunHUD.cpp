@@ -38,11 +38,14 @@ FFlightDeck::FFlightDeck(ASunHUD& Owner,ASunPlayer& Player,UCanvas* Canvas)
         switch(P.Screen)
         {
             case EScreen::Title: MinW=760;MinH=1280;break;
-            case EScreen::Survey: MinW=680;MinH=1570;break;
+            case EScreen::Survey: MinW=706;MinH=1720;break;
             case EScreen::Victory: MinW=680;MinH=1260;break;
             case EScreen::Play: MinW=1230;break;
-            case EScreen::Workshop: MinW=710;MinH=1290;break;
+            case EScreen::Workshop: MinW=760;MinH=1440;break;
+            case EScreen::Blueprints: MinW=875;MinH=1120;break;
+            case EScreen::Construction: MinW=862;MinH=1000;break;
             case EScreen::Garage: MinW=1060;break;
+            case EScreen::PaintShop: MinW=900;MinH=1200;break;
             case EScreen::Guide: MinW=830;MinH=1220;break;
             case EScreen::Link: case EScreen::Address: case EScreen::Restart: MinW=844;break;
             case EScreen::Pause: MinW=734;break;
@@ -253,7 +256,10 @@ void FFlightDeck::Draw()
         case EScreen::Title: Title(); break;
         case EScreen::Play: if(!P.bPhoto) InGame();break;
         case EScreen::Workshop: Shop();break;
+        case EScreen::Blueprints: Blueprints();break;
+        case EScreen::Construction: Construction();break;
         case EScreen::Garage: Garage();break;
+        case EScreen::PaintShop: PaintShop();break;
         case EScreen::Settings: case EScreen::Devices: Settings();break;
         case EScreen::Display: DisplaySettings(); break;
         case EScreen::Guide: Guide();break;

@@ -1,51 +1,108 @@
-"""Convert our Bloodshot GLB to the compact vertex/material stream used by our game."""
+"""Flatten the Bloodshot courier GLB into a single rigid SKM1 game mesh."""
+import json
 from pathlib import Path
-import json,struct
+import struct
+
 import numpy as np
-base=Path(__file__).resolve().parent
-data=(base/'Courier.glb').read_bytes()
-width=struct.unpack_from('<I',data,12)[0]
-doc=json.loads(data[20:20+width])
-def channel(k):
-    desc=doc['accessors'][k]
-    offset=28+width+doc['bufferViews'][desc['bufferView']].get('byteOffset',0)+desc.get('byteOffset',0)
-    t='<u4' if desc['componentType']==5125 else '<f4'
-    n={'VEC3':3,'SCALAR':1}[desc['type']]
-    stride=doc['bufferViews'][desc['bufferView']].get('byteStride',4*n)
-    return np.ndarray((desc['count'],n),buffer=data,dtype=t,offset=offset,strides=(stride,4)).copy()
-vertices=[]
-indices=[]
-count=0
-for node in doc['nodes']:
-    m=np.array(node['matrix']).reshape((4,4)).T
-    for part in doc['meshes'][node['mesh']]['primitives']:
-        mat=doc['materials'][part['material']]
-        material=mat['pbrMetallicRoughness']
-        rgb=np.maximum(np.array(material['baseColorFactor'][:3]),0.)
-        srgb=np.uint8(np.clip(np.where(rgb<.0031308,12.92*rgb,1.055*rgb**(1/2.4)-.055)*255+.5,0,255))
-        alpha=round(200*material['roughnessFactor'])
-        if 'emissiveFactor' in mat: alpha=235
-        pts=channel(part['attributes']['POSITION'])
-        ns=channel(part['attributes']['NORMAL'])
-        ix=channel(part['indices']).reshape(-1,3)
-        pts=(pts@m[:3,:3].T+m[:3,3])*100.
-        ns=ns@np.linalg.inv(m[:3,:3])
-        ns/=np.maximum(.000001,np.linalg.norm(ns,axis=1,keepdims=True))
-        pts=pts[:,[2,0,1]]
-        ns=ns[:,[2,0,1]]
-        arr=np.empty(len(ns),dtype=[('v','<f4',6),('col','u1',4)])
-        arr['v'][:,:3]=pts
-        arr['v'][:,3:]=ns
-        arr['col'][:]=[*srgb,alpha]
-        cross=np.cross(pts[ix[:,1]]-pts[ix[:,0]],pts[ix[:,2]]-pts[ix[:,0]])
-        wrong=(cross*ns[ix[:,0]]).sum(1)<0
-        ix[wrong]=ix[wrong][:,[0,2,1]]
-        vertices.append(arr.tobytes())
-        indices.append((ix+count).astype('<u4').tobytes())
-        count+=len(ns)
-out=base.parents[1]/'Sunskim'/'Content'/'MediaData'/'Courier.skm'
-assert len(vertices)>0
-allpts=np.frombuffer(b''.join(vertices),'<f4').reshape(-1,7)[:,:3]
-assert (abs(allpts[:,:2])<140).all() and -1.0<allpts[:,2].min()<1.0 and 285<allpts[:,2].max()<301
-out.write_bytes(struct.pack('<4sII',b'SKM1',count,sum(map(len,indices))//4)+b''.join(vertices+indices))
-print(out.name,count,'vertices',len(doc['nodes']),'instances')
+
+BASE = Path(__file__).resolve().parent
+ROOT = BASE.parents[1]
+DATA = ROOT / "Sunskim/Content/MediaData"
+TARGET = DATA / "Courier.skm"
+VERTEX = np.dtype([("p", "<f4", 3), ("n", "<f4", 3), ("c", "u1", 4)])
+
+
+def document(data):
+    magic, version, size, n, chunk = struct.unpack_from("<4sIII4s", data)
+    assert (magic, version, size, chunk) == (b"glTF", 2, len(data), b"JSON")
+    doc = json.loads(data[20:20+n])
+    length, kind = struct.unpack_from("<I4s", data, 20+n)
+    assert kind == b"BIN\0" and length == len(data)-28-n
+    assert doc["asset"]["generator"] == "bloodshot"
+    assert doc["nodes"][0]["name"] == "Courier"
+    return doc, 28+n
+
+
+def material_code(material):
+    """Encode the roughness or radiance in the fourth byte, never opacity."""
+    pbr = material["pbrMetallicRoughness"]
+    rgb = np.maximum(np.asarray(pbr["baseColorFactor"][:3]), 0.)
+    srgb = np.where(rgb < .0031308, 12.92*rgb, 1.055*rgb**(1/2.4)-.055)
+    code = round(200*pbr["roughnessFactor"])
+    if "emissiveFactor" in material:
+        ext = material.get("extensions", {}).get("KHR_materials_emissive_strength", {})
+        strength = ext.get("emissiveStrength", 1) * max(material["emissiveFactor"])
+        code = 200 + round(12*strength)
+    assert 0 <= code <= 255
+    return [*np.uint8(np.clip(srgb*255+.5, 0, 255)), code]
+
+
+def encode(path):
+    data = path.read_bytes()
+    doc, base = document(data)
+
+    def channel(k):
+        info = doc["accessors"][k]
+        view = doc["bufferViews"][info["bufferView"]]
+        offset = base + view.get("byteOffset", 0) + info.get("byteOffset", 0)
+        dtype = {5125:"<u4",5126:"<f4"}[info["componentType"]]
+        n = {"VEC3":3, "SCALAR":1}[info["type"]]
+        stride = view.get("byteStride", 4*n)
+        return np.ndarray((info["count"],n), dtype, data, offset,
+                          strides=(stride,4)).copy()
+
+    vertices, indices = [], []
+    count = 0
+    for node in doc["nodes"]:
+        transform = np.asarray(node["matrix"]).reshape((4,4)).T
+        assert "children" not in node
+        for part in doc["meshes"][node["mesh"]]["primitives"]:
+            points = channel(part["attributes"]["POSITION"])
+            normals = channel(part["attributes"]["NORMAL"])
+            triangles = channel(part["indices"]).reshape(-1,3)
+            # The exported world matrices include per-instance nonuniform scales.
+            points = (points@transform[:3,:3].T + transform[:3,3])*100
+            normals = normals@np.linalg.inv(transform[:3,:3])
+            normals /= np.linalg.norm(normals,axis=1,keepdims=True)
+            # Bloodshot (Y-up metres) -> game (X-forward, Z-up centimetres).
+            out = np.empty(len(points), VERTEX)
+            out["p"] = points[:,[2,0,1]]
+            out["n"] = normals[:,[2,0,1]]
+            out["c"] = material_code(doc["materials"][part["material"]])
+            a,b,c = points[triangles].transpose(1,0,2)
+            reverse = np.einsum("ij,ij->i",np.cross(b-a,c-a),normals[triangles[:,0]]) < 0
+            triangles[reverse] = triangles[reverse][:,[0,2,1]]
+            vertices.append(out)
+            indices.append(triangles+count)
+            count += len(out)
+    # Preserve every facet of the GLB. Weld only byte-identical records, including
+    # UV seams whose UVs disappear in SKM, and discard unused lathe pole vertices.
+    stream = np.concatenate(vertices)[np.concatenate(indices).ravel()]
+    stream["p"][np.abs(stream["p"])<1e-5] = 0
+    stream["n"][np.abs(stream["n"])<1e-7] = 0
+    _, first, inv = np.unique(stream.view("V28"), return_index=True, return_inverse=True)
+    order = first.argsort()
+    v = stream[first[order]]
+    f = order.argsort()[inv].reshape((-1,3)).astype("<u4")
+    assert np.isfinite(v["p"]).all() and np.isfinite(v["n"]).all()
+    assert len(v) < 65535 and np.abs(np.linalg.norm(v["n"],axis=1)-1).max()<1e-5
+    diameter = 2*np.linalg.norm(v["p"][:,:2],axis=1).max()
+    height = v["p"][:,2].max()
+    assert diameter < 265 and v["p"][:,2].min()==0 and 300 < height <= 360
+    buf = struct.pack("<4sII", b"SKM1",len(v),f.size)+v.tobytes()+f.tobytes()
+    return buf, {"nodes":len(doc["nodes"]), "glb_meshes":len(doc["meshes"]),
+                 "materials":len(doc["materials"]), "triangles":len(f), "vertices":len(v),
+                 "diameter_cm":round(float(diameter),3),"height_cm":round(float(height),3)}
+
+
+def save(path, buf):
+    if not path.exists() or path.read_bytes()!=buf:
+        tmp = path.with_suffix(path.suffix+".tmp")
+        tmp.write_bytes(buf)
+        tmp.replace(path)
+
+
+if __name__ == "__main__":
+    result, stats = encode(BASE/"Courier.glb")
+    save(TARGET, result)
+    print(TARGET.name, stats)

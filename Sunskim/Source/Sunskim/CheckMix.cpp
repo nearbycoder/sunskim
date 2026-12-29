@@ -24,7 +24,11 @@ public:
     int32 Hz=0,Channels=0;
     float Peak=0;
     double Energy=0;
-    bool bFinished=false;
+    bool bFinished=false,bMeasure=false;
+    int32 InSecond=0,Seconds=0;
+    double Window=0;
+    FString Levels=TEXT("second,rms,peak\n");
+    float LocalPeak=0;
     virtual bool IsRenderingAudio() const override {return true;}
     virtual const FString& GetListenerName() const override
     {
@@ -37,6 +41,25 @@ public:
         if(bFinished||Samples.Num()>48000*2*100) return;
         if(!Hz) {Hz=Rate;Channels=Width;}
         if(Hz!=Rate||Channels!=Width) return;
+        if(bMeasure)
+        {
+            // The long score test keeps a one-second level meter, never
+            // an unbounded buffer or a copy of the four recordings.
+            for(int32 j=0;j<Count;++j)
+            {
+                const float V=FMath::IsFinite(Source[j])?Source[j]:0.f;
+                Window+=double(V)*V;
+                LocalPeak=FMath::Max(LocalPeak,FMath::Abs(V));
+                if(++InSecond==Hz*Channels)
+                {
+                    Levels+=FString::Printf(TEXT("%d,%.8f,%.8f\n"),Seconds++,FMath::Sqrt(Window/InSecond),LocalPeak);
+                    Peak=FMath::Max(Peak,LocalPeak);
+                    Energy+=Window;
+                    InSecond=0;Window=0;LocalPeak=0;
+                }
+            }
+            return;
+        }
         int First=Samples.AddUninitialized(Count);
         for(int j=0;j<Count;++j)
         {
@@ -50,6 +73,12 @@ public:
     {
         FScopeLock Lock(&Guard);
         bFinished=true;
+        if(bMeasure)
+        {
+            UE_LOG(LogTemp,Display,TEXT("SUNTEST SCORE hz=%d channels=%d seconds=%d peak=%.4f"),Hz,Channels,Seconds,Peak);
+            return FFileHelper::SaveStringToFile(Levels,*(FPaths::GetPath(Dest)/TEXT("Score.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
+                &&Hz==48000&&Channels==2&&Energy>1.&&Seconds>=820&&Peak<1.f;
+        }
         if(!Channels||!Hz||Samples.IsEmpty()) return false;
         TArray<uint8> Wave;
         FMemoryWriter W(Wave,true);
@@ -74,6 +103,7 @@ void ASunPlayer::CaptureMix(bool bStart)
     {
         if(!DeviceOut||!DeviceOut->IsNonRealtime()||CheckMix) return;
         CheckMix=MakeShared<FSunMixCheck,ESPMode::ThreadSafe>();
+        CheckMix->bMeasure=bScoreCheck;
         auto* Mixer=static_cast<Audio::FMixerDevice*>(DeviceOut);
         CheckMix->Renderer=static_cast<Audio::FMixerPlatformNonRealtime*>(Mixer->GetAudioMixerPlatform());
         // UE's automatic offline render uses the initial engine dt. Drive the

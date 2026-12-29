@@ -1,0 +1,42 @@
+SUNSKIM 2.0.0
+Offline campaign for Windows x64
+
+Extract the ZIP and open Sunskim.exe. The executable contains the game,
+models, textures, type and audio. You can move the extracted folder.
+
+Requirements
+
+Use Windows 10 22H2 or Windows 11 on x64, a WebGL 2 capable graphics
+driver and the current Microsoft Edge WebView2 Evergreen Runtime.
+Most up-to-date systems already include this runtime. If it is missing,
+get Microsoft's Evergreen Standalone Installer for x64. You can copy
+the installer to an offline PC before installing.
+
+https://developer.microsoft.com/microsoft-edge/webview2/#download
+
+Playing
+
+Choose How to play for controls. Click the scene for mouse look. Escape
+releases the pointer. Press F11 or Alt+Enter to toggle full screen.
+Use the window close button or Alt+F4 to quit. The campaign runs offline.
+Only a link you activate can open the project site in your usual browser.
+
+Your game saves automatically in its own local data folder under
+%LOCALAPPDATA%\Sunskim\Campaign\WebView2. Close the game before copying
+this directory. The website and Unreal editions have separate saves.
+
+For a portable backup, choose the in-game export option and keep the
+.sunskim extension in the save dialog. Imports require a file you choose
+and have a 4 MiB limit.
+
+Help
+
+If the game reports a WebGL error, update your graphics driver and the
+WebView2 runtime. Make sure your user account can write to Local AppData.
+For a data check in PowerShell, run .\Sunskim.exe --verify | Out-String
+from the extracted folder. This reads the game data and tests local
+streams without opening the game. It does not test the WebView2 runtime,
+graphics driver or sound.
+
+The Licenses folder contains notices for Three.js, Barlow and the static
+Microsoft WebView2 loader. The WebView2 runtime is supplied separately.

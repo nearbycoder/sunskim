@@ -5,222 +5,190 @@ namespace Sun
 const TCHAR* SectorName(int Region)
 {
     static const TCHAR* Names[]={TEXT("Daybreak"),TEXT("Ember Shelf"),TEXT("Ribbon Sea"),TEXT("Blue Hour"),TEXT("Petal Crater"),TEXT("Night Garden")};
-    return Names[FMath::Clamp(Region,0,5)];
+    return Names[FMath::Clamp(Region,0,Sectors-1)];
 }
-const TCHAR* ToolName(int Tool)
-{
-    static const TCHAR* Names[]={TEXT("Whisk"),TEXT("Spin mop"),TEXT("Vortex"),TEXT("Sun lance")};
-    return Names[FMath::Clamp(Tool,0,3)];
-}
-const TCHAR* VehicleName(int Vehicle) { return Vehicle==2 ? TEXT("Manta") : Vehicle==1? TEXT("Bumble") : TEXT("On foot"); }
+const TCHAR* ToolName(int Tool) {return Campaign::ToolName[FMath::Clamp(Tool,0,ToolCount-1)];}
+const TCHAR* VehicleName(int V) {return Campaign::VehicleName[FMath::Clamp(V,0,VehicleCount)];}
+FString SiteName(int Site) {return Campaign::SiteName[FMath::Clamp(Site,0,SiteCount-1)];}
 FString Digits(int Value)
 {
     FString D=FString::FromInt(Value);
-    for(int i=D.Len()-3;i>0;i-=3) D.InsertAt(i,TEXT(','));
+    for(int I=D.Len()-3;I>0;I-=3) D.InsertAt(I,TEXT(','));
     return D;
-}
-int FEquipment::Capacity(int Vehicle) const
-{
-    static constexpr int Caps[]={220,660,1800,5200,16000,48000,150000};
-    return Caps[FMath::Clamp(Pack,0,6)]+(Vehicle==1?11000:Vehicle==2?42000:0);
-}
-float FEquipment::Reach(int Tool,int Vehicle) const
-{
-    constexpr float R[]={240,335,485,720};
-    return Vehicle==1 ? 178.f : Vehicle==2 ? 263.f : R[FMath::Clamp(Tool,0,3)];
-}
-float FEquipment::BrushRadius(int Tool,int Vehicle) const
-{
-    constexpr float R[]={53,98,173,270};
-    return (Vehicle==1 ? 165.f : Vehicle==2 ? 359.f : R[FMath::Clamp(Tool,0,3)]) * (1.f + .13f*Width);
-}
-float FEquipment::Rate(int Tool,int Vehicle) const
-{
-    constexpr float Rates[]={43,124,325,690};
-    return (Vehicle==1?1000.f:Vehicle==2?3400.f:Rates[FMath::Clamp(Tool,0,3)])*(1.f+.19f*Width);
 }
 int FEquipment::Relics() const
 {
-    return FMath::CountBits(static_cast<uint32>(Finds));
+    int Count=0;
+    for(uint32 Group:Cores) Count+=FMath::CountBits(Group);
+    return Count;
 }
-FOffer FEquipment::Offer(int Index,int Placed) const
+int FEquipment::Purchased() const
 {
-    const auto Upgrade=[](int Level,int Max,const TCHAR* Title,const FString& Info,const int* Price)
-    {
-        const bool bDone=Level>=Max;
-        return FOffer{Title,Info,FString::Printf(TEXT("LV %d / %d"),Level,Max),bDone?0:Price[Level],bDone};
-    };
-    switch (Index)
-    {
-    case 0:
-        {
-            static const int Prices[]={195,1650,10200};
-            static const TCHAR* Info[]={TEXT("A twin rotor brushes a wider path."),TEXT("Pull in dust from almost 5 m away."),TEXT("Strip wide patches with a beam of light."),TEXT("All four cleaning tools are ready.")};
-            return Upgrade(Tools,3,ToolName(FMath::Min(3,Tools+1)),Info[Tools],Prices);
-        }
-    case 1:
-        {
-            static const int Prices[]={160,575,1775,5700,18400,42500};
-            FEquipment Next=*this;
-            Next.Pack=FMath::Min(Pack+1,6);
-            return Upgrade(Pack,6,TEXT("Cargo tank"),FString::Printf(TEXT("Carry %s dust on foot."),*Digits(Next.Capacity())),Prices);
-        }
-    case 2:
-        {
-            static const int Prices[]={440,2100,7800,24600};
-            return Upgrade(Width,4,TEXT("Intake fins"),TEXT("Wider, faster cleaning on every rig."),Prices);
-        }
-    case 3:
-        {
-            static const int Prices[]={320,1750,6500};
-            return Upgrade(Jets,3,TEXT("Jet boots"),Jets?TEXT("Boost for longer and run faster."):TEXT("Hold jump to take flight. Refill on land."),Prices);
-        }
-    case 4:
-        {
-            bool bFull=Placed+BeaconKits>=MaxBeacons;
-            return {TEXT("Relay kit"),TEXT("Build a new launch point where you stand."),FString::Printf(TEXT("%d READY"),BeaconKits),bFull?0:650+Placed*180,bFull};
-        }
-    case 5: return {TEXT("Bumble rover"),TEXT("A four-wheel sweeper with 11,000 extra cargo."),Vehicles>=1?TEXT("OWNED"):TEXT("RIG 01"),Vehicles>=1?0:4200,Vehicles>=1};
-    case 6: return {TEXT("Manta glider"),TEXT("Hover over ridges. Clear an enormous swath."),Vehicles==2?TEXT("OWNED"):TEXT("RIG 02"),Vehicles==2?0:33500,Vehicles==2};
-    default:
-        {
-            static const int Prices[]={9500,22000,42000};
-            return Upgrade(Drones,3,TEXT("Sun drones"),TEXT("Dispatch an automatic cleaner and seller."),Prices);
-        }
-    }
+    int Count=0;
+    for(int Level:R) Count+=Level;
+    return Count;
 }
-bool FEquipment::Buy(int Index,int Placed)
+int FEquipment::NextTool(int Tool,int Direction) const
 {
-    if (Index<0||Index>=ShopItems) return false;
-    FOffer Entry=Offer(Index,Placed);
-    if (Entry.bMax||Credits<Entry.Price) return false;
-    Credits-=Entry.Price;
-    switch(Index)
+    // The split broom, rake and extractor are earned between earlier tools.
+    int Choice=Tool,Best=Campaign::Grades+2;
+    for(int I=0;I<ToolCount;++I)
     {
-        case 0: ++Tools; break;
-        case 1: ++Pack; break;
-        case 2: ++Width; break;
-        case 3: ++Jets; break;
-        case 4: ++BeaconKits; break;
-        case 5: Vehicles=1; break;
-        case 6: Vehicles=2; break;
-        case 7: ++Drones; break;
-        default: return false;
+        if(!HasTool(I)||I==Tool) continue;
+        int Delta=(Campaign::ToolGrade[I]-Campaign::ToolGrade[Tool])*Direction;
+        if(Delta<0) Delta+=Campaign::Grades+1;
+        if(Delta<Best) {Best=Delta;Choice=I;}
     }
-    return true;
+    return Choice;
 }
 FString FEquipment::NextGoal() const
 {
-    if (!Trips) return TEXT("Send your first shipment");
-    if (!Tools) return TEXT("Unlock the spin mop");
-    if (!Pack) return TEXT("Upgrade your cargo tank");
-    if (!Jets) return TEXT("Fit jet boots");
-    if (!Vehicles) return TEXT("Unlock the Bumble rover");
-    if (!Drones) return TEXT("Launch a cleaning drone");
-    if (Vehicles<2) return TEXT("Unlock the Manta glider");
-    return TEXT("Restore all six sectors");
+    if(Grade==Campaign::Grades) return TEXT("Vesper restored");
+    if(!Trips&&Grade==0) return TEXT("Deliver dust at a relay");
+    return FString::Printf(TEXT("Next   /   %02d   %s"),Grade+1,Campaign::Title[Grade+1]);
 }
 void FEquipment::Serialize(FArchive& Ar)
 {
-    Ar<<Tools<<Pack<<Width<<Jets<<BeaconKits<<Vehicles<<Drones<<Credits<<Trips<<Shipped<<Finds<<Claimed;
+    Ar<<Grade<<Credits<<Trips<<Shipped<<Claimed<<bAuto;
+    for(int& Rank:R) Ar<<Rank;
+    for(uint32& Group:Cores) Ar<<Group;
 }
 bool FEquipment::Valid() const
 {
-    return Tools>=0 && Tools<=3 && Pack>=0 && Pack<=6 && Width>=0 && Width<=4 && Jets>=0 && Jets<=3
-        && Vehicles>=0 && Vehicles<=2 && BeaconKits>=0 && BeaconKits<=MaxBeacons && Drones>=0 && Drones<=3
-        && Credits>=0 && Credits<5000000 && Trips>=0 && Trips<=Cells && Shipped>=0 && Shipped<=Cells
-        && Finds>=0 && Finds<(1<<RelicCount) && Claimed>=0 && Claimed<64;
+    for(int Rank:R) if(Rank<0||Rank>Campaign::RankCap) return false;
+    return Grade>=0&&Grade<=Campaign::Grades&&Credits>=0&&Credits<=Cells+RelicCount*Campaign::CoreReward+Sectors*Campaign::SectorReward
+        &&Trips>=0&&Trips<=Cells&&Shipped>=0&&Shipped<=Cells&&Claimed>=0&&Claimed<(1<<Sectors)
+        &&(Cores[2]>>(RelicCount-64))==0;
 }
-void FPilot::Warp(const FVector& N,const FVector& Forward)
+int FOrbit::Price() const {return Campaign::RankCost(Total,Gear.Purchased());}
+int FOrbit::Buy(int Track,int Limit)
 {
-    Up=N.GetSafeNormal();
-    Front=Reject(Forward,Up).GetSafeNormal();
-    if(Front.IsNearlyZero()) Front=ForwardAt(Up);
-    Velocity=FVector::ZeroVector;
-    Lift=Vertical=Lean=LandKick=JumpGrace=0;
-    Pitch=-9;
-    bWorking=bFiring=bJetting=bBoost=false;
-    Work=GroundGrace=JetCooldown=0;
-    Jet=1;
-    LastFoot=Point();
+    if(Track<INDEX_NONE||Track>=ShopItems||Limit<=0||Total<=0) return 0;
+    int Purchased=Gear.Purchased();
+    const int Budget=FMath::Min(Limit,Campaign::RanksFor(Total,Cleaned())-Purchased);
+    int Count=0;
+    for(;Count<Budget;++Count)
+    {
+        int Id=Track;
+        if(Id==INDEX_NONE)
+        {
+            Id=0;
+            for(int I=1;I<ShopItems;++I) if(Gear.R[I]<Gear.R[Id]) Id=I;
+        }
+        const int Cost=Campaign::RankCost(Total,Purchased);
+        if(Cost<=0||Gear.Credits<Cost||Gear.R[Id]>=Campaign::RankCap) break;
+        Gear.Credits-=Cost;++Gear.R[Id];++Purchased;
+    }
+    if(Count) ++Event;
+    return Count;
 }
-void FPilot::Serialize(FArchive& Ar) { Ar<<Up<<Front<<Pitch<<Load<<Tool<<Vehicle; }
-bool FPilot::Valid() const
+void FOrbit::FinishParts()
 {
-    return !Up.ContainsNaN()&&!Front.ContainsNaN()&&Up.IsNormalized()&&Front.IsNormalized()&&FMath::Abs(Up|Front)<.003
-        && FMath::IsFinite(Pitch)&&Pitch>=-89&&Pitch<=89&&Load>=0&&Load<=200000&&Tool>=0&&Tool<4&&Vehicle>=0&&Vehicle<3;
+    if(!Total) return;
+    const int Earned=Campaign::GradeFor(Total,Cleaned());
+    if(Earned>Gear.Grade) {Gear.Grade=Earned;++Event;}
+    if(Earned==Campaign::Grades&&Remaining>0) SweepRemnants();
+    for(int F=0;F<Sectors;++F)
+    {
+        if(Parts[F].Left==0&&!(Gear.Claimed&(1<<F)))
+        {
+            Gear.Claimed|=1<<F;Gear.Credits+=Campaign::SectorReward;LatestSector=F;++LatestBonus;++Event;
+        }
+    }
+    if(Gear.bAuto&&Available()>0&&Gear.Credits>=Price()) Buy(INDEX_NONE,Campaign::Ranks);
+}
+void FOrbit::Update(float Dt)
+{
+    Elapsed+=Dt;
+    AdvanceFreight(Dt,true);
+    FinishParts();
 }
 bool FOrbit::CanSell(const FPilot& Who) const
 {
+    if(Who.Returning()||Who.Lift>=550) return false;
     double Dist;
     ClosestDepot(Who.Up,Dist);
-    return Dist<=(Who.Vehicle?875:642) && Who.Lift<550;
+    return Dist<=(Who.Vehicle?875:642);
 }
-FVector FOrbit::ClosestDepot(const FVector& From, double& Dist) const
+FVector FOrbit::ClosestDepot(const FVector& From,double& Dist) const
 {
     double Best=-2;
     FVector Pos=Home();
-    for (const auto& D:Depots)
+    for(const auto& D:Depots)
     {
-        double C=From|D;
-        if (C>Best) {Best=C;Pos=D;}
+        const double C=From|D;
+        if(C>Best) {Best=C;Pos=D;}
     }
     Dist=Distance(From,Pos);
     return Pos;
 }
-bool FOrbit::CanDeploy(const FPilot& Who, FVector& N) const
+int FOrbit::Kits(bool Belt) const
 {
-    N=Offset(Who.Up,Who.Front*(Who.Vehicle?495.:302.));
+    return Belt?Campaign::BeltKits(Gear.Grade)-Lines.Num():Campaign::RelayKits(Gear.Grade)-(Depots.Num()-Sectors);
+}
+bool FOrbit::CanDeploy(const FPilot& Who,FVector& N) const
+{
+    N=Offset(Who.Up,Who.Front*(Who.Vehicle?505.:302.));
     double D;
     ClosestDepot(N,D);
-    if (D<1200 || Who.Lift>400 || Depots.Num()>MaxBeacons) return false;
-    for (const FPlace& B:Blocks) if ((N-B.N).Size()*Radius<B.Radius+135.) return false;
-    for(int V=1;V<=2;++V) if(Distance(N,Parked(V).N)<Parked(V).Radius+135.) return false;
-    if(NearestRelic(N,225.)!=INDEX_NONE) return false;
-    return true;
+    if(D<1200||Who.Lift>400||Who.Returning()||Depots.Num()>=Sectors+MaxBeacons) return false;
+    for(int I:NearbyBlocks(N)) if((N-Blocks[I].N).Size()*Radius<Blocks[I].Radius+135.) return false;
+    for(int V=1;V<=VehicleCount;++V) if(Distance(N,Parked(V).N)<Parked(V).Radius+135.) return false;
+    for(const auto& Line:Lines)
+    for(const auto& Point:Line.Deck) if((Ground(N,80.)-Point).SizeSquared()<FMath::Square(307.)) return false;
+    return NearestRelic(N,225.)==INDEX_NONE;
 }
-bool FOrbit::Deploy(FPilot& Who)
+bool FOrbit::Deploy(const FPilot& Who)
 {
     FVector N;
-    if (!Gear.BeaconKits || !CanDeploy(Who,N)) return false;
-    --Gear.BeaconKits;
-    Brush(N,166.,Cells);
+    if(Kits(false)<=0||!CanDeploy(Who,N)) return false;
+    // Siting a building never creates cleaning credit. Intakes can reach
+    // underneath the open foundation from the surrounding apron.
     Depots.Add(N);
-    Blocks.Add({N,94,360});
-    ++Event;
+    AddBlock({N,94,300});
+    ++LayoutVersion;++Event;
     return true;
+}
+void FOrbit::Credit(int Amount,int Depot,bool Remote)
+{
+    if(Amount<=0||!Depots.IsValidIndex(Depot)) return;
+    LastShipment=Remote?FMath::Max(1,(Amount*4)/5):Amount;
+    Gear.Shipped+=Amount;
+    Gear.Credits+=LastShipment;
+    ++Gear.Trips;
+    LaunchAt=Depot==0?Pad():Depots[Depot];
+    ++LaunchCount;++Event;
 }
 int FOrbit::Sell(FPilot& Who,bool Remote)
 {
-    if (!Who.Load||(!Remote&&!CanSell(Who))) return 0;
-    LastShipment=Remote ? FMath::Max(1,(Who.Load*4)/5) : Who.Load;
-    Gear.Shipped+=Who.Load;
-    Gear.Credits+=LastShipment;
-    ++Gear.Trips;
-    Who.Load=0;
+    if(Who.Load<=0||Who.Returning()||(Remote?!RemoteReady():!CanSell(Who))) return 0;
     double Dist;
-    FVector Depot=ClosestDepot(Who.Up,Dist);
-    LaunchAt=Depot.Equals(Home(),.0001)?Pad():Depot;
-    ++LaunchCount; ++Event;
+    const FVector Depot=ClosestDepot(Who.Up,Dist);
+    Credit(Who.Load,Depots.IndexOfByKey(Depot),Remote);
+    // The deposit ends the current stroke. Only a fresh pose can restart
+    // it, even if the last unreliable fire packet arrived just before E.
+    Who.CloseIntake();Who.Load=0;
     return LastShipment;
 }
-int FOrbit::NearestRelic(const FVector& From, double MaxDist) const
+int FOrbit::NearestRelic(const FVector& From,double MaxDist) const
 {
     int Best=INDEX_NONE;
-    for (int i=0; i<Lost.Num(); ++i)
+    double Bound=MaxDist>=UE_PI*Radius?-1.:FMath::Cos(MaxDist/Radius);
+    for(int I=0;I<Lost.Num();++I)
     {
-        if ((Gear.Finds>>i)&1) continue;
-        double D=Distance(From,Lost[i]);
-        if(D<MaxDist) { Best=i; MaxDist=D; }
+        if(Gear.Found(I)) continue;
+        double D=From|Lost[I];
+        if(D>Bound) {Best=I;Bound=D;}
     }
     return Best;
 }
 bool FOrbit::Recover(const FPilot& Who)
 {
-    int Id=NearestRelic(Who.Up,Who.Vehicle?450:320);
-    if(Id<0||Who.Lift>445) return false;
-    Gear.Finds|=1<<Id;
-    Gear.Credits+=750;
+    const int Id=NearestRelic(Who.Up,Who.Vehicle?450:320);
+    if(Id<0||Who.Lift>445||Who.Returning()) return false;
+    Gear.Cores[Id/32]|=1u<<(Id%32);
+    RebuildBlocks();
+    Gear.Credits+=Campaign::CoreReward;
     ++Event;
     return true;
 }

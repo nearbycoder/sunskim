@@ -124,6 +124,8 @@ class Mesh:
         DEST.mkdir(parents=True, exist_ok=True)
         path = DEST / (name + '.skm')
         v, f = self.encode()
+        if len(v) >= 65535:
+            raise ValueError(f'{name} has {len(v)} vertices, exceeds the fleet web budget')
         body = struct.pack('<4sII', b'SKM1', len(v), f.size) + v.tobytes() + f.tobytes()
         if not path.exists() or path.read_bytes() != body:
             path.write_bytes(body)
@@ -326,4 +328,3 @@ def slab(m, xy, z0, z1, mat, pos=(0, 0, 0), rot=I, lean=(0, 0)):
     grid(m, p, mat, flat=True)
     cap(m, p[0], mat, br[2], True)
     cap(m, p[-1], mat, br[2])
-

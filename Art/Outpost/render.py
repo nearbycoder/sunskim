@@ -168,18 +168,39 @@ def ambient_occlusion(p,f,pts,normals,nambient,res):
     return .25+.75*sat(gain/total)
 
 
-def sky(w,h,cam):
-    """A procedural background to judge the silhouettes against indigo."""
-    y,x = np.ogrid[:h,:w]
-    grad = (.85*y/h + .15*x/w).astype(F)
-    a = np.array([19,18,57],F)/255
-    b = np.array([91,79,154],F)/255
-    rgb = (a+(b-a)*grad[:,:,None])**2.2
-    rng = np.random.default_rng(1701)
-    rngx = rng.integers(1,w-1,round(w*h/4300))
-    rngy = rng.integers(1,h-1,len(rngx))
-    rgb[rngy,rngx] += rng.uniform(.05,1,(len(rngx),1)).astype(F)
+def studio(w,h,night):
+    """A continuous studio sweep. No painted silhouette or horizon seam."""
+    y = np.arange(h,dtype=F)[:,None]/h
+    x = np.arange(w,dtype=F)[None,:]/w
+    a = np.array([.034,.053,.076],F)
+    b = np.array([.255,.283,.298],F)
+    blend = .37*y+.7*np.exp(-((x-.32)**2*.87+(y-.76)**2*2.5))
+    rgb = a+(b-a)*blend[:,:,None]
+    if night:
+        rgb *= np.array([.127,.157,.19],F)
     return rgb
+
+
+def foot_shadow(p,f):
+    """Approximate contact occlusion from the exported underside alone.
+
+    A downward-facing surface close to the ground blocks more fill than an
+    overhead brace. Keep the thin legs separate across the full gate span.
+    """
+    cam = shadow_cam(p,0,-90,768)
+    depth = raster(cam,p,f).reshape(cam.h,cam.w)
+    bottom = cam.look[2]-depth
+    weight = np.exp(-np.maximum(0,bottom)*cam.scale/10)
+    ao = (gaussian_filter(weight,3)*.46+gaussian_filter(weight,14)*.29+
+          gaussian_filter(weight,37)*.13)
+    def at(xyz):
+        points = np.rint(cam.project(xyz)[:,:2]).astype(np.int64)
+        cols,rows = points.T
+        valid = (cols>=0)&(cols<cam.w)&(rows>=0)&(rows<cam.h)
+        out = np.ones(len(rows),F)
+        out[valid] -= ao[rows[valid],cols[valid]]
+        return out
+    return at
 
 
 def surface(v,f,cam,az,ambient=8,ground=True,sun=None,night=False,world=None):
@@ -205,8 +226,8 @@ def surface(v,f,cam,az,ambient=8,ground=True,sun=None,night=False,world=None):
     ndl = sat(normals@sun_dir)
     ndv = sat(dot(normals,view))
     skyfrac = sat(normals[:,2]*.5+.5)
-    ambient_rgb = np.array([.26,.21,.34],F)+np.array([.075,.19,.32],F)*skyfrac[:,None]
-    key_rgb = np.array([1.37,1.16,.96],F)
+    ambient_rgb = np.array([.116,.134,.153],F)+np.array([.171,.214,.283],F)*skyfrac[:,None]
+    key_rgb = np.array([1.31,1.117,.92],F)
     if night:
         key_rgb *= .26
         ambient_rgb *= .29
@@ -215,22 +236,23 @@ def surface(v,f,cam,az,ambient=8,ground=True,sun=None,night=False,world=None):
     # on the observatory's smoked glass and the solar cells.
     reflected = 2*ndv[:,None]*normals-view
     ndh = sat(dot(normals,norm(view+sun_dir)))
-    spec = (ndh**(2+2/rough**3))*(.2+.24/rough)*vis
+    spec = (ndh**(5+1.8/rough**3))*(.46-.24*rough)*vis
     t = 1-rough
     edge = (1-ndv)**3
-    env = (.55*edge + .1*t**2) * (.4+.6*sat(reflected[:,2]+.3))
-    gleam = np.exp(-((reflected[:,2]-.045)/.15)**2)*.18*t**4
-    rim_dir = unit((-cam.axis[:,0]*-.9 - cam.axis[:,2]*.75 - cam.axis[:,1]*.4)).astype(F)
+    env = (.42*edge + .06*t**2) * (.4+.6*sat(reflected[:,2]+.3))
+    gleam = np.exp(-((reflected[:,2]-.045)/.12)**2)*.19*t**4
+    rim_dir = unit((cam.axis[:,0]*.9 - cam.axis[:,2]*.75 - cam.axis[:,1]*.4)).astype(F)
     rim = sat(normals@rim_dir)**4
-    highlight = spec[:,None]*key_rgb + ((env*t+gleam+.14*rim)*ao)[:,None]*np.array([.54,.8,1.25],F)
+    highlight = spec[:,None]*key_rgb + ((env*t+gleam+.13*rim)*ao)[:,None]*np.array([.62,.85,1.15],F)
     if night:
         highlight *= .4
     obj = albedo*lighting + highlight + albedo*emission[:,None]
     if world is not None:
         obj = world.atmosphere(cam,points,obj)
-    frame = sky(cam.w,cam.h,cam) if world is None else world.sky(cam)
+    frame = studio(cam.w,cam.h,night) if world is None else world.sky(cam)
     flat = frame.reshape(-1,3)
     if ground:
+        contact = foot_shadow(p,f)
         rest = np.ones(len(flat),bool)
         rest[px] = False
         envpx = np.where(rest)[0]
@@ -247,17 +269,12 @@ def surface(v,f,cam,az,ambient=8,ground=True,sun=None,night=False,world=None):
                 continue
             pos = orig[ok]+dist[ok,None]*ray[ok]
             ground_vis = visibility(light,depth,pos,np.array([0,0,1],F),4)
-            hue = np.array([.26,.21,.36],F)
-            c = hue*(np.array([.44,.47,.73],F)+key_rgb*ground_vis[:,None]*sun_dir[2])
-            foot = np.sum((pos[:,:2]-cam.look[:2])**2,axis=1)
-            scene = max(cam.w,cam.h)/cam.scale
-            shade = 1-.31*np.exp(-foot/(scene*.25)**2)
-            haze = 1-np.exp(-foot/(scene*1.8)**2)
-            c *= shade[:,None]
-            c = c*(1-haze[:,None])+np.array([.218,.16,.375],F)*haze[:,None]
+            c = flat[ind[ok]]*(.39+.61*ground_vis[:,None])
             if world is not None:
+                hue = np.array([.226,.208,.19],F)
+                c = hue*(np.array([.215,.277,.36],F)+key_rgb*ground_vis[:,None]*sun_dir[2])
                 c = world.ground(cam,pos,c,ground_vis)
-            flat[ind[ok]] = c*(.31 if night else 1)
+            flat[ind[ok]] = c*contact(pos)[:,None]
     flat[px] = obj
     glow = np.zeros_like(frame)
     glow.reshape(-1,3)[px] = albedo*emission[:,None]
@@ -281,11 +298,12 @@ def output(frame):
 
 
 def asset(name):
-    return read(DATA/f"{name}.skm")
+    return read((DATA.parent if name=="Courier" else DATA)/f"{name}.skm")
 
 
-ANGLES = {"hub":(29,13), "array":(32,18), "light":(26,14),
-          "beacon":(27,14), "gate":(23,12), "pad":(30,42)}
+ANGLES = {"hub":(22,13), "array":(32,18), "light":(26,14),
+          "beacon":(27,14), "gate":(23,12), "pad":(30,42),
+          "belt":(116,22), "hopper":(132,28), "ore":(32,23), "Courier":(23,14)}
 
 
 def render(v,f,size=(800,900),az=28,el=13,dist=3.9,ss=1,ambient=8,

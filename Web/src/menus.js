@@ -1,17 +1,18 @@
-import { axes, sectors, V, forward, cellAt, PI, cores, home } from './world.js';
-import { tools, vehicles, digits, formatTime } from './shift.js';
+import { axes, sectors, V, forward, cellAt, PI, cores, plotCenter } from './world.js';
+import {course} from './circuits.js';
+import { digits,formatTime } from './shift.js';
+import {card,row,icon,workshop,blueprints,garage,paintShop,construction,chart,settings,files,confirmLoad} from './panels.js';
+export {pct} from './panels.js';
 
 export const $ = s=>document.querySelector(s);
 export const $$ = s=>Array.from(document.querySelectorAll(s));
-export const icon = name=>' <img alt="" src="./assets/'+name+'.png">';
-const cutout = name=>'<img alt="" class="cutout" src="../assets/'+name+'.webp">';
-const art = name=>['jets','tank','fins'].includes(name) ? icon({jets:'jump',tank:'pack',fins:'upgrade'}[name]):cutout(name);
-export const pct=n=>n>=100?'100%':(Math.min(99.99,n)).toFixed(n>0&&n<1?2:1)+'%';
-const cost=n=>icon('coin')+digits(n);
-const card=(action,body,cls='')=>`<button data-act="${action}" class="${cls}">${body}</button>`;
-const row=(action,image,label,cls='')=>card(action,icon(image)+label,cls);
 export function key(value) {
-  const face='ABXY'.includes(value)&&value.length===1;
+  const face=typeof value==='string'&&'ABXY'.includes(value)&&value.length===1;
+  value=String(value||'');
+  if(value.startsWith('D-pad ')&&value.length>6) {
+    const direction={'up':'↑','down':'↓','left':'←','right':'→'}[value.slice(6)]||value.slice(6);
+    return '<kbd class="cross"><span>✚</span>'+direction+'</kbd>';
+  }
   const pict={Menu:'xboxmenu',View:'xboxview'}[value];
   return `<kbd class="${face?'face '+value:pict?'pad-icon':value.includes('stick')?'stick-key':''}">${pict?icon(pict):value}</kbd>`;
 }
@@ -22,13 +23,24 @@ export function hints(device,menu=false) {
     (menu?key(pad?'B':'Esc')+' Back':'');
 }
 
-const actions=['Move','Look','Sweep','Auto sweep','Sprint or boost','Jump or fly','Return to relay','Ship or collect','Remote shipment','Workshop','Garage','Change gear','Camera','Travel map','Scan','Pause'];
+const actions=['Move','Look','Sweep','Auto sweep','Sprint or boost','Jump or fly','Return to relay','Ship or collect','Build line or relay','Remote shipment','Workshop','Garage','Change gear','Camera','Travel map','Scan','Pause'];
 const controls={
-  keys:['WASD','Mouse or arrow keys','Hold left click or Z','Right click or T','Hold Shift','Space','H','E','V','Q','R','Wheel or 1–4','C','M or Tab','F','Esc or P'],
-  pad:['Left stick','Right stick','RT','LT','Left stick click','A','B','X','Right stick click','Y','D-pad down','LB / RB','D-pad right','View','D-pad up','Menu'],
-  touch:['Drag the pad','Swipe open space','Tap the brush','Tap again to stop','Runner','Chevrons','House','Arrow','Rocket','Store','Vehicle','Two arrows','Eye','Globe','Radar','Pause']
+  keys:['WASD','Mouse or arrow keys','Hold left click or Z','Right click or T','Hold Shift','Space','H','E','G','V','Q','R','Wheel, [ ] or 1–8','C','M or Tab','F','Esc or P'],
+  pad:['Left stick','Right stick','RT','LT','Left stick click','A','B','X','D-pad left','Right stick click','Y','D-pad down','LB / RB','D-pad right','View','D-pad up','Menu'],
+  touch:['Drag the pad','Swipe open space','Tap the brush','Tap again to stop','Runner','Chevrons','House','Arrow','Antenna','Rocket','Store','Vehicle','Two arrows','Eye','Globe','Radar','Pause']
 };
-export function panel(name,s,prefs,device,available,tab) {
+export function panel(name,s,prefs,device,available,tab,ui={}) {
+  const {amount=1,crew,prepared}=ui;
+  if(name==='settings') return settings(prefs);
+  if(name==='shop') return workshop(s,amount);
+  if(name==='blueprints') return blueprints(s,tab);
+  if(name==='map') return chart(s,tab,prefs,device==='touch'?'':key(device==='pad'?'Y':'T'));
+  if(name==='garage') return garage(s,prefs);
+  if(name==='paint') return paintShop(s,prefs);
+  if(name==='build') return construction(s);
+  if(name==='files') return files(s,available);
+  if(name==='accept') return confirmLoad(prepared.d);
+  if(name==='crew') return crew.panel();
   if (name==='help') {
     const use=tab||device;
     const tabs=Object.entries({keys:'Keyboard',pad:'Xbox',touch:'Touch'}).map(([k,v])=>card('scheme:'+k,v,use===k?'chosen':'')).join('');
@@ -37,82 +49,41 @@ export function panel(name,s,prefs,device,available,tab) {
       touch:'Move on one side and swipe to look on the other. Try holding jump while you steer. Switch sides in Settings.',
       pad:'Press a button to connect a standard gamepad. Use the D-pad to move through menus, A to select and B to go back.'}[use];
     return ['How to play','Pilot handbook',`
-      <p>Sweep pink dust to uncover solar glass. A full tank earns 220 credits at the relay. Buy the spin mop for 195, then upgrade your tank. Remote shipments pay 80%.</p>
+      <p>Sweep the rose dust to uncover solar glass. Use the shuttle and hand over your first load at a relay, then return to your strip. New blueprints unlock as you clean. Spend delivery credits to tune the equipment.</p>
       <div class="switches">${tabs}</div>
       <dl class="guide">${list}</dl>
       <p>${extra}</p>
-      <p>Scan to find dust and sun cores. Each core earns 450 credits. Pick a sector on the map to jump to fresh ground. The orbital array clears the final 1%.</p>`];
+      <p>Scan for fresh dust and sun cores. Each core pays 12,500 credits. Find six cores in a sector to earn its paint in Garage → Paint shop. The map has 72 worksites. Unload before travelling.</p>
+      <p>Mark a survey route under the globe. Cross 12 arches and return to the first one, on foot or in any vehicle. You can keep sweeping. Travel resets the lap. Personal bests stay on this device.</p>
+      <p>Build a conveyor to the nearest station. Drop dust at the intake and follow the moving load. Credits arrive when it reaches a relay. Remote shipping opens at 97% and pays 80%. The orbital array clears the final 1%.</p>`];
   }
   if (name==='pause') {
-    return ['Shift paused','Vesper  /  '+formatTime(s.elapsed),`
+    return [crew?.connected?'Crew active':'Shift paused','Vesper  /  '+formatTime(s.elapsed),`
       <div class="list">
         ${row('resume','play','Resume shift','gold')}
         ${row('help','book','How to play')}
         ${row('settings','options','Settings')}
-        ${row('save','save','Save shift')}
-        ${row('title','home','Return to title')}
-        ${row('reset','restart','Restart moon','warn')}
-      </div><p class="footnote">${available?'Progress saves here automatically.':'Saving is unavailable. Keep this page open to retain progress.'}</p>`];
+        ${row('blueprints','upgrade','Blueprints')}
+        ${!crew?.guest?row('save','save','Save shift')+(!crew?.connected?row('files','pack','Campaign saves'):''):''}
+        ${crew?.supported?row('crew','globe','Play co-op'):''}
+        ${crew?.connected?row('disconnect','home',crew.guest?'Leave crew':'Close crew'):row('title','home','Return to title')+row('reset','restart','Restart moon','warn')}
+      </div><p class="footnote">${crew?.connected?'The crew keeps playing while menus are open. The host owns the save.':available?'Progress saves here automatically.':'Storage unavailable. Export a backup before leaving.'}</p>`];
   }
   if (name==='reset') return ['Restart moon?','New shift',`
-    <p>Restarting replaces the save in this browser. All restored panels, credits and equipment will be lost.</p>
+    <p>Restarting replaces the save on this device. All restored panels, credits and equipment will be lost.</p>
     <div class="list">${row('back','back','Keep this shift','gold')}${row('restart','restart','Restart moon','warn')}</div>`];
-  if (name==='settings') {
-    const on=b=>b?'On':'Off';
-    const item=(k,label,v)=>card('pref:'+k,'<span>'+label+'</span><b>'+v+'</b>');
-    return ['Settings','Flight deck',`<div class="list prefs">
-      ${item('music','Music',on(prefs.music))}
-      ${item('sound','Sound effects',on(prefs.sound))}
-      ${item('sensitivity','Look sensitivity',Math.round(prefs.sensitivity*100)+'%')}
-      ${item('scale','Render quality',{low:'Low',auto:'Auto',high:'High'}[prefs.scale])}
-      ${item('motion','Camera sway',on(prefs.motion))}
-      ${item('touch','Touch buttons',prefs.touch==='on'?'Always':'Auto')}
-      ${item('mirror','Move pad',prefs.mirror?'Right side':'Left side')}
-      ${document.fullscreenEnabled?row('fullscreen','eye',document.fullscreenElement?'Exit full screen':'Full screen'):''}
-    </div><p class="footnote">Select a setting to change it. Lower render quality can improve frame rate.</p>`];
-  }
-  if (name==='shop') {
-    const offers=s.offers.map(o=>card('buy:'+o.key,`
-      <span class="picture">${art(o.image)}</span><span class="entry"><strong>${o.title}</strong>
-      <small>${o.max?'Fully equipped':o.copy}</small></span>
-      <b class="price ${o.max?'owned':s.credits<o.cost?'short':''}">${o.max?icon('check'):cost(o.cost)}</b>`,'offer')).join('');
-    return ['Workshop',cost(s.credits)+' available',`<div class="offers">${offers}${row('garage','ride','Open garage','switch-page')}</div>
-      <p class="footnote">Purchases equip immediately. Change vehicles or hand tools in the garage.</p>`];
-  }
-  if (name==='garage') {
-    const all=[...tools,...vehicles.slice(1)];
-    const entries=all.map((n,i)=>{
-      const owned=i<4?i<=s.gear.tools:i===4?s.gear.rover:s.gear.glider;
-      const kit=i<4?'tool'+i:i===4?'rover':'glider';
-      const use=i===s.slot;
-      return card(owned?'gear:'+i:'shop',`<span class="picture">${cutout(kit)}</span>
-        <span class="entry"><strong>${n}</strong><small>${use?'Equipped':owned?'Select to equip':'Visit the workshop'}</small></span>
-        ${icon(use?'check':owned?'next':'shop')}`,'offer '+(use?'equipped':''));
-    }).join('');
-    return ['Garage','Gear and vehicles',`<div class="offers">${entries}</div><p class="footnote">The Bumble steers like a car. Hold jump to lift the Manta. Select any hand tool to go back on foot.</p>`];
-  }
-  if (name==='map') {
-    const list=sectors.map((n,i)=>{
-      const progress=100*(1-s.surface.left[i]/s.surface.counts[i]);
-      return card('travel:'+i,`<span>${n}${i===s.face?'<small>You are here</small>':''}</span>
-        <b>${pct(progress)}</b>`,i===s.face?'equipped':'');
-    }).join('');
-    return ['Travel map',pct(s.surface.percent)+' clean',`<div class="chart"><figure><canvas id="globe" width="480" height="480" aria-label="Vesper with clean glass in blue"></canvas>
-      <figcaption>${digits(s.surface.remaining)} dust left</figcaption></figure>
-      <div class="list">${list}</div></div><p class="footnote">Choose a sector to jump near fresh dust. Your cargo travels with you.</p>`];
-  }
   if (name==='win') return ['Vesper restored','100% clean',`
     <img class="prize" src="../assets/emblem.png" alt="">
     <p>All six sectors are shining. The orbital array swept up the last specks of dust.</p>
     <div class="stats"><span>${formatTime(s.completedAt)}<small>Playing time</small></span>
-      <span>${s.trips}<small>Shipments</small></span><span>${s.coreCount}/6<small>Sun cores</small></span></div>
+      <span>${s.trips}<small>Shipments</small></span><span>${s.coreCount}/72<small>Sun cores</small></span></div>
     <div class="list">${row('resume','play','Keep exploring','gold')}
-      <a class="button" href="https://github.com/nearbycoder/sunskim/releases/download/v1.0.0/Sunskim-Windows.zip">${icon('next')}Full game for Windows</a>
-      ${row('title','home','Return to title')}</div>`];
+      ${row('blueprints','upgrade',digits(s.purchased)+' ranks fitted')}
+      ${crew?.connected?row('disconnect','home','Close session'):row('title','home','Return to title')}</div>`];
   throw Error('Unknown menu');
 }
 
-export function globe(s,face) {
+export function globe(s,face,plot=-1,preview=false) {
   const canvas=$('#globe');
   if (!canvas) return;
   const g=canvas.getContext('2d'), W=canvas.width, C=W/2, R=C-20;
@@ -140,14 +111,27 @@ export function globe(s,face) {
     g.beginPath();g.arc(C+v.dot(right)*R,C-v.dot(up)*R,r,0,PI*2);g.fillStyle=c;g.fill();
     g.lineWidth=4;g.strokeStyle='#06172d';g.stroke();
   }
-  dot(home,9,'#fff');
-  cores.forEach((v,i)=>{if (!(s.found&(1<<i))) dot(v,10,'#ffc34b');});
-  dot(s.up,12,'#6affd8');
+  if(preview||s.circuit?.route?.sector===face) {
+    const route=course(face);
+    g.beginPath();
+    for(const v of route.points) g.lineTo(C+v.dot(right)*R,C-v.dot(up)*R);
+    g.closePath();
+    g.lineJoin='round';
+    g.lineWidth=7;g.strokeStyle='#0a2846';g.stroke();
+    g.lineWidth=3;g.strokeStyle='#65ffdc';g.stroke();
+    for(const v of route.points) dot(v,2.2,'#6affd8');
+    dot(s.circuit?.route===route?s.circuit.target:route.points[0],6,'#fff');
+  }
+  for(const n of s.depots) dot(n,5.4,'#fff');
+  for(const {n} of s.lines) dot(n,3.6,'#ff957d');
+  cores.forEach((v,i)=>{if(!s.found[i]&&Math.floor(i/12)===face) dot(v,5.1,'#ffc34b');});
+  if(plot>=0) dot(plotCenter(plot),10,'#fff2c1');
+  dot(s.up,8,'#6affd8');
 }
 
 export function menuItems() {
   const root=$('#shade').hidden?$('#title'):$('#panel');
-  const items=Array.from(root.querySelectorAll('button:not(:disabled),a[href]')).filter(b=>b.getClientRects().length);
+  const items=Array.from(root.querySelectorAll('button:not(:disabled),a[href],textarea')).filter(b=>b.getClientRects().length);
   return items.filter(b=>b.closest('#contents,#start-menu')).concat(items.filter(b=>!b.closest('#contents,#start-menu')));
 }
 export function focusItem(item) {

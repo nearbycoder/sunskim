@@ -1,22 +1,26 @@
 {
   "tool0": {
-    "length_cm": 70.276,
+    "name": "Whisk field broom",
+    "length_cm": 87.281,
     "axis": "+Y",
     "spin_pivot_cm": [
-      54,
+      72,
       0,
       7
     ],
     "contact_cm": [
-      63,
+      81,
       0,
       7
     ],
     "sweep_step_cm": 0.0125,
-    "sampled_contact_regions": 0
+    "clearance_margin_cm": 0.08,
+    "full_turn_contact_regions": 0,
+    "web_full_turn_contact_regions": 0
   },
   "tool1": {
-    "length_cm": 84.018,
+    "name": "Spin mop",
+    "length_cm": 83.073,
     "axis": "+X",
     "spin_pivot_cm": [
       62,
@@ -29,38 +33,122 @@
       7
     ],
     "sweep_step_cm": 0.0125,
-    "sampled_contact_regions": 0
+    "clearance_margin_cm": 0.08,
+    "full_turn_contact_regions": 0,
+    "web_full_turn_contact_regions": 0
   },
   "tool2": {
-    "length_cm": 68.74,
+    "name": "Vortex suction",
+    "length_cm": 74.163,
     "axis": "+X",
     "spin_pivot_cm": [
-      22,
+      29,
       0,
       7
     ],
     "contact_cm": [
-      62,
+      68,
       0,
       7
     ],
     "sweep_step_cm": 0.0125,
-    "sampled_contact_regions": 0
+    "clearance_margin_cm": 0.08,
+    "full_turn_contact_regions": 0,
+    "web_full_turn_contact_regions": 0
   },
   "tool3": {
-    "length_cm": 79.654,
+    "name": "Sun lance",
+    "length_cm": 86.163,
     "axis": "+X",
     "spin_pivot_cm": [
-      48,
+      55,
       0,
       7
     ],
     "contact_cm": [
-      73,
+      80,
       0,
       7
     ],
     "sweep_step_cm": 0.0125,
-    "sampled_contact_regions": 0
+    "clearance_margin_cm": 0.08,
+    "full_turn_contact_regions": 0,
+    "web_full_turn_contact_regions": 0
+  },
+  "tool4": {
+    "name": "Split wide bristle broom",
+    "length_cm": 94.349,
+    "axis": "+Y",
+    "spin_pivot_cm": [
+      80,
+      0,
+      7
+    ],
+    "contact_cm": [
+      88,
+      0,
+      7
+    ],
+    "sweep_step_cm": 0.0125,
+    "clearance_margin_cm": 0.08,
+    "full_turn_contact_regions": 0,
+    "web_full_turn_contact_regions": 0
+  },
+  "tool5": {
+    "name": "Twin axial extractor",
+    "length_cm": 80.163,
+    "axis": "+X",
+    "spin_pivot_cm": [
+      41,
+      0,
+      7
+    ],
+    "contact_cm": [
+      74,
+      0,
+      7
+    ],
+    "sweep_step_cm": 0.0125,
+    "clearance_margin_cm": 0.08,
+    "full_turn_contact_regions": 0,
+    "web_full_turn_contact_regions": 0
+  },
+  "tool6": {
+    "name": "Magnetic rake",
+    "length_cm": 89.195,
+    "axis": "+Y",
+    "spin_pivot_cm": [
+      67,
+      0,
+      7
+    ],
+    "contact_cm": [
+      83,
+      0,
+      7
+    ],
+    "sweep_step_cm": 0.0125,
+    "clearance_margin_cm": 0.08,
+    "full_turn_contact_regions": 0,
+    "web_full_turn_contact_regions": 0
+  },
+  "tool7": {
+    "name": "Solar plasma finishing array",
+    "length_cm": 91.163,
+    "axis": "+X",
+    "spin_pivot_cm": [
+      64,
+      0,
+      7
+    ],
+    "contact_cm": [
+      85,
+      0,
+      7
+    ],
+    "sweep_step_cm": 0.0125,
+    "clearance_margin_cm": 0.08,
+    "full_turn_contact_regions": 0,
+    "web_full_turn_contact_regions": 0
   }
 }

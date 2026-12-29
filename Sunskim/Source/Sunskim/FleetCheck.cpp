@@ -15,18 +15,18 @@ void ASunPlayer::TestScale(float Dt)
         const bool Live=GetWorld()->GetNetDriver()||GetWorld()->Listen(URL);
         UE_LOG(LogTemp,Display,TEXT("SOLARSCALE LISTEN %d size=%d"),int(Live),LoadCrew);
         StartShift();
-        G.Tools=3; G.Width=4; G.Vehicles=2; G.Pack=5;
+        G.Grade=60;
         TestStep=1;
     }
     if(Guest&&!HasAuthority()&&bReady&&TestStep==0) TestStep=1;
-    if(TestStep==1&&bReady&&Crew.Num()==LoadCrew&&G.Vehicles==2&&Id>0)
+    if(TestStep==1&&bReady&&Crew.Num()==LoadCrew&&G.HasRig(6)&&Id>0)
     {
-        Interaction(EOrder::Ride,2);
-        Interaction(EOrder::Travel,(Id+1)%6);
+        Interaction(EOrder::Ride,6);
+        Interaction(EOrder::Travel,((Id+1)%6)*SitesPerSector+(Id%SitesPerSector));
         UE_LOG(LogTemp,Display,TEXT("SOLARSCALE READY id=%d players=%d"),Id,Crew.Num());
         TestStep=2;BlockUntil=TestClock+1.2f;
     }
-    if(TestStep==2&&TestClock>BlockUntil&&Pilot.Vehicle==2)
+    if(TestStep==2&&TestClock>BlockUntil&&Pilot.Vehicle==6)
     {
         Keys.Mouse.X=(Id*137%360)/.126;
         Keys.bContinuous=Keys.bRunLock=true;
@@ -48,7 +48,12 @@ void ASunPlayer::TestScale(float Dt)
     {
         PreviousCount=Pilot.Load;
         Interaction(EOrder::Remote);
-        TestStep=5;
+        Interaction(EOrder::Home);
+        TestStep=7;
+    }
+    if(TestStep==7&&Orb->CanSell(Pilot)&&Pilot.Load>0)
+    {
+        Interaction(EOrder::Use);TestStep=5;
     }
     if(TestStep==5&&G.Trips==LoadCrew&&G.Shipped==Orb->Total-Orb->Remaining&&Pilot.Load==0)
     {

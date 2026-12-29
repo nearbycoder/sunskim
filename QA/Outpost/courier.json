@@ -1,0 +1,22 @@
+{
+  "nodes": 336,
+  "glb_meshes": 37,
+  "materials": 10,
+  "triangles": 20104,
+  "vertices": 28444,
+  "diameter_cm": 244.0,
+  "height_cm": 344.5,
+  "rate_hz": 60,
+  "frames": 100,
+  "last_height_cm": 182.0,
+  "last_yaw_radians": 0.7280000483057654,
+  "max_matrix_error": 5.000000005139782e-07,
+  "parked_glb_matches_frame_0": true,
+  "original_ska_identical": true,
+  "sha256": {
+    "heliolift.blood": "0f173609cbc312c296d7527ca2cf0c590fe06eb0a11886e256933bbd2a6b5928",
+    "Courier.glb": "94fe4ec652ce98686a7c8e1745ae8f6827943aab187c8d40f6d413402dc62764",
+    "Courier.skm": "35eb48e6e1b34e25ec0c7cb8fe4fee63c2b64b6079393c42126761a9e2dacaa0",
+    "Courier.ska": "f4b3281a32bb181d5dcc30364eec85d38935f0dee3887053178186b20201e107"
+  }
+}

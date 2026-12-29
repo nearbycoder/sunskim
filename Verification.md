@@ -1,53 +1,95 @@
-# SUNSKIM 1.0 verification
+# SUNSKIM 2.0.0 verification
 
-The Windows build uses Unreal Engine 5.9, 64-bit Shipping, DirectX 12 by default, and a DirectX 11 fallback. The game was built and checked on Windows 11 with an Intel Core i9-13900K, 64 GB RAM and an NVIDIA GeForce RTX 4080.
+[Machine-readable results](QA/Evidence/Results.json) · [Unreal checkpoints](QA/Evidence/UnrealGrades.csv) · [Browser checkpoints](QA/Evidence/BrowserGrades.csv) · [Release files](https://nearbycoder.github.io/sunskim/#download)
 
-## Release
+These are automated checks. The pilot runs estimate the timing of consistent play. A person learning the controls, designing a route, exploring or choosing upgrades may take longer. The checks do not measure enjoyment.
 
-The Windows ZIP passed the 7-Zip integrity check. All 27 extracted files matched their SHA-256 hashes in the staging directory. The launcher ran from a newly extracted directory with spaces in its path on [DirectX 12](QA/Evidence/ZipD3D12.txt) and [DirectX 11](QA/Evidence/ZipD3D11.txt) at 1600 × 900. A [third run](QA/Evidence/ZipTall.txt) used DirectX 12 at 900 × 1600. The diagnostic checked the dimensions of each of four captured frames per run.
+## From the first broom to the last grade
 
-In each test the Shipping executable loaded the moon's materials, six terrain masks and courier animation, opened the title screen, moved while sweeping, collected 68 or 69 dust, delivered the entire load at one credit per unit and opened the travel map. The test used a separate user directory and left no Vesper profile. The [delivery image](QA/Evidence/Shipping.png) came from the extracted game.
+Fifteen fresh campaigns reached 100% restoration with 72 blueprint milestones and all 2,304 tuning ranks purchased. The 1,080 measured intervals ranged from 7 minutes 6 seconds to 9 minutes 35 seconds. The timing includes sweeping, flight and deliveries. The automated pilots make decisions quickly and use the workshop's auto-fit option.
 
-The extracted project built the Unreal Editor target using the SDK staged by the included script. Its own gameplay suite then ran from the extracted directory. Rebuilding the courier from its source is optional.
+| Pilot | Runs | Campaign time | Fastest to slowest blueprint |
+| --- | ---: | ---: | ---: |
+| Unreal, mixed fleet | 1 | 9 h 25 min | 7.47–8.91 min |
+| Unreal, on foot | 1 | 9 h 30 min | 7.51–8.91 min |
+| Unreal, 60 Hz simulation | 1 | 9 h 23 min | 7.26–8.93 min |
+| Browser logic, four play styles | 12 | 9 h 18 min to 9 h 34 min | 7.10–9.58 min |
 
-## Gameplay and input
+These accelerated runs advance the gameplay simulation without waiting between frames. The [Unreal pilot](Sunskim/Source/Sunskim/Journey.cpp) starts with empty inventory and uses ordinary controls. The [browser pilot](Web/simulation/pilot.js) steers at 10 Hz through the same movement code as the game. It selects the next patch using the map's guidance. Each browser run restores a portable save every six blueprints. Three seeds each exercise a mixed fleet, hand tools, wheeled vehicles and freight. The freight pilots made 55–58 conveyor deliveries and installed 18 field relays each.
 
-* The [Development checks](QA/Evidence/ControlsQA.txt) recorded 71 passes and zero failures at each of [seven display sizes](QA/Evidence/Layouts.csv) from 800 × 1728 to 2560 × 1080. They cover movement, terrain seams, all 60 scanner comparisons, inventory, shipping, relays, core recovery, settings, controls, cameras, victory, a fresh restart, and recovery from a corrupted main save.
-* The six-second turn, jump and landing route ended within **1.265 cm** across 30, 60, 120 and 144 Hz.
-* Simulated input went through Unreal's viewport. The tests drove keyboard and mouse, analog sticks, RT, Xbox face buttons, shoulder buttons, D-pad, menu navigation and simultaneous touch movement, aiming, jump and sweeping. They checked release on focus loss, simultaneous analog and digital trigger events, stick drift, held D-pad navigation, the mirrored layout and graphics changes applied to the renderer.
-* The tests projected the pilot, glider wings and orbital horizon into the viewport. They also checked that button centres selected the correct actions. All 217 PNG files had the requested dimensions. Portrait examples show the [start menu](QA/Evidence/PortraitTitle.png), [touch controls](QA/Evidence/PortraitTouch.png), [travel map](QA/Evidence/PortraitMap.png) and [workshop](QA/Evidence/PortraitShop.png).
-* The [full shift](QA/Evidence/FinalJourney.txt) started with the basic brush and zero credits. A scripted pilot used both shipment paths, bought all equipment tiers, saved and resumed mid-run and completed all six sectors. All 576,836 cleanable samples were accounted for once. The 451.2 seconds of simulated movement exclude shopping and human decision time.
-* [Gamepad prompts](QA/Evidence/XboxGuide.png), [touch](QA/Evidence/Touch.png), [left-handed touch](QA/Evidence/LeftTouch.png), [raised camera](QA/Evidence/Overhead.png), and [graphics controls](QA/Evidence/Graphics.png) are in-engine captures.
+The [campaign rules](Campaign/rules.js) set a progressively higher dust target and throughput at each grade. A full filter can process one grade in 420 seconds. A fresh campaign requires at least 72 × 420 seconds, or **8 h 24 min**. The filter shares its budget across pilots and drones. Standing on bare glass cannot build a backlog of unused capacity. This limit applies to ordinary play on an unmodified game and a fresh save. Loading an advanced campaign resumes earlier progress.
 
-## Performance
+The geometric surface is 30 times that of the original 54 m radius moon. Each engine uses six 1,760 × 1,760 charts. After masking rocks and structures, Unreal has 18,312,665 dusty cells and the browser has 18,368,263. Remote delivery failed one grain before the 97% threshold, worked at the first eligible cell and paid 80% of that load. The orbital array finished the last 1% after the player reached 99%. The tests check conservation across cleaned cells, cargo tanks, queued freight, settlements and the final sweep.
 
-Each run lasted 60 seconds after warmup. It included handheld cleaning, the rover, the glider, three autonomous drones, the sun lance, scanning, jumping, and switching sectors. The packaged Development game rendered offscreen with DirectX 12. Unreal recorded engine frame intervals. This measures the game loop on the test PC and excludes display latency and physical input latency.
+## Input, routes and visuals
 
-| Output and cap | Frames | Mean FPS | Median | 99th percentile | Longest |
+The packaged Development game passed [154 checks](QA/Evidence/ControlsQA.txt) on each of [seven layouts](QA/Evidence/Layouts.csv). All 392 captured PNGs had the expected sizes. The six-second movement route at 30, 60, 120 and 144 Hz finished within 0.463 cm of the 30 Hz reference. All six survey circuits were completed on foot and in every vehicle in each engine. The tests verified ordered gates, warp resets, local records and no bonus shipments from marking a circuit.
+
+The input checks used synthetic signals. They covered analog movement, triggers, controller button prompts, mouse look, simultaneous touch actions, handedness, drift rejection, control switching and focus loss. [The browser tests](Web/test) passed 31 tests with 9,207 assertions. The release page was checked at widths of 320, 390, 768, 1,024, 1,440 and 1,920 pixels. The 3D equipment viewer loaded all 14 tools and vehicles and 12 finishes in a disposable WebGL 2 test profile.
+
+| Captures | More examples |
+| --- | --- |
+| [Keyboard and mouse](QA/Evidence/Sweep.webp) · [Xbox](QA/Evidence/Xbox.webp) · [Touch](QA/Evidence/Touch.webp) | [Portrait title](QA/Evidence/PortraitTitle.webp) · [Portrait travel map](QA/Evidence/RouteMap.webp) |
+| [Workshop](QA/Evidence/Shop.webp) · [Paint shop](QA/Evidence/PaintShop.webp) | [Conveyor](QA/Evidence/Conveyor.webp) · [Survey lap](QA/Evidence/Timed.webp) |
+
+## Frame timing
+
+The Unreal 5.9 Development build rendered offscreen under DirectX 12 on Windows 11 with a Core i9-13900K, 64 GB RAM and GeForce RTX 4080. The [stress route](Sunskim/Source/Sunskim/Stress.cpp) gives a test pilot a fixed loadout for eight consecutive eight-second passes with the Vortex, all six vehicles and the Plasma array. The output size refers to the viewport. The measurements use the default graphics settings and exclude startup, physical input latency and display latency.
+
+| Viewport | Frames | Mean FPS | Median | 99th percentile | Maximum |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [1920 × 1080, cap 120](QA/Evidence/Release120.txt) | 7,181 | 119.69 | 8.333 ms | 8.631 ms | 17.812 ms |
-| [2560 × 1440, uncapped](QA/Evidence/ReleaseFree.txt) | 8,946 | 149.10 | 6.771 ms | 9.468 ms | 41.773 ms |
+| [1920 × 1080](QA/Evidence/Timing1080.csv) | 7,418 | 115.90 | 8.46 ms | 10.13 ms | 14.62 ms |
+| [2560 × 1440](QA/Evidence/Timing1440.csv) | 7,434 | 116.17 | 8.45 ms | 10.05 ms | 16.41 ms |
 
-Two [1080p frames](QA/Evidence/Release120.csv) took longer than 16.67 ms. Eight [1440p frames](QA/Evidence/ReleaseFree.csv) exceeded that threshold, including one over 33.34 ms. These runs used automatic render scale. The output resolution describes the viewport.
+No frame in these two runs exceeded 16.67 ms. Other GPUs, mobile devices and software WebGL renderers will give different results.
 
-GPU load on the shared PC remained at 100% after the uncapped test exited. Results can vary considerably with other workloads. An earlier build before the portrait and controller changes measured [119.94 FPS at 1080p](QA/Evidence/Fluid1080.txt) and [367.12 FPS at 1440p](QA/Evidence/FluidHigh.txt) with the same test options. The two runs are not a controlled comparison. Earlier [1080p](QA/Evidence/Fluid1080.csv) and [1440p](QA/Evidence/FluidHigh.csv) measurements are included for reference.
+## Saves and crew sessions
 
-## Co-op
+- The [IndexedDB test](QA/Evidence/IndexedDB.json) ran the freight pilot through the real database in an isolated Headless Shell profile. It completed 2,778 saves, reopened 55 loads in transit, checked 12 independent resumes against the portable save and reloaded the page at 100%. [Samples](QA/Evidence/IndexedDBSamples.csv) record both simulated and wall-clock time. This accelerated run reuses the same freight seed as one of the twelve browser simulations.
+- The [offline test](Web/test/offline-play.py) installed the 86-file cache from the minified website game, made a delivery and denied further requests to the game origin. On reload, the same credits, six route menus, touch controls, sweeping and a partial audio-file request worked from cache. The game rejected a truncated file and retained the current campaign after a cancelled import.
+- [Crew tests](QA/Evidence/Crew.txt) used loopback on one machine. Unreal checked 16 separate processes, a late join, shared freight, personal paint, unexpected host loss, cargo recovery on departure and a synchronized finale. Browser WebRTC covered 3 and 16 pilots, a 3,122,791-byte late join, 5,168 live changes and recovery of all 15 guest solo campaigns. These tests do not establish reliability on a congested Wi-Fi network.
+- The game handles an interrupted database write, an older valid checkpoint, and a second tab trying to overwrite a newer save. The 1.0 save slot remains separate. [Version 1 results](https://github.com/nearbycoder/sunskim/blob/v1.0.0/Verification.md) document that release.
 
-Two graphical instances on the same PC verified a late join, the terrain snapshot, a shared upgrade, sector travel, cleaning, delivery, and guest logout. See the [host](QA/Evidence/CoopQAHost.txt) and [guest](QA/Evidence/CoopQAGuest.txt) reports. A separate [disconnect test](QA/Evidence/ReconnectQAGuest.txt) returned the guest to the title after the host closed. The [connection checks](QA/Evidence/FinalConnect.txt) exercised rejection, cancel and timeout.
+## Shipping packages
 
-The [four-player](QA/Evidence/FleetLoad4.txt) and [sixteen-player](QA/Evidence/FleetLoad16.txt) tests each used independent Development game processes and loopback networking. Rendering and sound were disabled for these tests. All sixteen participants agreed on 287,332 dust shipped, 232,471 credits, 16 trips, and 289,504 dust remaining.
+| Download | Checks performed |
+| --- | --- |
+| Windows Unreal | All 27 files matched their counterparts in the staging folder. Verified the ZIP and extracted the PAK with UnrealPak. All 105 MediaData assets matched the source. The [Shipping launcher](QA/Evidence/Shipping.webp) ran from the extracted ZIP in DirectX 12 at 1920 × 1080 and 900 × 1600 and DirectX 11 at 1600 × 900. Each run checked title, sweep, sale and travel with a separate user directory and no player save. All three checks also passed after extraction to a second path containing spaces. |
+| Windows and Linux portable | Both release executables verified their own embedded assets and routing. Separate diagnostic builds with the same campaign played a shift, delivered dust, visited the garage, marked a circuit and recovered the balance in WebView2 and WebKitGTK 2.52.6. See [desktop verification](Platforms/Desktop/README.md#verification-and-limits). |
+| Android | Signed APK v2 and v3, no Android permissions. In an offline Android 13 emulator the release APK passed touch, physical freight, cold restart, portrait import, Xbox input and a browser round trip. [Details and limitations](Platforms/Android/VALIDATION.md) · [Hopper](QA/Evidence/LaunchBuild02.webp) · [Imported shift](QA/Evidence/LaunchMobileBack.webp) · [Xbox guide](QA/Evidence/LaunchXbox.webp) |
+| macOS and iOS | Cross-built on Windows. Checked Mach-O slices, deployment targets, local resources, signatures or unsigned status, controller mapping, URL handling, signing-profile constraints and rejection of modified archives. The Mac app is ad hoc signed and unnotarized. The unsigned iOS IPA requires personal signing. No Apple runtime or device test was performed. See [Apple instructions](Platforms/Apple/README.md). |
 
-## Courier and recorded gameplay
+All five portable downloads contain the same 82 campaign files as the staged game. The two desktop launchers add a local-only content security policy. The [release audit](Platforms/release.py) reconstructs both payloads, compares embedded bytes, checks the Unreal media, inspects both gameplay videos and verifies the sizes, links and SHA-256 manifest.
 
-Bloodshot verified the [original courier](QA/Evidence/Courier.txt) with zero findings. The bake checked all 79 parts on each of 100 frames. Unreal loaded the resulting mesh and motion track during both the Development tests and Shipping startup.
+## Art, score and capture
 
-The packaged source was extracted to a separate directory. The courier rebuild in a new Python 3.12 virtual environment reproduced the GLB, Unreal vertex stream and animation track byte for byte. All nine GLB exporter tests passed with the verdict cache disabled.
+The 42 original SKM meshes contain 482,128 vertices and 470,080 triangles before instancing. See [explorer checks](QA/Explorer/mesh-audit.json), [fleet clearances](QA/Fleet/checks.json), [outpost checks](QA/Outpost/validation.json) and [courier measurements](QA/Outpost/courier.json). The courier uses 336 components. Its Bloodshot motion bake evaluated 100 frames at 60 Hz. The [upstream testing record](QA/Evidence/BloodshotTests.txt) for this toolchain pin includes nine successful GLB exporter checks and separate upstream GPU test failures.
 
-Bloodshot's separate [repository-wide checks](QA/Evidence/BloodshotTests.txt) on Windows reported 7 failures among 2,743 cases with shaderc available. The Direct3D 12 and DXC pass reported 8 failures among the same cases, with 1,383 cached verdicts. The failing tests cover upstream rendering and platform behavior. SUNSKIM loads the precomputed assets and renders with Unreal.
+The Unreal offline audio renderer ran through Starwake, Driftglass, Railglow and Umbra. Starwake resumed at 832.56 seconds. [Per-second levels](QA/Evidence/Score.csv) were measured from stereo 48 kHz output. The game recorded 2,400 frames and a 40-second mix. The opening delivery uses ordinary play. Later cuts stage locations and gear to show the larger campaign. Both H.264 videos decoded completely at 60 FPS. FFmpeg measured −22.0 LUFS integrated and −3.8 dBFS true peak. Audio was checked numerically. No listening test or physical controller, touch panel or vibration test was conducted.
 
-The [capture log](QA/Evidence/Reel.txt) shows a 40-second fixed-step recording of real gameplay. FFprobe reported 2,400 1920 × 1080 H.264 frames at 60 FPS and stereo AAC audio at 48 kHz. Both streams decoded through the end without errors. The encoded audio measured −22.5 LUFS integrated and −3.1 dB true peak. A gain adjustment, peak limiter and short fades were applied to the recorded game mix.
+## Reproduce the checks
 
-## Test limits
+Follow the [Windows build](README.md#build-from-source) and [web build](Web/README.md#build-and-verify) instructions first. Use a short working directory. The fleet test needs memory for 16 local development processes. The capture needs FFmpeg, FFprobe and several gigabytes for temporary lossless frames.
 
-No physical Xbox controller or touch panel was exercised. Vibration, device-specific touch behavior and end-to-end controller latency remain unverified. The co-op tests used a single computer, so Wi-Fi loss, other PCs and firewall setup remain unverified. The target is Windows with optional multitouch. Mobile operating systems were not built. Audio was checked numerically and has not had a listening review.
+~~~powershell
+.\VerifyBatch.ps1 -Prefix V2Launch
+.\Record.ps1 -Label V2LaunchReel
+.\Distribute.ps1 -Mode Game
+.\CheckWindows.ps1 -Label V2ZipD3D12 -Directory 'path\to\extracted\Windows' -Width 1920 -Height 1080
+.\CheckWindows.ps1 -Label V2ZipD3D11 -Directory 'path\to\extracted\Windows' -D3D11
+.\CheckWindows.ps1 -Label V2ZipTall -Directory 'path\to\extracted\Windows' -Width 900 -Height 1600
+~~~
+
+Run the twelve browser pilot cases using Bun. These outputs contain game state measurements, without a player profile.
+
+~~~powershell
+$styles = @{ mixed = 1,22,73; boots = 9,14,29; wheels = 5,15,54; freight = 11,34,43 }
+foreach ($style in $styles.Keys) {
+    foreach ($seed in $styles[$style]) {
+        bun Web/simulation/drive.mjs 72 $seed "BuildLogs/radar-$seed.json" $style
+        if ($LASTEXITCODE) { throw 'Campaign failed' }
+    }
+}
+~~~
+
+[collect.py](QA/Evidence/collect.py) reads the local runs, including browser loopback, audio meters and the indicated Android screenshots. It writes reduced CSVs, selected images and summaries. It never publishes raw machine logs. Use `python Platforms/release.py --write` after assembling all downloads. Omit `--write` to audit an existing release. Both commands require the [art dependencies](Art/requirements.txt). For an Unreal installation in a different directory, pass the path to UnrealPak with `--unrealpak`.

@@ -24,7 +24,7 @@ struct FSunGeo
     void Ring(const FVector& Origin,const FVector& Up,float R,float Thickness,FColor Color,int Seg=48);
     void Clear();
     bool Load(const FString& Name);
-    void Build(UProceduralMeshComponent* Mesh,bool Update=false) const;
+    void Build(UProceduralMeshComponent* Mesh,bool Update=false,int Finish=0) const;
 };
 struct FDustMote
 {
@@ -63,11 +63,16 @@ public:
     void MakeRocks();
     void CreateGardens();
     void AnimateGardens(float Dt);
-    void Upload(int Face,bool First=false);
+    void AnimateCircuit();
+    void Upload(int Face,int Tile,bool First=false);
     void SpawnProps();
     void AnimateProps(float Dt);
     void AnimatePilot(const Sun::FPilot& P,int Serial,bool bLocal,float Dt);
-    void AnimateVehicle(int Id,FTransform Base,const FString& Prefix,float Travel,float Drive,bool bMoving);
+    void AnimateVehicle(int Id,FTransform Base,const FString& Prefix,double Travel,float Drive,bool bMoving,bool bSweep=false);
+    void AnimateFreight();
+    TArray<FTransform> Decks,Hoppers;
+    TArray<FVector> ScoutOrbit;
+    int LastLayout=-1;
     void AnimateFX(float Dt);
     void Emit(FVector P,FVector V,float Size,float Seconds,FColor C,bool Glow=false);
     UProceduralMeshComponent* NewPart(UMaterialInterface* Material, bool bCasts=true);
@@ -88,7 +93,10 @@ public:
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Sky;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Effects;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Traces;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Arches[4];
     TMap<FString,TSharedPtr<FSunGeo>> Library;
+    uint8 ActiveFinish=0;
+    TMap<FString,uint8> PartFinishes;
     TMap<int,FRemoteRig> Others;
     TMap<int,FSuspension> Mounts;
     FTransform RidePose(const Sun::FPilot& P,int Serial,float Dt);
@@ -109,9 +117,20 @@ public:
     TArray<FDustMote> Motes;
     FRandomStream Noise{52141};
     FSunGeo DustGeo,LightGeo;
-    float Time=0,ToolBlend=0,Sway=0,Spin=0,Foot=0,Carry=0,LaunchTime=30,MotionFov=90,SmoothHeight=0;
+    double Time=0;
+    float ToolBlend=0,Sway=0,Spin=0,Foot=0,Carry=0,LaunchTime=30,MotionFov=90,SmoothHeight=0,PreviousScan=-1;
+    TMap<FString,double> RotorPhase,DiscPhase;
+    float RigStep=0;
     double ArmFraction=1.0,HighCamMix=0.;
     int LastShip=0,CountSites=0;
+#if !UE_BUILD_SHIPPING
+    // Offscreen Development captures use the live moon, props and animated
+    // explorer. Key art can freeze a stride and a burst of intake dust.
+    TOptional<Sun::FPilot> PhotoPose;
+    FTransform PhotoLens;
+    float PhotoFov=0;
+    TMap<int,FTransform> PhotoFleet;
+#endif
     bool bMap=false,bPreviousTitle=true;
     EScreen PreviousScreen=EScreen::Title;
 };

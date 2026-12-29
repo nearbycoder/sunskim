@@ -34,7 +34,7 @@ def webp(im, path, width, q=88):
 
 def shared():
     for font in UI.glob('Barlow-*.ttf'):
-        t = TTFont(font)
+        t = TTFont(font, recalcTimestamp=False)
         t.flavor = 'woff2'
         t.save(COMMON / (font.stem + '.woff2'))
     shutil.copyfile(UI / 'OFL.txt', COMMON / 'OFL.txt')
@@ -45,14 +45,24 @@ def shared():
     icon.alpha_composite(badge.resize((230, 230), LANCZOS), (13, 13))
     icon.resize((180, 180), LANCZOS).save(COMMON / 'apple-touch-icon.png')
     icon.resize((64, 64), LANCZOS).save(COMMON / 'favicon.png')
+    icons = ASSETS.parent / 'icons'
+    icons.mkdir(exist_ok=True)
+    for key, size, inset in [('192', 192, 0.07), ('512', 512, 0.07), ('maskable', 512, 0.17)]:
+        emblem = Image.new('RGBA', (size, size), (6, 14, 33, 255))
+        m = round(size * inset)
+        emblem.alpha_composite(badge.resize((size - m * 2, size - m * 2), LANCZOS), (m, m))
+        emblem.convert('RGB').save(icons / ('sunskim-' + key + '.png'), optimize=True)
     for icon in 'Brush Coin Core Globe Home Hover Jump Pause Radar Relay Ride Run Ship Shop Switch Use Restart Eye Check Play Save Pack Upgrade Options Book Back Next XboxMenu XboxView'.split():
         shutil.copyfile(UI / (icon + '.png'), ASSETS / (icon.lower() + '.png'))
 
 
-def game():
+def fleet():
     # 13-byte vertices (position, normal, sRGB and material), 16-bit indices.
     # Convert from X-forward/Y-right to right-handed X-forward/Y-left, Z-up.
-    meshes = sorted(MEDIA.rglob('*.skm'))
+    gardens = sorted((ROOT / 'Art' / 'Geology' / 'Observatories').glob('Garden*.skm'))
+    if len(gardens) != 10:
+        raise ValueError('Expected five exported bases and rotors from Gardens.cpp')
+    meshes = sorted(MEDIA.rglob('*.skm')) + gardens
     target = io.BytesIO()
     target.write(struct.pack('<4sI', b'SKW1', len(meshes)))
     dtype = np.dtype([('p', '<f4', (3,)), ('n', '<f4', (3,)), ('c', 'u1', (4,))])
@@ -78,36 +88,56 @@ def game():
     blob = gzip.compress(target.getvalue(), compresslevel=9, mtime=0)
     (ASSETS / 'fleet.bin').write_bytes(blob)
     print(len(meshes), 'meshes and courier timeline,', len(blob), 'bytes')
+
+
+def game():
+    fleet()
     webp(Image.open(ART / 'Firmament.png'), ASSETS / 'sky.webp', 4096, 92)
-    webp(Image.open(ART / 'Grain.png'), ASSETS / 'grain.webp', 512, 86)
+    if __package__:
+        from .regolith import generate
+    else:
+        from regolith import generate
+    generate(ASSETS / 'grain.webp')
 
 
 def sound():
     for file in sorted((ART / 'Mix').glob('*.wav')):
-        music = file.stem == 'Starwake'
+        music = file.stem in ('Starwake', 'Driftglass', 'Railglow', 'Umbra')
         subprocess.run(['ffmpeg', '-loglevel', 'error', '-nostdin', '-y', '-i', str(file),
                         '-map_metadata', '-1', '-c:a', 'libmp3lame', '-ar', '48000',
                         '-ac', '2' if music else '1', '-b:a', '128k' if music else '80k',
                         str(ASSETS / (file.stem.lower() + '.mp3'))], check=True)
 
 
-def campaign(src):
-    # HUD-hidden 3200 x 1800 Unreal captures. No compositing of game objects.
-    hero = Image.open(src / 'Cover04.png').convert('RGB')
-    webp(hero, COMMON / 'cover.webp', 2480, 91)
-    webp(hero, COMMON / 'cover-md.webp', 1600, 89)
-    webp(hero.crop((1300, 0, 3100, 1800)), COMMON / 'cover-mobile.webp', 1080, 88)
-    menu = Image.open(src / 'Cover01.png')
-    webp(menu, ASSETS / 'menu.webp', 1920, 91)
-    webp(menu.crop((1370, 0, 3170, 1800)), ASSETS / 'menu-mobile.webp', 960, 89)
-    for frame, label in [(230, 'sweep'), (598, 'courier'), (1196, 'spire'),
-                         (1380, 'bumble'), (1656, 'manta'), (2162, 'vesper')]:
-        shot = Image.open(src / ('f%05d.png' % frame))
-        webp(shot, COMMON / (label + '.webp'), 1920, 90)
-        webp(shot, COMMON / (label + '-sm.webp'), 480, 82)
-    for platform, shot in [('keys', 'Sweep'), ('pad', 'Xbox'), ('touch', 'Touch')]:
-        webp(Image.open(ROOT / 'Release' / 'Media' / (shot + '.png')),
-             COMMON / ('hud-' + platform + '.webp'), 1440, 88)
+def square(im, focus, vertical=.32):
+    w, h = im.size
+    side = min(w, h)
+    x = round(max(0, min(w-side, w*focus-side/2)))
+    y = round((h-side)*vertical)
+    return im.crop((x,y,x+side,y+side))
+
+
+def campaign(src, controls=None, portrait=None):
+    # Original HUD-free shots from the packaged Unreal Engine development
+    # build. Use the wide render for the wordmark and reframe on phones.
+    def shot(n, directory=src):
+        file, = directory.glob('Cover%02d-*.png' % n)
+        return Image.open(file).convert('RGB')
+    hero = shot(17)
+    webp(hero, COMMON/'cover.webp', 2480, 93)
+    webp(hero, COMMON/'cover-md.webp', 1600, 91)
+    webp(square(shot(17, portrait) if portrait else hero, .70, .55), COMMON/'cover-mobile.webp', 1080, 91)
+    menu = shot(13)
+    webp(menu, ASSETS/'menu.webp', 2240, 91)
+    webp(square(shot(13, portrait) if portrait else menu, .70, .19), ASSETS/'menu-mobile.webp', 1080, 91)
+    for number, label in [(16, 'sweep'), (7, 'courier'), (8, 'conveyor'),
+                          (15, 'strata'), (12, 'aurora'), (11, 'vesper')]:
+        image = shot(number)
+        webp(image, COMMON/(label+'.webp'), 1920, 92)
+        webp(image, COMMON/(label+'-sm.webp'), 480, 85)
+    if controls:
+        for platform, name in [('keys', '04-Sweep'), ('pad', '05-Xbox'), ('touch', '08-Touch')]:
+            webp(Image.open(controls/(name+'.png')), COMMON/('hud-'+platform+'.webp'), 1440, 90)
     social = hero.resize((1200, 675), LANCZOS).crop((0, 18, 1200, 648)).convert('RGBA')
     fog = Image.new('RGBA', social.size, (4, 11, 30, 0))
     draw = ImageDraw.Draw(fog)
@@ -122,11 +152,17 @@ def campaign(src):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--campaign', type=Path, help='directory of campaign captures')
+    parser.add_argument('--controls', type=Path, help='packaged SolarCheck captures')
+    parser.add_argument('--portrait', type=Path, help='portrait cover captures')
     parser.add_argument('--skip-game', action='store_true')
+    parser.add_argument('--fleet-only', action='store_true', help='refresh just the compressed 3D models')
     args = parser.parse_args()
+    if args.fleet_only:
+        fleet()
+        raise SystemExit(0)
     shared()
     if args.campaign:
-        campaign(args.campaign)
+        campaign(args.campaign, args.controls, args.portrait)
     if not args.skip_game:
         game()
         sound()

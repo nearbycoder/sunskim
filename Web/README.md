@@ -1,43 +1,87 @@
-# SUNSKIM in the browser
+# SUNSKIM for browsers and portable apps
 
-[Play a solo shift](https://nearbycoder.github.io/sunskim/play/) · [Game site](https://nearbycoder.github.io/sunskim/) · [Full Windows game](https://github.com/nearbycoder/sunskim/releases/download/v1.0.0/Sunskim-Windows.zip)
+**[Play the full campaign](https://nearbycoder.github.io/sunskim/play/)** · [Explore the garage](https://nearbycoder.github.io/sunskim/#garage) · [Downloads](https://nearbycoder.github.io/sunskim/#download)
 
-The web edition uses Three.js and WebGL 2. It shares the Windows game's meshes, rig pivots, Bloodshot animation, sky, sound recordings, type and icons. The smaller web moon has six sectors, 52,163 cleanable samples, six sun cores, four tools and two vehicles. A shift saves automatically in local storage. The Unreal Engine build has its own save and supports LAN play.
+This edition runs on WebGL 2 and Three.js. It shares the Unreal campaign's 72 blueprints, 2,304 tuning ranks, 72 sun cores, freight upgrades, 12 finishes and six survey circuits. The web terrain has 18,368,263 dusty cells across six charts. The art pack includes the original Bloodshot courier animation, suit, tools, fleet, outpost and belts.
 
-## Play
+## First shift
 
-Start a shift. Hold the left mouse button or Z while moving with WASD. Right-click or press T for continuous sweeping. Click the moon for mouse look or use the arrow keys. Press Esc to release the pointer. A full tank is worth 220 credits at the relay. Press H to recall, E to ship and Q to buy a spin mop. Scan with F and open the travel map with M.
+Choose **Start shift**. Move with WASD and hold the left mouse button or Z on rose dust. Right-click or press T to keep sweeping. Click for mouse capture or drag to look. Press Esc to release the pointer and P to pause.
 
-On a standard Xbox controller, move with the left stick, aim with the right and hold RT or toggle LT to sweep. Use B to recall, X to ship and Y to shop. On touch, tap the brush, drag the pad and swipe the other side to look. The in-game handbook covers all actions. Settings include render quality, look sensitivity, audio and a mirrored touch layout.
+Your tank holds 6,200 dust. Press H to shuttle to a relay, E to launch the courier, then H to go back. You can deliver a partial load. Use Q to fit upgrades and R for equipment and paint. Place a conveyor with G, then unload at its hopper with E. A moving load pays when it reaches a relay. Remote shipping opens at 97% restoration.
 
-## Build and test
+Scan with F or open the map with M. Empty your tank before travelling. Mark a survey circuit on the map with T, the Xbox Y button or the route button. Cross the gold arch to start. The remaining gates light up in order. A return through the starting arch completes the lap.
 
-Run the following inside this directory with Bun 1.4 or newer.
+On a standard Xbox controller, move with the left stick, aim with the right and hold RT or tap LT to sweep. B calls the shuttle, X ships the load and Y opens the workshop. On touch, tap the brush, move with the pad and swipe the other side to look. See **How to play** for device-specific controls.
+
+## Saves and offline play
+
+- On the website, wait for **Offline ready** on the title screen. The service worker verifies the game, fonts, images, meshes and audio before promoting the cache. Open the installed icon once while online. iPhone and iPad users can install from Safari with Share → Add to Home Screen. Site storage may be evicted.
+- The game autosaves roughly every 12 seconds of play and on important events. The save journal stores 330 compressed bands and a manifest. Changed bands can be written individually. The IndexedDB and local storage paths retain a previous generation for recovery. The old demo's slot stays separate.
+- To switch devices, choose **Campaign saves → Export campaign**. Import the `.sunskim` file in a browser or portable edition. The game checks the file size, terrain, equipment, freight, crew and credit totals before replacing the current campaign. Keep a separate backup. Personal settings and best lap times are local.
+- The browser version and portable apps can exchange campaign files. The Windows Unreal build uses a different terrain mask and a separate save format. A backup from one engine cannot be loaded into the other.
+
+## Browser co-op
+
+Use current WebRTC-capable browsers on a trusted local network. The host chooses **Play co-op → Host this campaign** and privately sends an invitation to one guest. That player uses **Join a crew**, pastes the invitation and chooses **Create reply**. Send the reply back to the host, who selects **Connect with reply**. Use a fresh invitation for each player, up to 16 including the host. Codes can contain local network addresses.
+
+Keep the host tab visible. The host owns the shift and validates orders. Guests retain their solo campaigns. This direct connection has no account server, STUN or TURN relay. Networks that isolate wireless clients may block it. Browser co-op is available on the official site and loopback during development. Portable apps play solo. Windows Unreal has its own LAN sessions.
+
+## Build and verify
+
+Install Bun 1.4+ and run from the repository root.
 
 ~~~sh
+cd Web
 bun install --frozen-lockfile
 bun test
 bun run build
+cd ..
+bun Web/offline.mjs --check
+bun Campaign/generate.mjs --check
+bun Campaign/paint.mjs --check
+bun Campaign/circuits.mjs --check
 ~~~
 
-The build bundles the game into [game.js](../docs/play/game.js) and copies the [Three.js license](../docs/play/THREE-LICENSE.txt). Everything needed to play is already in [docs](../docs). Use a static HTTPS host or localhost for testing. Opening an HTML file directly can prevent the asset loader from fetching the binary pack.
+The build writes [game.js](../docs/play/game.js), the [service worker](../docs/play/sw.js), the [equipment data](../docs/equipment.js) and the optional [3D showroom](../docs/showroom.js). It copies the Three.js license and disables fixture controls in the release game. Serve the [docs](../docs) directory from a static HTTPS origin or localhost. Direct file URLs can block asset requests and service workers.
 
-The tests exercise all chart cells, seam crossings, first shipments at eight different update rates, gamepad navigation, cargo conservation, save recovery and a complete shift through 100% restoration. The input tests use simulated signals. Actual hardware and display latency vary.
-
-## Assets
-
-Normal web builds use the checked-in assets. To regenerate the model pack, textures, fonts, sound files and workshop cutouts, install the [art requirements](../Art/requirements.txt), Brotli and FFmpeg. Run these from the repository root.
+The gameplay driver exercises the actual movement, navigation, cargo and save code. Run this after creating `BuildLogs`. Pass a different seed or replace `mixed` with `boots`, `wheels` or `freight`. Add `--realtime` at the end for a wall-clock run with journal saves.
 
 ~~~sh
-python Web/assets.py
-python Web/catalog.py
+bun Web/simulation/drive.mjs 72 22 BuildLogs/mixed-22.json mixed
 ~~~
 
-The pack converts the SKM coordinates to a right-handed basis in metres and preserves the original material codes. The last 800 bytes contain 100 pairs of float32 lift and spin values. The campaign images and gameplay trailer are finished Unreal captures, independent of the browser build.
+The following optional checks use Python 3.12 and a standalone Chrome Headless Shell executable. Both create disposable profiles. The offline test boots the minified release, installs the service worker and cuts off access to the game origin during reload.
+
+~~~sh
+python Web/test/loopback.py /path/to/chrome-headless-shell --case all
+python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs
+python Web/test/endurance.py /path/to/chrome-headless-shell BuildLogs/quick.json --fast
+~~~
+
+The offline test also verifies cancellation and invalid imports. For a device round trip pass `--transfer example.sunskim --returned updated.sunskim` to [offline-play.py](test/offline-play.py). Use a disposable test save on foot, with an empty tank, no active shipments and fresh dust to the right. The harness loads that file, sweeps another strip and writes the return file to a new path.
+
+[The IndexedDB endurance test](test/endurance.py) runs the same freight pilot with a real browser database. It reopens the database during conveyor shipments, checks exported saves every six grades and fully reloads the page after completion. Omit `--fast` for a wall-clock run of about 9½ hours. Supply a new filename each time. This fixture exercises the simulation and persistence without rendering frames.
+
+### Assets and downloads
+
+Normal builds use the checked-in pack. To regenerate the original assets install the [art requirements](../Art/requirements.txt), Brotli and FFmpeg. Rebuild the three extra sound cues first. The optional `--campaign`, `--portrait` and `--controls` arguments to `assets.py` accept directories of Unreal screenshots.
+
+~~~sh
+python Art/Score.py
+python Web/assets.py
+python Web/catalog.py
+bun Web/build.mjs
+python Platforms/prepare.py
+~~~
+
+[Platforms/prepare.py](../Platforms/prepare.py) copies the files required by the solo game into `BuildLogs/PortableSite`, excluding web installation metadata and marketing assets. Use that directory as input for [Windows and Linux](../Platforms/Desktop/README.md), [Android](../Platforms/Android/README.md) and [Apple](../Platforms/Apple/README.md) packages.
 
 ## Publication
 
-The public repository keeps the website in the main branch under [docs](../docs). The root of the gh-pages branch is a copy of that directory. Commit any source and built changes to main first. To publish an update from the repository root in PowerShell, run the following after reviewing the changes. This creates a normal fast-forward commit on the existing site branch and does not switch the current checkout.
+For a site that uses GitHub Releases, confirm the binaries and checksum file are public. Then publish the committed `docs` tree to `gh-pages` with PowerShell. This fast-forwards the site branch without switching the checkout.
+
+If the site itself serves the binaries, follow the [static mirror instructions](../Platforms/Pages/README.md) instead. Publishing only `docs` would remove those downloads.
 
 ~~~powershell
 git fetch origin gh-pages
@@ -47,4 +91,4 @@ $commit = git commit-tree $tree -p $parent -m 'Update SUNSKIM site'
 git push origin "$($commit):refs/heads/gh-pages"
 ~~~
 
-Wait for the GitHub Pages deployment to finish. Check the [homepage](https://nearbycoder.github.io/sunskim/), [game](https://nearbycoder.github.io/sunskim/play/) and Windows download while signed out. Keep the Windows release tag separate from web-only updates.
+Verify the published page, game, cache manifest and downloads without account cookies. The service worker checks each content digest, so a partially propagated update may need a reload after the site cache refreshes.

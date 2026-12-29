@@ -1,373 +1,263 @@
 #include "Orbit.h"
+#include <algorithm>
 
 namespace Sun
 {
 namespace
 {
-const FVector Axis[]={FVector(0,0,1),FVector(1,0,0),FVector(0,1,0),FVector(-1,0,0),FVector(0,-1,0),FVector(0,0,-1)};
-const FVector Across[]={FVector(1,0,0),FVector(0,1,0),FVector(-1,0,0),FVector(0,-1,0),FVector(1,0,0),FVector(1,0,0)};
-inline double Ramp(double x) { x=FMath::Clamp(x,0.,1.); return x*x*(3.-2.*x); }
-struct FBasin { FVector Up; double Size; double Depth; };
-const FBasin Basins[]={
-    {Landing(2530,420),1130,245}, {Landing(-2370,1130),900,200}, {Landing(290,-2980),770,168},
-    {FVector(.91,.24,.21).GetSafeNormal(),1360,355},{FVector(-.63,.76,.11).GetSafeNormal(),1020,336},
-    {FVector(.44,.23,-.91).GetSafeNormal(),1310,331},{FVector(-.89,-.25,-.27).GetSafeNormal(),1150,290},
-    {FVector(.15,-.77,-.64).GetSafeNormal(),1560,319}
+struct FSampleHit
+{
+    int Id;
+    float Distance2;
+    bool operator<(const FSampleHit& Other) const
+    {
+        return Distance2==Other.Distance2?Id<Other.Id:Distance2<Other.Distance2;
+    }
 };
-}
-FVector FaceDir(int Face, double U,double V)
-{
-    FVector A=Axis[Face], B=Across[Face], C=A^B;
-    return (A + B*FMath::Tan(HalfPi*(U-.5)) + C*FMath::Tan(HalfPi*(V-.5))).GetSafeNormal();
-}
-FVector2D UV(int Face,const FVector& Dir)
-{
-    double Z=Axis[Face]|Dir;
-    return FVector2D(.5+FMath::Atan2(Dir|Across[Face],Z)/HalfPi,.5+FMath::Atan2(Dir|(Axis[Face]^Across[Face]),Z)/HalfPi);
-}
-int FaceAt(const FVector& P)
-{
-    int Result=0;
-    double Max=-2.;
-    for(int i=0;i<6;++i) { double d=Axis[i]|P; if(d>Max){ Max=d; Result=i; } }
-    return Result;
-}
-double Elevation(const FVector& D)
-{
-    // Continuous across all six chart boundaries, including diagonal travel through the corners.
-    const double Fade=Ramp((.977-D.Z)*18.);
-    double H=FMath::PerlinNoise3D(D*5.2+FVector(19.17,36.22,8.13))*333.;
-    H+=FMath::PerlinNoise3D(D*10.7+FVector(.2,11.2,4.8))*109.;
-    H+=FMath::PerlinNoise3D(D*24.5)*35.;
-    H+=FMath::PerlinNoise3D(D*47.5)*10.;
-    H+=FMath::PerlinNoise3D(D*89.9)*2.9;
-    for(const auto& B:Basins)
-    {
-        const double R2=(D-B.Up).SizeSquared()*FMath::Square(Radius/B.Size);
-        if (R2<2.25)
-        {
-            double T=FMath::Sqrt(R2);
-            H+=B.Depth*(.51*FMath::Exp(-FMath::Square((T-1)/.227))-.77*Ramp((1.-T)*1.64));
-        }
-    }
-    return H*Fade+FMath::PerlinNoise3D(D*26.3)*6.;
-}
-FVector Slope(const FVector& D)
-{
-    FVector F=ForwardAt(D),R=D^F;
-    FVector DF=Ground(Offset(D,F*46))-Ground(Offset(D,-F*46));
-    FVector DR=Ground(Offset(D,R*46))-Ground(Offset(D,-R*46));
-    return (DF^DR).GetSafeNormal();
-}
 
-void FOrbit::BakeSites()
+// Project a small spherical cap into all the charts it intersects. The
+// angular derivative is bounded by 1.36 chart widths per unit chord here.
+template<typename Visitor>
+void VisitCap(const FVector& Centre,double Size,const Visitor& Visit)
 {
-    Structures.Reset(); Blocks.Reset(); Depots.Reset(); Lost.Reset();
-    Depots.Add(Home());
-    Outcrops.Reset();
-    auto Site=[this](const TCHAR* Key,FVector At,FVector Toward,double Width,double Height,float Scale=1.f,float Lift=0.f)
+    const int Reach=FMath::CeilToInt(1.36*Side*Size/Radius)+2;
+    for(int F=0;F<Sectors;++F)
     {
-        FVector F=Reject(Toward,At).GetSafeNormal();
-        if (F.IsNearlyZero()) F=ForwardAt(At);
-        Structures.Add({Key,At,F,Scale,Lift});
-        if(Width>0.) Blocks.Add({At,float(Width),float(Height)});
-        if (Structures.Last().Mesh==TEXT("Outpost/gate"))
-        {
-            FVector AxisY=Basis(F,Slope(At)).GetRightVector();
-            for(int SideSign:{-1,1})
-                Blocks.Add({(Ground(At)+AxisY*SideSign*610.*Scale).GetSafeNormal(),124.f*Scale,418.f*Scale});
-        }
-    };
-    Site(TEXT("Outpost/hub"),Home(),FVector::UpVector,323.,940.,1,0);
-    Site(TEXT("Outpost/pad"),Pad(),FVector::UpVector,166.,310.,1,0);
-    for(int i=-2;i<=2;++i)
-    {
-        Site(TEXT("Outpost/array"),Landing(1560.+i*397,-1330.+i*70),FVector(-.22,.95,.4),78,318,.87f,-5.f);
+        if((FaceDir(F,.5,.5)|Centre)<.44) continue;
+        auto C=UV(F,Centre)*Side;
+        const int X0=FMath::Max(0,int(C.X)-Reach),X1=FMath::Min(Side-1,int(C.X)+Reach);
+        const int Y0=FMath::Max(0,int(C.Y)-Reach),Y1=FMath::Min(Side-1,int(C.Y)+Reach);
+        if(X0<=X1&&Y0<=Y1) Visit(F,X0,X1,Y0,Y1);
     }
-    for (int i=0;i<5;++i)
-    {
-        for(int j : {-1,1})
-        {
-            Site(TEXT("Outpost/light"),Landing(330.+i*158.,-144.-i*70.+j*233.),FVector::UpVector,14,73,.77f);
-        }
-    }
-    Site(TEXT("Outpost/gate"),Landing(2730,1770),FVector::UpVector,0,0,.93f);
-    for(int f=0;f<Sectors;++f)
-    {
-        const FVector A=FaceDir(f,.5,.5);
-        const FVector B=ForwardAt(A);
-        const FVector C=A^B;
-        if(f)
-        {
-            Blocks.Add({Garden(f),169,1080});
-            Site(TEXT("Outpost/gate"),Offset(A,-B*1150),B,0,0,.95f);
-            for(int i=-1;i<2;++i)
-            {
-                Site(TEXT("Outpost/array"),Offset(A,C*1130+B*(448.*i)), -C+B*.35,68,320,.93f);
-            }
-            for(int i : {-1,1}) Site(TEXT("Outpost/light"),Offset(A,C*i*329.-B*677.),B,18.,92.);
-        }
-        Lost.Add(FaceDir(f,.24+.04*(f%3),.72+.037*(f%2)));
-        Lost.Add(FaceDir(f,.76-.026*(f%4),.23+.08*(f%3)));
-    }
-    FRandomStream Rng(78547);
-    for(int i=0;i<68;++i)
-    {
-        FVector P=Rng.VRand().GetSafeNormal();
-        if(i<6)
-        {
-            const FVector A[]={Landing(2870,-1140),Landing(3440,-1760),Landing(3100,1700),Landing(-2070,-1410),Landing(1950,2340),Landing(225,2880)};
-            P=A[i];
-        }
-        else if(P.Z>.92) continue;
-        bool Avoid=false;
-        for(const auto& B:Blocks) if((B.N-P).Size()*Radius<B.Radius+565) Avoid=true;
-        for(const auto& Q:Lost) if((Q-P).Size()*Radius<540) Avoid=true;
-        for(int Sector=1;Sector<Sectors;++Sector)
-        {
-            const FVector At=FaceDir(Sector,.5,.5);
-            const FVector Look=(At+Garden(Sector)).GetSafeNormal();
-            if((At-P).Size()*Radius<1120||(Look-P).Size()*Radius<758) Avoid=true;
-        }
-        if(Avoid) continue;
-        FVector F=ForwardAt(P),Right=P^F;
-        int Num=Rng.RandRange(4,9);
-        float Peak=Rng.FRandRange(190.f,665.f);
-        for(int j=0;j<Num;++j)
-        {
-            float S=Rng.FRandRange(64.f,217.f);
-            float H=FMath::Max(.85f*S,j==0?Peak:Peak*Rng.FRandRange(.25f,.81f));
-            FVector Q=Offset(P,F*Rng.FRandRange(-232.f,232.f)+Right*Rng.FRandRange(-249.f,249.f));
-            Outcrops.Add({Q,S,H});
-            Blocks.Add({Q,S*.84f,H-S*.29f});
-        }
-    }
+}
+}
+void FSampleGrid::Init()
+{
+    Tangents.SetNumUninitialized(Side);
+    for(int I=0;I<Side;++I) Tangents[I]=float(FMath::Tan(HalfPi*((I+.5)/Side-.5)));
 }
 void FOrbit::Init()
 {
+    Centers.Init();
     BakeSites();
-    Gear=FEquipment{};
-    Centers.SetNumUninitialized(Cells);
-    Seed.SetNumUninitialized(Cells);
-    for (int f=0;f<Sectors;++f)
+    Seed.Init(1,Cells);
+    // Mark just the projected footprints, including obstructions crossing
+    // a chart seam. No startup scan of every sample against every object.
+    const auto Reserve=[&](const FVector& N,double Width,uint8 Kind)
     {
-        for(int y=0;y<Side;++y)
-        for(int x=0;x<Side;++x)
+        const double Limit=FMath::Square(Width/Radius);
+        VisitCap(N,Width,[&](int F,int X0,int X1,int Y0,int Y1)
         {
-            const int i=Area*f+y*Side+x;
-            FVector D=FaceDir(f,(x+.5)/Side,(y+.5)/Side);
-            Centers[i]=FVector3f(D);
-            uint8 Layer=1;
-            // No dust spawns inside collision volumes. The aprons start as clean glass.
-            for(int b=0;b<Blocks.Num()-Outcrops.Num();++b)
+            for(int Y=Y0;Y<=Y1;++Y)
+            for(int X=X0;X<=X1;++X)
             {
-                const FPlace& Base=Blocks[b];
-                if ((Base.N-D).SizeSquared()<FMath::Square((Base.Radius+57.)/Radius)) { Layer=0; break; }
+                if((FVector(Centers.At(F,X,Y))-N).SizeSquared()<Limit) Seed[F*Area+Y*Side+X]=Kind;
             }
-            Seed[i]=Layer;
-        }
-    }
-    for(const auto& Rock:Outcrops)
-    for(int f=0;f<6;++f)
+        });
+    };
+    for(int I=0;I<FixedBlocks-Outcrops.Num();++I) Reserve(Blocks[I].N,Blocks[I].Radius+57.,0);
+    for(const auto& Rock:Outcrops) Reserve(Rock.N,Rock.Radius*1.13+34.,2);
+    for(int V=1;V<=VehicleCount;++V) Reserve(Parked(V).N,Parked(V).Radius+23.,0);
+
+    Regions.Reset();Regions.SetNum(Sectors*BinsPerFace);
+    Sections.Reset();Sections.SetNum(Sectors*SectionsPerFace);
+    constexpr double GroupSpan=Section*Bin/double(Side);
+    for(int Id=0;Id<Sections.Num();++Id)
     {
-        if((Axis[f]|Rock.N)<.48) continue;
-        const auto C=UV(f,Rock.N)*Side;
-        double R=(Rock.Radius*1.13+34.)/Radius;
-        int Span=FMath::CeilToInt(1.4*R*Side)+2;
-        for(int y=FMath::Max(0,int(C.Y)-Span);y<=FMath::Min(Side-1,int(C.Y)+Span);++y)
-        for(int x=FMath::Max(0,int(C.X)-Span);x<=FMath::Min(Side-1,int(C.X)+Span);++x)
-        {
-            int j=f*Area+y*Side+x;
-            if((FVector(Centers[j])-Rock.N).SizeSquared()<R*R) Seed[j]=2;
-        }
+        const int F=Id/SectionsPerFace;
+        auto& Group=Sections[Id];
+        Group.Axis=FVector3f(FaceDir(F,(Id%RowSections+.5)*GroupSpan,((Id/RowSections)%RowSections+.5)*GroupSpan));
+    }
+    // A chart tangent has speed <= pi/2 over [0,1]. Summing the horizontal
+    // and vertical half widths gives a conservative bound even at a corner.
+    constexpr float Reach=float(HalfPi*Bin/Side+.00001);
+    for(int I=0;I<Regions.Num();++I)
+    {
+        const int F=I/BinsPerFace,BX=I%RowBins,BY=I/RowBins%RowBins;
+        auto& B=Regions[I];
+        B.Parent=F*SectionsPerFace+(BY/Section)*RowSections+BX/Section;
+        B.Site=SiteFor(F,BX,BY);
+        B.Axis=FVector3f(FaceDir(F,(BX+.5)*Bin/Side,(BY+.5)*Bin/Side));
+        B.Reach=Reach;
+        const int Start=RegionStart(I);
+        for(int Y=0;Y<Bin;++Y)
+        for(int X=0;X<Bin;++X) B.Initial+=int(Seed[Start+Y*Side+X]==1);
+        auto& Group=Sections[B.Parent];
+        Group.Reach=FMath::Max(Group.Reach,(B.Axis-Group.Axis).Size()+B.Reach+.00001f);
+        Group.Initial+=B.Initial;
     }
     RestoreSurface();
 }
 void FOrbit::RestoreSurface()
 {
     CellsLeft=Seed;
+    Cleared.Init(0,SurfaceBytes);
     Total=0;
-    if(Regions.IsEmpty())
+    for(auto& Group:Sections) Group.Left=Group.Initial;
+    for(auto& Site:Sites) Site.Left=Site.MaxCount=0;
+    for(auto& Part:Parts) Part=FLevel{};
+    for(auto& B:Regions)
     {
-        Regions.SetNum(Sectors*RowBins*RowBins);
-        for(int f=0;f<Sectors;++f)
-        for(int j=0;j<RowBins*RowBins;++j)
-        {
-            auto& Part=Regions[f*RowBins*RowBins+j];
-            int X0=(j%RowBins)*Bin,Y0=(j/RowBins)*Bin;
-            Part.Axis=FVector3f(FaceDir(f,(X0+Bin*.5)/Side,(Y0+Bin*.5)/Side));
-            for(int y=0;y<Bin;++y)
-            for(int x=0;x<Bin;++x)
-                Part.Reach=FMath::Max(Part.Reach,(Centers[f*Area+(Y0+y)*Side+X0+x]-Part.Axis).Size());
-            Part.Reach+=.00001f;
-        }
+        B.Left=B.Initial;
+        Sites[B.Site].Left+=B.Left;
+        Parts[B.Site/SitesPerSector].Left+=B.Left;
+        Total+=B.Left;
     }
-    for(auto& Part:Regions) Part.Left=0;
-    for(int f=0;f<Sectors;++f)
-    {
-        Parts[f]=FLevel{};
-        for(int j=f*Area;j<(f+1)*Area;++j)
-        {
-            if(Seed[j]!=1) continue;
-            ++Parts[f].MaxCount;++Regions[RegionFor(j)].Left;
-        }
-        Parts[f].Left=Parts[f].MaxCount;
-        Total+=Parts[f].Left;
-    }
+    for(auto& Site:Sites) Site.MaxCount=Site.Left;
+    for(auto& Part:Parts) Part.MaxCount=Part.Left;
     Remaining=Total;
+    Polished=0;bFinishedBatch=false;
     Changes.Reset();
-    AutoTargets.Reset();
+}
+void FOrbit::ResetShift()
+{
+    Gear=FEquipment{};
+    Elapsed=ActiveSeconds=CrewFraction=0;FirstPilot=0;
+    LastShipment=LaunchCount=LatestBonus=Event=0;
+    LaunchAt=Pad();LatestSector=-1;
+    Depots.SetNum(Sectors);
+    Freight.Reset();Lines.Reset();++LayoutVersion;
+    RebuildBlocks();
+    RestoreSurface();
 }
 float FOrbit::Progress(int Part) const
 {
-    int All=Part>=0 ? Parts[Part].MaxCount : Total;
-    int Rest=Part>=0 ? Parts[Part].Left : Remaining;
-    return All>0 ? 1.f - float(Rest)/float(All) : 0.f;
+    const int All=Part>=0?Parts[Part].MaxCount:Total;
+    const int Rest=Part>=0?Parts[Part].Left:Remaining;
+    return All>0?float(double(All-Rest)/All):0.f;
+}
+float FOrbit::SiteProgress(int Site) const
+{
+    return Sites[Site].MaxCount>0?float(1.-double(Sites[Site].Left)/Sites[Site].MaxCount):0.f;
 }
 bool FOrbit::Expose(int Id,bool bRecord)
 {
-    if (!CellsLeft.IsValidIndex(Id)||CellsLeft[Id]!=1) return false;
+    if(!CellsLeft.IsValidIndex(Id)||CellsLeft[Id]!=1) return false;
     CellsLeft[Id]=0;
-    --Remaining; --Regions[RegionFor(Id)].Left;
+    Cleared[Id>>3]|=uint8(1u<<(Id&7));
+    --Remaining;
+    auto& B=Regions[RegionFor(Id)];
+    --B.Left;--Sections[B.Parent].Left;--Sites[B.Site].Left;
     FLevel& L=Parts[Id/Area];
-    --L.Left; ++L.Count; L.Touch(Id);
+    --L.Left;L.Touch(Id);
     if(bRecord) Changes.Add(Id);
     return true;
 }
 int FOrbit::Brush(const FVector& Dir,double R,int Limit,bool bRecord)
 {
-    if (Limit<=0 || !Remaining) return 0;
-    struct FHit { int Id; float D; bool operator<(const FHit& V) const { return D<V.D; } };
-    TArray<FHit,TInlineAllocator<96>> Nearby;
-    int Hits=0;
-    const float Radius2=float(FMath::Square(R/Radius));
-    const FVector3f Center(Dir);
-    // Project the brush into every chart it meets, clipping at chart boundaries.
-    const int Span=FMath::CeilToInt(1.36*Side*R/Radius)+1;
-    for(int f=0;f<Sectors;++f)
+    if(Limit<=0||R<=0||Remaining==0) return 0;
+    const float Cap=float(R/Radius),Cap2=Cap*Cap;
+    const FVector3f Centre(Dir);
+    TArray<FSampleHit,TInlineAllocator<96>> Bins;
+    VisitCap(Dir,R,[&](int F,int X0,int X1,int Y0,int Y1)
     {
-        if((Axis[f]|Dir)<.44 || Parts[f].Left==0) continue;
-        const auto C=UV(f,Dir)*Side;
-        const int X0=FMath::Max(0,int(C.X)-Span), X1=FMath::Min(Side-1,int(C.X)+Span);
-        const int Y0=FMath::Max(0,int(C.Y)-Span), Y1=FMath::Min(Side-1,int(C.Y)+Span);
-        for(int y=Y0;y<=Y1;++y)
-        for(int x=X0;x<=X1;++x)
+        if(!Parts[F].Left) return;
+        for(int BY=Y0/Bin;BY<=Y1/Bin;++BY)
+        for(int BX=X0/Bin;BX<=X1/Bin;++BX)
         {
-            const int Id=f*Area+y*Side+x;
+            const int Id=F*BinsPerFace+BY*RowBins+BX;
+            const auto& B=Regions[Id];
+            if(!B.Left) continue;
+            float D=(B.Axis-Centre).SizeSquared();
+            if(D<FMath::Square(Cap+B.Reach)) Bins.Add({Id,D});
+        }
+    });
+    if(Bins.IsEmpty()) return 0;
+    Bins.Sort();
+    // Visit nearby occupied bins first. The nearest N samples leave a
+    // continuous track, even with a broad late-game brush at high refresh.
+    TArray<FSampleHit,TInlineAllocator<512>> Hits;
+    float Bound=Cap2;
+    for(const auto& Candidate:Bins)
+    {
+        const auto& B=Regions[Candidate.Id];
+        if(Candidate.Distance2>FMath::Square(FMath::Sqrt(Bound)+B.Reach)) break;
+        const int Base=RegionStart(Candidate.Id),F=Base/Area;
+        const int X0=Base%Side,Y0=(Base%Area)/Side;
+        for(int Y=0;Y<Bin;++Y)
+        for(int X=0;X<Bin;++X)
+        {
+            const int Id=Base+Y*Side+X;
             if(CellsLeft[Id]!=1) continue;
-            float Dist=(Centers[Id]-Center).SizeSquared();
-            if(Dist<Radius2) Nearby.Add({Id,Dist});
+            float D=(Centers.At(F,X+X0,Y+Y0)-Centre).SizeSquared();
+            if(D<Bound||(D==Bound&&D<Cap2)) Hits.Add({Id,D});
         }
-    }
-    if(Nearby.Num()>Limit)
-    {
-        // Small work budgets (especially on a high refresh display) only need the nearest few samples.
-        if(Limit<=5)
+        if(Hits.Num()>=Limit)
         {
-            for(int i=0;i<Limit;++i)
-            {
-                int Best=i;
-                for(int j=i+1;j<Nearby.Num();++j) if(Nearby[j].D<Nearby[Best].D) Best=j;
-                Nearby.Swap(i,Best);
-            }
+            std::nth_element(Hits.GetData(),Hits.GetData()+Limit-1,Hits.GetData()+Hits.Num());
+            Bound=Hits[Limit-1].Distance2;
+            Hits.SetNum(Limit,EAllowShrinking::No);
         }
-        else Nearby.Sort();
     }
-    for(const FHit& H:Nearby)
-    {
-        if(Hits==Limit) break;
-        if(Expose(H.Id,bRecord)) ++Hits;
-    }
-    return Hits;
+    for(const auto& H:Hits) Expose(H.Id,bRecord);
+    return Hits.Num();
 }
-int FOrbit::Nearest(const FVector& From,int RestrictFace) const
+
+int FOrbit::Nearest(const FVector& From,int RestrictFace,int RestrictSite) const
 {
-    if(!Remaining || RestrictFace>=Sectors) return -1;
-    constexpr int PerSide=RowBins*RowBins;
-    const FVector3f Center(From);
-    const int First=RestrictFace<0?0:RestrictFace*PerSide;
-    const int End=RestrictFace<0?Regions.Num():First+PerSide;
-    int Candidate=-1,Index=-1;float Best=5.f;
-    // Start in the closest occupied bin. Use its best candidate to reject
-    // bins by their measured spherical bound. The final answer is exact.
-    for(int j=First;j<End;++j)
+    if(!Remaining||RestrictFace>=Sectors||RestrictSite>=SiteCount) return INDEX_NONE;
+    if(RestrictSite>=0) RestrictFace=RestrictSite/SitesPerSector;
+    if(RestrictFace>=0&&!Parts[RestrictFace].Left) return INDEX_NONE;
+    if(RestrictSite>=0&&!Sites[RestrictSite].Left) return INDEX_NONE;
+    const FVector3f Centre(From);
+    const int First=RestrictFace<0?0:RestrictFace*SectionsPerFace;
+    const int End=RestrictFace<0?Sections.Num():First+SectionsPerFace;
+    int Closest=INDEX_NONE,Index=INDEX_NONE;
+    float Min=5.f,Best=5.f;
+    for(int I=First;I<End;++I)
     {
-        const FRegion& Region=Regions[j];
-        if(!Region.Left) continue;
-        float D=(Region.Axis-Center).SizeSquared();
-        if(D<Best) {Best=D;Candidate=j;}
+        const auto& Group=Sections[I];
+        if(!Group.Left) continue;
+        const float D=(Group.Axis-Centre).SizeSquared();
+        if(D<Min) {Min=D;Closest=I;}
     }
-    if(Candidate<0) return INDEX_NONE;
-    Best=5.f;
-    const auto Search=[&](int Bucket)
+    if(Closest<0) return INDEX_NONE;
+    const auto Search=[&](int Group)
     {
-        const int Start=(Bucket/RowBins)*Bin*Side+(Bucket%RowBins)*Bin;
-        for(int y=0;y<Bin;++y)
-        for(int x=0;x<Bin;++x)
+        const int Base=(Group/RowSections)*Section*RowBins+(Group%RowSections)*Section;
+        const int F=Group/SectionsPerFace;
+        float Bound=FMath::Sqrt(Best);
+        for(int Y=0;Y<Section;++Y)
+        for(int X=0;X<Section;++X)
         {
-            int j=Start+y*Side+x;
-            if(CellsLeft[j]!=1) continue;
-            float D=(Centers[j]-Center).SizeSquared();
-            if(D<Best||(D==Best&&j<Index)) {Best=D;Index=j;}
+            const int BinId=Base+Y*RowBins+X;
+            const auto& B=Regions[BinId];
+            if(!B.Left||(RestrictSite>=0&&B.Site!=RestrictSite)||(B.Axis-Centre).SizeSquared()>FMath::Square(Bound+B.Reach)) continue;
+            const int Start=RegionStart(BinId),X0=Start%Side,Y0=(Start%Area)/Side;
+            for(int Row=0;Row<Bin;++Row)
+            for(int Col=0;Col<Bin;++Col)
+            {
+                const int Id=Start+Row*Side+Col;
+                if(CellsLeft[Id]!=1) continue;
+                float D=(Centers.At(F,X0+Col,Y0+Row)-Centre).SizeSquared();
+                if(D<Best||(D==Best&&Id<Index)) {Best=D;Index=Id;}
+            }
+            Bound=FMath::Sqrt(Best);
         }
     };
-    Search(Candidate);
+    Search(Closest);
     float Bound=FMath::Sqrt(Best);
-    for(int j=First;j<End;++j)
+    for(int I=First;I<End;++I)
     {
-        const FRegion& Region=Regions[j];
-        if(j==Candidate||!Region.Left||(Region.Axis-Center).SizeSquared()>FMath::Square(Bound+Region.Reach)) continue;
-        Search(j);
-        Bound=FMath::Sqrt(Best);
+        const auto& Group=Sections[I];
+        if(!Group.Left||I==Closest||(Group.Axis-Centre).SizeSquared()>FMath::Square(Bound+Group.Reach)) continue;
+        Search(I);Bound=FMath::Sqrt(Best);
     }
     return Index;
 }
-void FOrbit::FinishParts()
+void FOrbit::SweepRemnants()
 {
-    for(int f=0;f<Sectors;++f)
+    if(!Remaining) return;
+    Polished=Remaining;
+    // Only occupied bins can contain stragglers. The network sends a single
+    // completion marker after the last real strokes, never 180,000 RPC ids.
+    for(int I=0;I<Regions.Num();++I)
     {
-        if(Parts[f].Left==0 && !(Gear.Claimed & (1<<f)))
-        {
-            Gear.Claimed|=1<<f; Gear.Credits+=6000; LatestSector=f; ++LatestBonus; ++Event;
-        }
+        if(!Regions[I].Left) continue;
+        const int Base=RegionStart(I);
+        for(int Y=0;Y<Bin;++Y)
+        for(int X=0;X<Bin;++X) Expose(Base+Y*Side+X,false);
     }
-}
-void FOrbit::Update(float Dt)
-{
-    Elapsed+=Dt;
-    AutoTime+=Dt;
-    // Late in the run the orbital array mops up isolated pixels, so 100% never needs pixel hunting.
-    const bool Final=Remaining>0&&Remaining<=FMath::Max(16,Total/200);
-    int Crew=Gear.Drones+(Final?3:0);
-    if(Crew && Remaining && AutoTime>=.16f)
-    {
-        const float Step=FMath::Min(AutoTime,.35f);
-        AutoTime-=Step;
-        for(int d=0;d<Crew&&Remaining;++d)
-        {
-            if(!AutoTargets.IsValidIndex(d)) AutoTargets.Add(FaceDir((d*5+1)%6,.2,.55));
-            int Count=FMath::RoundToInt(Step*(Final?315:103));
-            int Id=-1;
-            for(int j=0;j<Cells;++j)
-            {
-                int n=(AutoNext+d*Area*2+j)%Cells;
-                if(CellsLeft[n]==1) { Id=n; break; }
-                if(!Regions[RegionFor(n)].Left) j+=Bin-1-n%Bin;
-            }
-            if(Id<0) break;
-            if(d==0) AutoNext=Id;
-            AutoTargets[d]=FVector(Centers[Id]);
-            int Taken=Brush(AutoTargets[d],Final?470:195,Count);
-            if(Final && Taken<Count)
-            {
-                for(int j=Id+1;j<Cells&&Taken<Count;++j) if(Expose(j)) ++Taken;
-            }
-            Gear.Credits+=(Taken+1)/2;
-            Gear.Shipped+=Taken;
-        }
-    }
-    if (!Crew||!Remaining) AutoTargets.Reset();
-    if(!Crew) AutoTime=0;
-    FinishParts();
+    bFinishedBatch=true;
 }
 }

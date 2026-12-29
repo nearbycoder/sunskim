@@ -1,4 +1,4 @@
-﻿// Standalone offline inspection renderer. Reads the final little-endian SKM1
+// Standalone offline inspection renderer. Reads the final little-endian SKM1
 // files from disk, applies backface culling and traces soft shadows and AO.
 // Build with g++ -std=c++17 -O2 -fopenmp inspect.cpp -o inspect
 #include <algorithm>
@@ -103,14 +103,21 @@ float rough(const vertex& v){return v.c[3]>200?.35f:max(.04f,v.c[3]/200.f);}
 float emission(const vertex& v){return v.c[3]>200?(v.c[3]-200)/12.f:0;}
 v3 eye,viewDir,rightv,upv,key,edge;
 int mode=0;float scale=1,ground=-1;
-v3 shade(ray r,seed& rng,float height){
+v3 shade(ray r,seed& rng,float height,float horizontal){
     hit h;trace<false>(r,h);
+    if(mode==6)return h.id<0?v3{}:white;
     float floorT=r.d.z<-.001f?(ground-r.o.z)/r.d.z:1e9f;
     bool floor=ground>-.001f && floorT>0 && floorT<h.t;
+    bool studio=mode==4||mode==5;
     v3 bg=v3{.075,.133,.196}*(.65f+height*.85f);
+    if(studio){
+        float radius=horizontal*horizontal*3.4f+(height-.53f)*(height-.53f)*2.6f;
+        float glow=expf(-radius*1.9f);
+        bg=v3{.015,.025,.035}*(.69f+.56f*height)+v3{.034,.052,.061}*glow;
+    }
     if(!floor&&h.id<0)return bg;
     v3 p,n,base,flat;float rr,glow;
-    if(floor){p=r.o+r.d*floorT;n=flat=Z;base={.125,.194,.235};rr=.92f;glow=0;}
+    if(floor){p=r.o+r.d*floorT;n=flat=Z;base=studio?v3{.053,.078,.096}:v3{.125,.194,.235};rr=.92f;glow=0;}
     else{
         p=r.o+r.d*h.t;
         auto& t=tris[h.id];auto& a=verts[t.i];auto& b=verts[t.j];auto& c=verts[t.k];
@@ -132,29 +139,51 @@ v3 shade(ray r,seed& rng,float height){
         if(flat.dot(d)>0 && trace<true>(ray(start,d),occ))
             ao+=sat(1.f-occ.t/(27*scale))*.3333f;
     }
-    float vis=1-.76f*ao;
+    float vis=1-(studio?.84f:.76f)*ao;
     float sky=.5f+.5f*n.z;
     v3 indirect=v3{.36,.415,.515}*(.63f+.67f*sky);
+    if(studio)indirect=v3{.29,.342,.402}*(.62f+.69f*sky)+v3{.076,.048,.029}*(1-sky);
     v3 direct{};
     v3 refl{};
     float facing=sat(-r.d.dot(n)),fresnel=powf(1-facing,3);
     for(int i=0;i<2;i++){
         v3 l=i?edge:key;
         v3 tint=i?v3{.49,.78,1.05}:v3{1.08,1.0,.865};
+        if(studio)tint=i?v3{.56,.84,.97}:v3{1.19,1.079,.976};
         v3 dir=(l+rng.ball()*(i?.16f:.24f)).unit();
         float diffuse=sat(n.dot(dir));if(diffuse<.0001f)continue;
         hit shadow;if(trace<true>(ray(start,dir),shadow))continue;
         direct=direct+tint*diffuse;
         float w=sat(n.dot((l-r.d).unit()));
         float exp=(i?2.9f:2.f)/(.007f+rr*rr*rr);
-        refl=refl+tint*(powf(w,exp)*(.024f+.65f*fresnel)*(1.f+.091f*exp));
+        float polished=studio?sat((.39f-rr)*3.45f):0;
+        refl=refl+tint*(powf(w,exp)*(.024f+.65f*fresnel)*(1.f+.091f*exp)*(1-.97f*polished));
     }
     v3 reflected=r.d+n*(2*facing);
     float skylight=powf(sat(reflected.dot((Z*.93f-rightv*.35f).unit())),3.4f);
     refl=refl+v3{.88,.97,1.}*((.52f*fresnel+.061f*skylight)*(1-.8f*rr));
+    if(studio){
+        // Diffused overhead and vertical strip lights reflected in polished
+        // metal and glass. They use shading normals from the SKM1 file.
+        float polished=sat((.52f-rr)*2.6f);
+        float width=.032f+rr*rr*.71f;
+        float x=reflected.dot(rightv), y=reflected.dot(upv);
+        auto strip=[](float x,float y,float w,float h){
+            float a=x/w,b=y/h;
+            return expf(-a*a*a*a-b*b*b*b);
+        };
+        float soft=strip(x+.35f,y-.69f+.079f*x,.46f,width)*sat(.86f-reflected.dot(viewDir));
+        soft+=.49f*strip(x-.78f,y-.23f,width*.84f,.32f);
+        refl=refl+v3{.83,.94,1.}*(soft*polished*.24f);
+    }
     v3 color=base*((indirect*vis+direct*(1-.28f*ao))*.84f+white*(glow*.93f))+refl*vis;
     if(floor){
-        float fade=sat((sqrtf(p.x*p.x+p.y*p.y)-60)/290);
+        float distance=sqrtf(p.x*p.x+p.y*p.y);
+        float fade=sat((distance-60)/290);
+        if(studio){
+            fade=sat((distance-26)/135);
+            fade=fade*fade*(3-2*fade);
+        }
         color=color*(1-fade)+bg*fade;
     }
     return color;
@@ -174,21 +203,24 @@ int main(int argc,char** argv){
     build(0,tris.size());
     viewDir=(aim-eye).unit();rightv=Z.cross(viewDir).unit();upv=viewDir.cross(rightv);
     key=(-viewDir*.68f-rightv*.54f+Z*1.1f).unit();edge=(viewDir*.86f+rightv*.8f+Z*.65f).unit();
+    if(mode==4||mode==5) {
+        key=(-viewDir*.76f-rightv*.85f+Z*1.08f).unit();
+        edge=(viewDir*.72f+rightv*.97f+Z*.55f).unit();
+    }
     vector<unsigned char> pixels(W*H*3);
     omp_set_num_threads(min(12,omp_get_max_threads()));
     #pragma omp parallel for schedule(dynamic,4)
     for(int y=0;y<H;y++)for(int x=0;x<W;x++){
         seed rng{(u32)(1+y*W+x)*2654435761u};v3 col{};
+        float phase=rng();
         for(int k=0;k<spp;k++){
-            float u=(x+rng())/W-.5f,v=(.5f*H-y-rng())/W;
+            float u=(x+(k+rng())/spp)/W-.5f,v=(.5f*H-y-fmodf(phase+k*.61803399f,1.f))/W;
             v3 d=rightv*u+upv*v;
             auto r=view>0?ray(eye+d*view,viewDir):ray(eye,(viewDir+d*(2*tanf(-PI/360*view))).unit());
-            col=col+shade(r,rng,1.f-float(y)/H);
+            col=col+shade(r,rng,1.f-float(y)/H,u);
         }
         col=col/float(spp);
         for(int i=0;i<3;i++)pixels[(y*W+x)*3+i]=outc(col[i]);
     }
     FILE* f=fopen(dest,"wb");fwrite(pixels.data(),1,pixels.size(),f);fclose(f);
 }
-
-
