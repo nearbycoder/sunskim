@@ -10,7 +10,7 @@ SUNSKIM is an original Windows game built with Unreal Engine 5.9 and [Bloodshot]
 
 ## Play
 
-The [browser demo](https://nearbycoder.github.io/sunskim/play/) is a complete solo shift on a smaller moon. Use a current browser with WebGL 2. It saves locally on this device. The full Unreal Engine game for Windows includes LAN co-op and keeps its own save.
+The [browser demo](https://nearbycoder.github.io/sunskim/play/) is a complete solo shift on a smaller moon. See the [web guide](Web/README.md) for browser controls, tests and deployment. Use a current browser with WebGL 2. It saves locally on this device. The full Unreal Engine game for Windows includes LAN co-op and keeps its own save.
 
 Extract **Sunskim-Windows.zip** and run **Windows/Sunskim.exe**. Keep the two neighboring folders with the executable. You can play solo offline or host a shift for up to 16 players on a trusted LAN. See the [play guide](Play%20guide.txt) for the full control list, gear, saves, troubleshooting, and hosting.
 

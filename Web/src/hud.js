@@ -1,6 +1,6 @@
 import { sectors, cores, home, distance, clamp } from './world.js';
 import { digits } from './shift.js';
-import { $, $$, key, icon, pct } from './menus.js';
+import { $, $$, key, pct } from './menus.js';
 
 const text=(el,v)=>{if (el.textContent!==v) el.textContent=v;};
 const html=(el,v)=>{if (el._html!==v) {el.innerHTML=v;el._html=v;}};
@@ -64,7 +64,12 @@ export class HUD {
     const bearing=Math.atan2(side,n.dot(s.front));
     const edge=clamp(bearing/(Math.PI*.5),-1,1);
     const x=direct?point.x:w*.5+(w*.5-42)*edge;
-    const y=direct?point.y:el.id==='core'?h*.39:h*.3;
+    let y=direct?point.y:el.id==='core'?h*.39:h*.3;
+    // Keep bearings below the cargo display and the action hint on short screens.
+    if (this.deviceName==='touch') {
+      const headroom=w<h?Math.min(240,h*.38):x<185?Math.min(160,h*.46):Math.min(113,h*.31);
+      y=Math.max(headroom,y);
+    }
     el.style.transform='translate3d('+clamp(x,30,w-30).toFixed(1)+'px,'+y.toFixed(1)+'px,0) translate(-50%,-50%)';
     text(el.querySelector('b'),(direct?'':bearing<-.12?'‹ ':'')+m+' m'+(!direct&&bearing>.12?' ›':''));
   }

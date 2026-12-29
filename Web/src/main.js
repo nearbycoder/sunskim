@@ -65,7 +65,7 @@ function renderMenu(focus) {
   $('#panel').dataset.page=screen;
   if (screen==='map') globe(game,game.face);
   const match=menuItems().find(button=>button.dataset.act===focus);
-  focusItem(match||menuItems()[0]);
+  focusItem(match||(screen==='help' && $('.chosen'))||(screen==='map' && $('.equipped'))||menuItems()[0]);
 }
 function setScreen(name,focus) {
   const old=screen;
