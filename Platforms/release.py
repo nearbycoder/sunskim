@@ -18,10 +18,11 @@ from Desktop.build import prepare_entry
 from prepare import contents, inputs, ROOT, DOCS
 
 
-VERSION = '2.0.0'
+VERSION = '2.0.1'
+NATIVE_VERSION = '2.0.0'
+RELEASE_KEYS = {'unreal', 'trailer'}
 DEST = ROOT / 'Release' / VERSION / 'Downloads'
-NAME = 'Sunskim-' + VERSION + '-'
-FILES = {key: NAME + suffix for key, suffix in {
+FILES = {key: f'Sunskim-{NATIVE_VERSION if key in RELEASE_KEYS else VERSION}-{suffix}' for key, suffix in {
     'unreal': 'Windows-UE5.9-x64.zip',
     'windows': 'Windows-x64.zip',
     'mac': 'macOS-universal.zip',
@@ -31,7 +32,32 @@ FILES = {key: NAME + suffix for key, suffix in {
     'trailer': 'Gameplay.mp4',
 }.items()}
 SUMS = 'SHA256SUMS.txt'
-BASE = f'https://github.com/nearbycoder/sunskim/releases/download/v{VERSION}/'
+BASE = f'https://github.com/nearbycoder/sunskim/releases/download/v{NATIVE_VERSION}/'
+SITE = 'https://nearbycoder.github.io/sunskim/'
+PREFIX = f'downloads/{VERSION}/'
+INVENTORY = ROOT/'Platforms/Pages/downloads.json'
+RELEASE_FILES = {FILES[k] for k in RELEASE_KEYS}
+PAGE_FILES = (set(FILES.values()) - RELEASE_FILES) | {SUMS}
+
+
+def asset_url(name):
+    require(name in PAGE_FILES or name in RELEASE_FILES, 'Unknown download')
+    return (BASE if name in RELEASE_FILES else SITE+PREFIX) + name
+
+
+def published_files():
+    """Read the committed byte counts and checksums, independent of a remote response."""
+    data = json.loads(INVENTORY.read_bytes())
+    require(set(data) == set(FILES.values()) | {SUMS}, 'Unexpected inventory')
+    for name, item in data.items():
+        limit = 100 if name in PAGE_FILES else 512
+        require(0 < item['bytes'] < limit*1024*1024 and re.fullmatch('[a-f0-9]{64}', item['sha256']),
+                'Invalid download description '+name)
+    sums = ''.join(data[n]['sha256']+'  '+n+'\n' for n in sorted(FILES.values())).encode('ascii')
+    require(data[SUMS] == {'bytes': len(sums), 'sha256': sha256(sums).hexdigest()}, 'Checksum file mismatch')
+    return data
+
+
 MOBILE_ROOTS = {
     'mac': 'SUNSKIM.app/Contents/Resources/Site/',
     'ios': 'Payload/SUNSKIM.app/Site/',
@@ -178,7 +204,7 @@ def emit(path, data, write):
 
 def render_site(paths, page):
     for key, path in paths.items():
-        address = BASE + path.name
+        address = asset_url(path.name)
         require(page.count(f'href="{address}"') == 1, f'Missing or duplicate download {path.name}')
         if key == 'trailer':
             continue
@@ -187,7 +213,8 @@ def render_site(paths, page):
         tag = f'<small data-size="{key}">'
         page, count = re.subn(re.escape(tag) + '[^<]*</small>', tag+size+'</small>', page)
         require(count == 1, f'Size field missing for {key}')
-    require(f'href="{BASE+SUMS}"' in page, 'Missing checksum link')
+    require(f'href="{asset_url(SUMS)}"' in page, 'Missing checksum link')
+    require(f'Web &amp; portable {VERSION} · Unreal {NATIVE_VERSION}' in page, 'Wrong version label')
     require('v1.0.0/' not in page, 'An old download is still linked on the homepage')
     return page
 
@@ -198,7 +225,7 @@ def audit(folder, unrealpak, write=False):
             'Expected exactly six packages and the full gameplay video')
     require(not any(p.is_symlink() or not p.is_file() for p in paths.values()), 'Invalid download file')
     require(json.loads((ROOT/'Web/package.json').read_bytes())['version'] == VERSION, 'Wrong web version')
-    require(f'ProjectVersion={VERSION}' in (ROOT/'Sunskim/Config/DefaultGame.ini').read_text().splitlines(),
+    require(f'ProjectVersion={NATIVE_VERSION}' in (ROOT/'Sunskim/Config/DefaultGame.ini').read_text().splitlines(),
             'Wrong Unreal version')
     files, desktop = portable_inputs()
     for key, path in paths.items():
@@ -210,17 +237,21 @@ def audit(folder, unrealpak, write=False):
         else:
             check_portable(key, path, files, desktop)
         print(f'PASS {path.name} ({path.stat().st_size:,} bytes)')
-    lines = [f'{digest(p)}  {p.name}\n' for p in sorted(paths.values(), key=lambda p: p.name)]
+    records = {p.name: {'bytes': p.stat().st_size, 'sha256': digest(p)} for p in paths.values()}
+    sums = ''.join(records[n]['sha256']+'  '+n+'\n' for n in sorted(records)).encode('ascii')
+    records[SUMS] = {'bytes': len(sums), 'sha256': sha256(sums).hexdigest()}
     index = DOCS/'index.html'
     body = render_site(paths, index.read_text(encoding='utf-8'))
-    emit(folder/SUMS, ''.join(lines).encode('ascii'), write)
+    emit(folder/SUMS, sums, write)
+    emit(INVENTORY, (json.dumps(records, sort_keys=True, indent=2)+'\n').encode('ascii'), write)
+    published_files()
     emit(index, body.encode('utf-8'), write)
     print('PASS download sizes, links and SHA-256 manifest')
 
 
 if __name__ == '__main__':
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument('--write', action='store_true', help='Update docs/index.html and SHA256SUMS.txt')
+    parser.add_argument('--write', action='store_true', help='Update homepage sizes, the inventory and SHA256SUMS.txt')
     parser.add_argument('--downloads', default=DEST, type=Path)
     parser.add_argument('--unrealpak', type=Path,
                         default=Path('D:/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealPak.exe'))

@@ -1,4 +1,4 @@
-// SUNSKIM 2.0.0 | Linux x86-64, GTK 3 and the distribution's sandboxed WebKit.
+// SUNSKIM 2.0.1 | Linux x86-64, GTK 3 and the distribution's sandboxed WebKit.
 #include <dlfcn.h>
 #include <stdio.h>
 #include <glib/gstdio.h>

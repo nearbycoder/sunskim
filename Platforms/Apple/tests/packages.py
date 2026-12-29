@@ -75,7 +75,7 @@ def packages(site, out):
                         check(icon.mode == "RGB" and icon.size == (pixels, pixels), "Incorrect iOS icon")
             print(f"PASS {name}, all {len(hashes)} files and the original icon")
         app = tmp / "unpacked/SUNSKIM.app"
-        unpack(out / ARCHIVES["ios"], app)
+        check(unpack(out / ARCHIVES["ios"], app) == VERSION, "Signing version mismatch")
         check(plistlib.loads((app / "Info.plist").read_bytes())["CFBundleIdentifier"] == GAME_ID, "Wrong ID")
         for bad_path in ("Payload/SUNSKIM.app/../outside.txt", "Payload/SUNSKIM.app/embedded.mobileprovision",
                          "Payload/SUNSKIM.app/Site/../../invalid", "Payload/other.app/Sunskim"):

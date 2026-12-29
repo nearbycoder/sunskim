@@ -1,8 +1,31 @@
-# Static download mirror
+# Publishing SUNSKIM
 
-A release can use GitHub Releases for downloads or serve the packages alongside the game on a static host. The latter works with GitHub Pages' 100 MiB Git file limit. The full site, including the desktop downloads and both videos, is about 572 MB. The offline game cache still contains only the playable campaign.
+The public site serves five portable downloads and the SHA-256 list from GitHub Pages. The Windows Unreal ZIP and full-resolution gameplay video stay on the [2.0.0 release](https://github.com/nearbycoder/sunskim/releases/tag/v2.0.0). All six packages contain the full campaign. Downloads are outside the offline game cache.
 
-## Stage the site
+## Official site
+
+Put the five portable builds, unchanged Unreal ZIP and gameplay video in `Release/2.0.1/Downloads`. Run `python Platforms/release.py --write` from the root. Review the homepage, [file sizes and SHA-256 hashes](downloads.json), and the resulting `SHA256SUMS.txt`. Commit the source files including the updated inventory and site. Keep package binaries out of the main branch.
+
+[tree.py](tree.py) combines the committed site with six checked files using a temporary Git index. It prints a tree ID and leaves the checkout and branch refs alone. To publish a website-only change, fetch the current Pages branch and add `--reuse` to the tree command. It will recheck the remote files against the committed inventory.
+
+~~~powershell
+git fetch origin gh-pages
+if ($LASTEXITCODE) { throw 'Fetch failed' }
+$tree = python Platforms/Pages/tree.py
+if ($LASTEXITCODE -or $tree -notmatch '^[a-f0-9]{40}$') { throw 'Could not stage site' }
+$parent = git rev-parse origin/gh-pages
+$commit = git commit-tree $tree -p $parent -m 'Update SUNSKIM site'
+if ($LASTEXITCODE) { throw 'Could not create commit' }
+git push origin "$($commit):refs/heads/gh-pages"
+~~~
+
+After propagation, run `python Platforms/Pages/verify_public.py BuildLogs/PublishedCheck` in a new folder under BuildLogs. It verifies downloads against the inventory, checks live links and compares site files and all URLs in the service worker. Run `python Platforms/release.py --downloads BuildLogs/PublishedCheck/downloads` for the archive and campaign audit.
+
+## Self-contained mirror
+
+An alternative for a static host without GitHub Releases is to serve all six packages and the trailer on the site. Each Git object stays under 100 MiB. The full mirror is about 572 MB.
+
+### Stage the mirror
 
 Build and verify all packages and the trailer before staging a new directory. Use the paths from the [build guide](../../README.md). The following commands run at the project root.
 
@@ -19,9 +42,9 @@ The Windows Unreal ZIP exceeds the individual object limit. The script splits it
 The isolated test checks the progress UI, a cancelled download, a corrupted second part, a transient error on the third part, the file stream and the Blob. It compares both complete outputs with the original ZIP digest. File picker tests use a test double. The underlying archive can also be verified directly.
 
 ~~~powershell
-7z.exe t BuildLogs\StaticRelease\downloads\2.0.0\windows\Sunskim-2.0.0-Windows-UE5.9-x64.zip.001
+7z.exe t BuildLogs\StaticRelease\downloads\2.0.1\windows\Sunskim-2.0.0-Windows-UE5.9-x64.zip.001
 ~~~
 
-## Publish
+### Publish the mirror
 
-Deploy the **contents** of the staged directory to the static host. Include `.nojekyll`. On GitHub Pages, publish that tree as a child of the current `gh-pages` tip. Keep the binaries on the deployment branch. A plain copy of the repository's `docs` directory points at GitHub Releases and does not contain the mirror. Confirm that the browser game, service worker, all download parts and checksums are public before announcing the build.
+Deploy the **contents** of the staged directory to the static host. Include `.nojekyll`. On GitHub Pages, publish that tree as a child of the current `gh-pages` tip. Keep the binaries on the deployment branch. A plain copy of `docs` omits the downloadable files. Confirm that the browser game, service worker, all download parts and checksums are public before announcing the build.

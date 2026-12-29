@@ -67,6 +67,8 @@ def unpack(ipa: Path, app: Path):
     allowed = {"Info.plist", "Catalog.plist", "Sunskim", "Controller.js"}
     seen = set()
     with zipfile.ZipFile(ipa) as archive:
+        if sum(item.file_size for item in archive.infolist()) > 128*1024*1024:
+            raise ValueError("The uncompressed IPA exceeds the SUNSKIM 2.0 package size limit")
         for item in archive.infolist():
             rel = item.filename.removeprefix(prefix)
             if (not item.filename.startswith(prefix) or not stat.S_ISREG(item.external_attr >> 16)
@@ -84,10 +86,11 @@ def unpack(ipa: Path, app: Path):
     info = plistlib.loads((app / "Info.plist").read_bytes())
     if (info.get("CFBundleIdentifier") != "com.nearbycoder.sunskim"
             or info.get("CFBundleExecutable") != "Sunskim"
-            or info.get("CFBundleShortVersionString") != "2.0.0"
+            or info.get("CFBundleShortVersionString") not in ("2.0.0", "2.0.1")
             or info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]
             or not (app / "Site/play/index.html").is_file()):
-        raise ValueError("Expected the unsigned SUNSKIM 2.0.0 iPhone/iPad package")
+        raise ValueError("Expected an unsigned SUNSKIM 2.0 iPhone/iPad package")
+    return info["CFBundleShortVersionString"]
 
 
 def main():
@@ -97,20 +100,21 @@ def main():
     p.add_argument("--ios-identity", required=True, help="Apple Development identity in your Mac keychain")
     p.add_argument("--ios-id", default="com.nearbycoder.sunskim", help="ID covered by the profile")
     p.add_argument("--sha256", help="expected SHA-256 of the original download")
-    p.add_argument("--output", type=Path, default=Path("Sunskim-2.0.0-iOS-development.ipa"))
+    p.add_argument("--output", type=Path, help="Development IPA destination")
     args = p.parse_args()
     if sys.platform != "darwin":
         p.error("development signing requires a Mac")
     if args.sha256 and args.sha256.lower() != hashlib.sha256(args.ipa.read_bytes()).hexdigest():
         p.error("SHA-256 does not match the expected download")
-    output = args.output.resolve()
-    if output == args.ipa.resolve():
-        p.error("keep the original unsigned IPA separate")
-    output.parent.mkdir(exist_ok=True, parents=True)
-    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+    destination = args.output.resolve().parent if args.output else Path.cwd()
+    destination.mkdir(exist_ok=True, parents=True)
+    with tempfile.TemporaryDirectory(dir=destination) as tmp:
         work = Path(tmp)
         app = work / "Payload/SUNSKIM.app"
-        unpack(args.ipa, app)
+        version = unpack(args.ipa, app)
+        output = args.output.resolve() if args.output else destination / f"Sunskim-{version}-iOS-development.ipa"
+        if output.resolve() == args.ipa.resolve():
+            p.error("keep the original unsigned IPA separate")
         sign_development_ipa(work, app, args.profile, args.ios_identity, args.ios_id)
         signed = work / "signed.ipa"
         subprocess.run(["/usr/bin/ditto", "-c", "-k", "--norsrc", "--keepParent", app.parent, signed],

@@ -1,6 +1,6 @@
 """Check the anonymous GitHub Pages site and the matching GitHub Release.
 
-Use --only downloads before switching Pages, then --only site afterwards.
+After publishing, check the whole site or use --only downloads or --only site.
 All files go into an empty directory under BuildLogs. No account or token
 is needed. A complete check transfers about 590 MB.
 """
@@ -9,7 +9,6 @@ from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
 from pathlib import Path
-import re
 import sys
 from tempfile import NamedTemporaryFile
 from urllib.error import HTTPError
@@ -17,9 +16,9 @@ from urllib.parse import urljoin, urlsplit, quote
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from release import BASE, DOCS, FILES, ROOT, SUMS, VERSION, digest, require
+from release import (DOCS, FILES, ROOT, SUMS, SITE, NATIVE_VERSION, PAGE_FILES, RELEASE_FILES,
+                     asset_url, digest, published_files, require)
 
-SITE = 'https://nearbycoder.github.io/sunskim/'
 API = 'https://api.github.com/repos/nearbycoder/sunskim'
 HEADERS = {'User-Agent': 'SUNSKIM-public-release-test', 'Accept-Encoding': 'identity'}
 TYPES = {'.js': {'text/javascript', 'application/javascript'}, '.css': {'text/css'},
@@ -69,30 +68,30 @@ def api(path):
 def downloads(folder):
     repo = api('')
     require(repo['visibility'] == 'public' and not repo['private'] and repo['has_pages'], 'Repository visibility')
-    release = api('/releases/latest')
-    require(release['tag_name'] == 'v'+VERSION and not release['draft'] and not release['prerelease'],
-            'Latest public release is not v'+VERSION)
-    names = set(FILES.values()) | {SUMS}
+    expected = published_files()
+    release = api('/releases/tags/v'+NATIVE_VERSION)
+    require(release['tag_name'] == 'v'+NATIVE_VERSION and not release['draft'] and not release['prerelease'],
+            'Missing public native release')
     assets = {a['name']: a for a in release['assets']}
-    require(names == assets.keys() and len(release['assets']) == len(names), 'Unexpected download set')
     print('Public release', release['html_url'], flush=True)
-    for name, info in assets.items():
-        require(info['browser_download_url'] == BASE+name and info['state'] == 'uploaded', 'Missing '+name)
-        require(re.fullmatch(r'sha256:[0-9a-f]{64}', info['digest']), 'Missing SHA-256 for '+name)
-        require(0 < info['size'] <= 512*1024*1024, 'Unexpected size for '+name)
+    for name in RELEASE_FILES:
+        info = assets[name]
+        require(info['browser_download_url'] == asset_url(name) and info['state'] == 'uploaded', 'Missing '+name)
+        require(info['digest'] == 'sha256:'+expected[name]['sha256'] and info['size'] == expected[name]['bytes'],
+                'Released file differs from inventory '+name)
 
     def download(name):
-        info = assets[name]
-        count = fetch(BASE+name, folder/name, info['size'], info['digest'][7:])
-        print('PASS', name, count, 'bytes', info['digest'], flush=True)
+        info = expected[name]
+        count = fetch(asset_url(name), folder/name, info['bytes'], info['sha256'], site=name in PAGE_FILES)
+        print('PASS', name, count, 'bytes', info['sha256'], flush=True)
         return count
 
     total = download(SUMS)
-    expected = ''.join(assets[n]['digest'][7:]+'  '+n+'\n' for n in sorted(FILES.values()))
-    require((folder/SUMS).read_bytes() == expected.encode('ascii'), 'Published checksums differ from GitHub')
+    checksums = ''.join(expected[n]['sha256']+'  '+n+'\n' for n in sorted(FILES.values()))
+    require((folder/SUMS).read_bytes() == checksums.encode('ascii'), 'Published checksums differ from source')
     with ThreadPoolExecutor(max_workers=3) as pool:
         total += sum(pool.map(download, sorted(FILES.values())))
-    print('PASS', len(assets), 'public downloads,', total, 'bytes, all SHA-256 checks passed')
+    print('PASS', len(expected), 'public downloads,', total, 'bytes, all SHA-256 checks passed')
 
 
 def website(folder):
@@ -109,7 +108,7 @@ def website(folder):
     print('PASS', len(indexes)+len(others), 'Pages files,', total, 'bytes, identical to docs')
     page = (folder/'index.html').read_text('utf-8')
     for name in list(FILES.values())+[SUMS]:
-        require('href="'+BASE+name+'"' in page, 'Missing public link for '+name)
+        require('href="'+asset_url(name)+'"' in page, 'Missing public link for '+name)
     require('href="./play/"' in page and 'id="download"' in page, 'Missing player links')
     guide = (folder/'guide/index.html').read_text('utf-8')
     require('href="./guide/"' in page and 'href="./guide/?grade=46"' in page and 'id="file"' in guide,
@@ -117,13 +116,14 @@ def website(folder):
     # Check the URLs that visitors actually follow, including cache keys.
     for item, query in [('guide/index.html','grade=46'), ('guide/reader.js','v=201'),
                         ('guide/guide.css','v=201'), ('guide/guide.js','v=201'),
-                        ('site.css','v=201'), ('site.js','v=201')]:
+                        ('site.css','v=201'), ('site.js','v=201'),
+                        ('play/game.js','v=201'), ('play/game.css','v=200')]:
         url = SITE+item.removesuffix('index.html')+'?'+query
         expected = (folder/item).read_bytes()
         with urlopen(Request(url, headers=HEADERS), timeout=65) as r:
             require(r.status == 200 and r.url == url and r.read(len(expected)+1) == expected,
-                    'Wrong guide resource '+item)
-    print('PASS garage link and versioned field guide resources')
+                    'Wrong versioned resource '+item)
+    print('PASS garage link and versioned field guide and game resources')
     worker = (folder/'play/sw.js').read_text('utf-8')
     entries, _ = json.JSONDecoder().raw_decode(worker.split('const FILES=', 1)[1])
     require(len(entries) == len({n for n, _ in entries}) > 0, 'Bad service worker inventory')

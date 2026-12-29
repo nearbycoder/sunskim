@@ -1,7 +1,7 @@
 """Stage a GitHub Pages mirror with self-contained, verified downloads.
 
-Use the normal docs tree when GitHub Releases has the assets. This variant
-supports a static-only host with a 100 MiB object limit. It never changes
+For the official site, use tree.py. This alternative supports a static-only
+host with a 100 MiB object limit and no GitHub Releases. It never changes
 the game, the original downloads or the source website.
 """
 from argparse import ArgumentParser
@@ -13,12 +13,11 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from release import BASE, DEST, FILES, ROOT, DOCS, SUMS, VERSION, digest, render_site, require
+from release import (BASE, DEST, FILES, ROOT, DOCS, SUMS, SITE, PREFIX, NATIVE_VERSION,
+                     asset_url, digest, render_site, require)
 
 PART = 48*1024*1024
 LIMIT = 100*1024*1024
-PREFIX = f'downloads/{VERSION}/'
-REPO = 'https://github.com/nearbycoder/sunskim'
 
 
 def write(path, value):
@@ -50,7 +49,7 @@ def installer(src, directory, expected):
             part['name'], index, part['size']/1e6))
     body = read('manual.html')
     for token,value in {'@LINKS@':'\n'.join(links),'@COUNT@':str(len(links)), '@SIZE@':f'{pack["size"]/1e6:.1f}',
-                        '@VERSION@':VERSION, '@HASH@':expected,
+                        '@VERSION@':NATIVE_VERSION, '@HASH@':expected,
                         '@DIALOG@':read('transfer.html').replace('@MANUAL@','#files')}.items():
         body=body.replace(token,value)
     write(directory/'index.html',body)
@@ -71,18 +70,18 @@ def build(dest, downloads):
     out=dest/PREFIX
     out.mkdir(parents=True)
     copyfile(downloads/SUMS,out/SUMS)
-    page=original.replace(BASE+SUMS,'./'+PREFIX+SUMS)
-    page=page.replace(f'{REPO}/releases/tag/v{VERSION}',f'{REPO}/blob/v{VERSION}/ReleaseNotes.md')
+    page=original.replace(asset_url(SUMS),'./'+PREFIX+SUMS)
     for key,path in files.items():
         require(digest(path)==sums[path.name],f'Download hash mismatch {path.name}')
         if key=='unreal':
             installer(path,out/'windows',sums[path.name])
-            page=page.replace(BASE+path.name,'./'+PREFIX+'windows/')
+            page=page.replace(asset_url(path.name),'./'+PREFIX+'windows/')
         else:
             copyfile(path,out/path.name)
             require(digest(out/path.name)==sums[path.name], 'Copied asset mismatch')
-            page=page.replace(f'href="{BASE+path.name}"', f'href="./{PREFIX+path.name}" download')
-    require(BASE not in page, 'A release link is missing from the mirror')
+            extra = ' download' if key == 'trailer' else ''
+            page=page.replace(f'href="{asset_url(path.name)}"', f'href="./{PREFIX+path.name}"'+extra)
+    require(BASE not in page and SITE+PREFIX not in page, 'A release link is missing from the mirror')
     footer=read('transfer.html').replace('@MANUAL@','./'+PREFIX+'windows/#files')
     tags=f'  <link rel="stylesheet" href="./{PREFIX}windows/transfer.css">\n'
     tags+=f'  <script src="./{PREFIX}windows/download.js" defer></script>\n'

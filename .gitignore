@@ -23,6 +23,7 @@ node_modules/
 *.tmp
 *.sun
 *.sun.previous
+*.sunskim
 *.pdb
 Thumbs.db
 .DS_Store

@@ -7,6 +7,7 @@ import argparse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import mimetypes
 import os
+import re
 import secrets
 from pathlib import Path
 import subprocess
@@ -19,12 +20,26 @@ from urllib.parse import urlsplit
 HERE = Path(__file__).resolve().parent
 
 
-def exercise(shell, root, transfer=None, returned=None):
+def release_id(root):
+    body = (root/'play/sw.js').read_text('utf-8')
+    return re.search(r"const BUILD_ID='([a-f0-9]{20})';", body)[1]
+
+
+def exercise(shell, root, transfer=None, returned=None, previous=None):
     root = root.resolve(strict=True)
     installed = Event()
     fallback = []
     fixture = (HERE / 'offline-play.html').read_bytes()
     endpoint = '/save-' + secrets.token_hex(24)
+    update = Event()
+    interrupt = Event()
+    failed_assets = []
+    if previous:
+        previous = previous.resolve(strict=True)
+        ids = (release_id(previous), release_id(root))
+        if ids[0] == ids[1]:
+            raise ValueError('Expected two different campaign workers')
+        fixture = fixture.replace(b'const builds=null', ("const builds=['%s','%s']" % ids).encode('ascii'))
     saved = None
     outbound = []
     if transfer:
@@ -46,7 +61,12 @@ def exercise(shell, root, transfer=None, returned=None):
             self.send_header('Cache-Control', 'no-store')
             self.end_headers()
             if data:
-                self.wfile.write(data)
+                try:
+                    self.wfile.write(data)
+                except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                    # A rejected worker can cancel its remaining parallel fetches.
+                    if not (previous and failed_assets):
+                        raise
 
         def do_POST(self):
             if self.path == endpoint and saved:
@@ -54,6 +74,13 @@ def exercise(shell, root, transfer=None, returned=None):
                 if outbound or not 0 < size <= 4194304:
                     return self.reply(400)
                 outbound.append(self.rfile.read(size))
+                return self.reply(204)
+            if previous and self.path == '/stage-update':
+                interrupt.set()
+                update.set()
+                return self.reply(204)
+            if previous and self.path == '/repair-update' and failed_assets:
+                interrupt.clear()
                 return self.reply(204)
             if self.path == '/deny-all-game-requests':
                 installed.set()
@@ -72,10 +99,14 @@ def exercise(shell, root, transfer=None, returned=None):
             if installed.is_set():
                 fallback.append(path)
                 return self.reply(503)
-            file = (root / path[len('/sunskim/'):]).resolve()
+            if interrupt.is_set() and path == '/sunskim/play/game.js':
+                failed_assets.append(path)
+                return self.reply(200, 'text/javascript', b'// truncated fixture')
+            current = previous if previous and not update.is_set() else root
+            file = (current / path[len('/sunskim/'):]).resolve()
             if file.is_dir():
                 file = file / 'index.html'
-            if not file.is_relative_to(root) or not file.is_file():
+            if not file.is_relative_to(current) or not file.is_file():
                 return self.reply(404)
             kind = {'.js':'text/javascript','.webmanifest':'application/manifest+json',
                     '.html':'text/html; charset=utf-8','.woff2':'font/woff2'}.get(file.suffix)
@@ -109,6 +140,8 @@ def exercise(shell, root, transfer=None, returned=None):
                             if 'SUNTEST PASS' in result:
                                 if not installed.is_set() or any(n!='/sunskim/play/sw.js' for n in fallback):
                                     raise RuntimeError('Worker did not serve content: '+str(fallback))
+                                if previous and (interrupt.is_set() or not failed_assets):
+                                    raise RuntimeError('Incomplete upgrade test')
                                 if saved:
                                     if len(outbound) != 1:
                                         raise RuntimeError('Missing campaign export')
@@ -134,9 +167,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('shell', type=Path, help='Path to chrome-headless-shell')
     parser.add_argument('--docs', type=Path, default=HERE.parents[1] / 'docs')
+    parser.add_argument('--previous', type=Path, help='Test an old site upgrading to --docs with a failed first attempt')
     parser.add_argument('--transfer', type=Path, help='Optional disposable solo test save, on foot with an empty tank')
     parser.add_argument('--returned', type=Path, help='New file to receive the resumed browser campaign')
     args = parser.parse_args()
     if args.returned and not args.transfer:
         parser.error('--returned requires --transfer')
-    exercise(args.shell.resolve(strict=True), args.docs, args.transfer, args.returned)
+    exercise(args.shell.resolve(strict=True), args.docs, args.transfer, args.returned, args.previous)

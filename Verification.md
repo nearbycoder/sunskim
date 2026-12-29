@@ -1,4 +1,4 @@
-# SUNSKIM 2.0.0 verification
+# SUNSKIM 2.0 verification
 
 [Machine-readable results](QA/Evidence/Results.json) · [Unreal checkpoints](QA/Evidence/UnrealGrades.csv) · [Browser checkpoints](QA/Evidence/BrowserGrades.csv) · [Release files](https://nearbycoder.github.io/sunskim/#download)
 
@@ -25,7 +25,7 @@ The geometric surface is 30 times that of the original 54 m radius moon. Each en
 
 The packaged Development game passed [154 checks](QA/Evidence/ControlsQA.txt) on each of [seven layouts](QA/Evidence/Layouts.csv). All 392 captured PNGs had the expected sizes. The six-second movement route at 30, 60, 120 and 144 Hz finished within 0.463 cm of the 30 Hz reference. All six survey circuits were completed on foot and in every vehicle in each engine. The tests verified ordered gates, warp resets, local records and no bonus shipments from marking a circuit.
 
-The input checks used synthetic signals. They covered analog movement, triggers, controller button prompts, mouse look, simultaneous touch actions, handedness, drift rejection, control switching and focus loss. [The browser tests](Web/test) passed 31 tests with 9,207 assertions. The release page was checked at widths of 320, 390, 768, 1,024, 1,440 and 1,920 pixels. The 3D equipment viewer loaded all 14 tools and vehicles and 12 finishes in a disposable WebGL 2 test profile.
+The input checks used synthetic signals. They covered analog movement, triggers, controller button prompts, mouse look, simultaneous touch actions, handedness, drift rejection, control switching and focus loss. [The browser tests](Web/test) passed 36 tests with 10,403 assertions for 2.0.1. The release page and [field guide](https://nearbycoder.github.io/sunskim/guide/) each passed 11 layout widths. The guide loaded all 73 grade states, previewed both save formats, rejected damaged files and cleared the previews. The 3D equipment viewer loaded all 14 tools and vehicles and 12 finishes in a disposable WebGL 2 test profile.
 
 | Captures | More examples |
 | --- | --- |
@@ -47,16 +47,19 @@ No frame in these two runs exceeded 16.67 ms. Other GPUs, mobile devices and sof
 
 - The [IndexedDB test](QA/Evidence/IndexedDB.json) ran the freight pilot through the real database in an isolated Headless Shell profile. It completed 2,778 saves, reopened 55 loads in transit, checked 12 independent resumes against the portable save and reloaded the page at 100%. [Samples](QA/Evidence/IndexedDBSamples.csv) record both simulated and wall-clock time. This accelerated run reuses the same freight seed as one of the twelve browser simulations.
 - The [offline test](Web/test/offline-play.py) installed the 86-file cache from the minified website game, made a delivery and denied further requests to the game origin. On reload, the same credits, six route menus, touch controls, sweeping and a partial audio-file request worked from cache. The game rejected a truncated file and retained the current campaign after a cancelled import.
+- The offline test also upgraded from 2.0.0 to 2.0.1. It deliberately returned an incomplete JavaScript file during installation. The old game stayed active. A second installation waited for the open game to close. The test cut off the network and restored the same credits with the new cache, then swept and exported a save.
 - [Crew tests](QA/Evidence/Crew.txt) used loopback on one machine. Unreal checked 16 separate processes, a late join, shared freight, personal paint, unexpected host loss, cargo recovery on departure and a synchronized finale. Browser WebRTC covered 3 and 16 pilots, a 3,122,791-byte late join, 5,168 live changes and recovery of all 15 guest solo campaigns. These tests do not establish reliability on a congested Wi-Fi network.
 - The game handles an interrupted database write, an older valid checkpoint, and a second tab trying to overwrite a newer save. The 1.0 save slot remains separate. [Version 1 results](https://github.com/nearbycoder/sunskim/blob/v1.0.0/Verification.md) document that release.
 
 ## Shipping packages
 
+The Windows Unreal build and gameplay video are version 2.0.0. The five portable downloads are version 2.0.1. The [inventory](Platforms/Pages/downloads.json) records exact sizes and SHA-256 hashes. The [public audit](Platforms/Pages/verify_public.py) downloads the site and packages without sign-in.
+
 | Download | Checks performed |
 | --- | --- |
 | Windows Unreal | All 27 files matched their counterparts in the staging folder. Verified the ZIP and extracted the PAK with UnrealPak. All 105 MediaData assets matched the source. The [Shipping launcher](QA/Evidence/Shipping.webp) ran from the extracted ZIP in DirectX 12 at 1920 × 1080 and 900 × 1600 and DirectX 11 at 1600 × 900. Each run checked title, sweep, sale and travel with a separate user directory and no player save. All three checks also passed after extraction to a second path containing spaces. |
 | Windows and Linux portable | Both release executables verified their own embedded assets and routing. Separate diagnostic builds with the same campaign played a shift, delivered dust, visited the garage, marked a circuit and recovered the balance in WebView2 and WebKitGTK 2.52.6. See [desktop verification](Platforms/Desktop/README.md#verification-and-limits). |
-| Android | Signed APK v2 and v3, no Android permissions. In an offline Android 13 emulator the release APK passed touch, physical freight, cold restart, portrait import, Xbox input and a browser round trip. [Details and limitations](Platforms/Android/VALIDATION.md) · [Hopper](QA/Evidence/LaunchBuild02.webp) · [Imported shift](QA/Evidence/LaunchMobileBack.webp) · [Xbox guide](QA/Evidence/LaunchXbox.webp) |
+| Android | Signed APK v2 and v3, no Android permissions. In an offline Android 13 emulator the 2.0.0 APK passed touch, physical freight, cold restart, portrait import, Xbox input and a browser round trip. [Details and limitations](Platforms/Android/VALIDATION.md) · [Hopper](QA/Evidence/LaunchBuild02.webp) · [Imported shift](QA/Evidence/LaunchMobileBack.webp) · [Xbox guide](QA/Evidence/LaunchXbox.webp) |
 | macOS and iOS | Cross-built on Windows. Checked Mach-O slices, deployment targets, local resources, signatures or unsigned status, controller mapping, URL handling, signing-profile constraints and rejection of modified archives. The Mac app is ad hoc signed and unnotarized. The unsigned iOS IPA requires personal signing. No Apple runtime or device test was performed. See [Apple instructions](Platforms/Apple/README.md). |
 
 All five portable downloads contain the same 82 campaign files as the staged game. The two desktop launchers add a local-only content security policy. The [release audit](Platforms/release.py) reconstructs both payloads, compares embedded bytes, checks the Unreal media, inspects both gameplay videos and verifies the sizes, links and SHA-256 manifest.

@@ -324,8 +324,8 @@ def main():
     linux = Linux(args.wsl)
     ms_notices = prepare_sdks(linux)
     elf, pe = build_linux(linux), build_windows()
-    linux_file = package("Sunskim-2.0.0-Linux-x86_64", elf, notices, False)
-    windows_file = package("Sunskim-2.0.0-Windows-x64", pe, {**notices, **ms_notices}, True)
+    linux_file = package("Sunskim-2.0.1-Linux-x86_64", elf, notices, False)
+    windows_file = package("Sunskim-2.0.1-Windows-x64", pe, {**notices, **ms_notices}, True)
     for platform, report in [
         ("Linux", linux("./Sunskim", "--verify", cwd=CHECK, capture=True)),
         ("Windows", run([CHECK / "Sunskim.exe", "--verify"], cwd=CHECK, capture=True)),

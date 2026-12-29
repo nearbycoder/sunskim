@@ -43,6 +43,44 @@ async function load(offline) {
   assert(text('begin-label')===(offline?'Continue shift':'Start shift'),'Wrong campaign prompt '+text('begin-label'));
 }
 const transferURL=null;
+const builds=null;
+async function upgrade(cacheName,cargo) {
+  const [oldName,newName]=builds.map(v=>'sunskim-vesper-'+v);
+  assert(cacheName===oldName,'Incorrect prior worker');
+  const url=new URL('/sunskim/play/',location.href);
+  const registration=await navigator.serviceWorker.getRegistration(url);
+  const first=registration.active;
+  assert(first?.state==='activated','Missing active worker');
+  const before=await (await win().fetch('./game.js')).text();
+  const started=await fetch('/stage-update',{method:'POST'});
+  assert(started.ok,'Failed to stage test build');
+  async function install() {
+    const found=new Promise(resolve=>registration.addEventListener('updatefound',
+      ()=>resolve(registration.installing),{once:true}));
+    await registration.update();
+    const next=await found;
+    await until(()=>['redundant','installed'].includes(next.state),'worker settling',60000);
+    return next;
+  }
+  const broken=await install();
+  assert(broken.state==='redundant'&&registration.active===first,'Invalid patch replaced the active shift');
+  assert(!await caches.has(newName)&&await caches.has(oldName),'Wrong cache after interrupted install');
+  assert((await (await win().fetch('./game.js')).text())===before,'Interrupted install changed the client');
+  assert((await fetch('/repair-update',{method:'POST'})).ok,'No truncated asset requested');
+  const next=await install();
+  assert(next.state==='installed'&&registration.waiting===next&&registration.active===first,'Update took over too early');
+  assert(await caches.has(newName)&&await caches.has(oldName),'Expected both caches while waiting');
+  assert((await (await win().fetch('./game.js')).text())===before,'Waiting update affected current game');
+  assert(screenIs('pause')&&number('credits')===cargo,'Lost the current shift during update');
+  // The fixture lives outside /play/. Leave the scope so normal worker activation can finish.
+  player.src='about:blank';
+  await until(()=>next.state==='activated'&&registration.active===next,'update after leaving scope',30000);
+  assert(!await caches.has(oldName)&&await caches.has(newName),'Superseded cache still present');
+  const nextCache=await caches.open(newName);
+  const game=await nextCache.match(new URL('game.js',url));
+  assert(game&&(await game.text())!==before,'Missing updated game');
+  console.log('SUNTEST CHECKPOINT upgrade | '+oldName+' to '+newName+' | corrupt install rolled back, then activated on exit');
+}
 async function exportFile() {
   let result;
   function trap(event) {
@@ -146,9 +184,12 @@ async function run() {
   click('[data-act="save"]');
   await until(()=>text('toast').includes('saved'),'journal commit');
   console.log('SUNTEST CHECKPOINT first load and sale '+cargo+' | cache '+files);
+  if(builds) await upgrade(keys[0],cargo);
   const offline=await fetch('/deny-all-game-requests',{method:'POST'});
   assert(offline.ok,'Offline mode unavailable');
   await load(true);
+  const live=(await caches.keys()).filter(k=>k.startsWith('sunskim-vesper-'));
+  assert(live.length===1&&live[0]===(builds?'sunskim-vesper-'+builds[1]:keys[0]),'Wrong offline build');
   click('.start');
   await until(()=>screenIs('game')&&number('credits')===cargo,'restoring credits');
   press('KeyM');
@@ -170,7 +211,7 @@ async function run() {
   click('#back');
   assert(screenIs('game'),'Offline resume');
   await resumeOnWeb();
-  console.log('SUNTEST PASS offline production | '+keys[0]+' | '+files+' files | reload, '+cargo+' credits, six survey routes, offline sweep and range read');
+  console.log('SUNTEST PASS offline production | '+live[0]+' | '+files+' files | reload, '+cargo+' credits, six survey routes, offline sweep and range read');
 }
 run().catch(e=>console.error('SUNTEST FAIL '+e.message+' '+(e.stack||'').replaceAll('\n',' ').slice(0,280)));
 </script>

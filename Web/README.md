@@ -59,6 +59,8 @@ python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs
 python Web/test/endurance.py /path/to/chrome-headless-shell BuildLogs/quick.json --fast
 ~~~
 
+To test a version change, add `--previous path/to/older/docs` to the offline command. Use a previous release with a different game bundle and worker. The fixture makes a delivery, interrupts the update with a damaged file, verifies recovery and installs the intact release. It closes the old game, takes the server offline and continues from the saved balance.
+
 The offline test also verifies cancellation and invalid imports. For a device round trip pass `--transfer example.sunskim --returned updated.sunskim` to [offline-play.py](test/offline-play.py). Use a disposable test save on foot, with an empty tank, no active shipments and fresh dust to the right. The harness loads that file, sweeps another strip and writes the return file to a new path.
 
 [The IndexedDB endurance test](test/endurance.py) runs the same freight pilot with a real browser database. It reopens the database during conveyor shipments, checks exported saves every six grades and fully reloads the page after completion. Omit `--fast` for a wall-clock run of about 9½ hours. Supply a new filename each time. This fixture exercises the simulation and persistence without rendering frames.
@@ -97,16 +99,6 @@ python Platforms/prepare.py
 
 ## Publication
 
-For a site that uses GitHub Releases, confirm the binaries and checksum file are public. Then publish the committed `docs` tree to `gh-pages` with PowerShell. This fast-forwards the site branch without switching the checkout.
+The [Pages deployment guide](../Platforms/Pages/README.md) covers both the public site and a fully static mirror. Use `Platforms/Pages/tree.py` to combine the committed website with the current portable downloads and SHA-256 list. Publishing only `HEAD:docs` would remove those six files.
 
-If the site itself serves the binaries, follow the [static mirror instructions](../Platforms/Pages/README.md) instead. Publishing only `docs` would remove those downloads.
-
-~~~powershell
-git fetch origin gh-pages
-$tree = git rev-parse HEAD:docs
-$parent = git rev-parse origin/gh-pages
-$commit = git commit-tree $tree -p $parent -m 'Update SUNSKIM site'
-git push origin "$($commit):refs/heads/gh-pages"
-~~~
-
-Verify the published page, game, cache manifest and downloads without account cookies. The service worker checks each content digest, so a partially propagated update may need a reload after the site cache refreshes.
+Verify the published game, cache manifest and downloads without account cookies using `python Platforms/Pages/verify_public.py BuildLogs/PublishedCheck`. Supply a fresh directory for each run. The service worker checks each content digest, so a partially propagated update may need a reload after the site cache refreshes.

@@ -1,4 +1,4 @@
-SUNSKIM 2.0.0
+SUNSKIM 2.0.1
 Offline campaign for Linux x86-64
 
 Extract the whole archive and run ./Sunskim from the extracted folder.

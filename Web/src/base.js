@@ -53,8 +53,9 @@ export class Outpost {
     model(this.flame,barrel(.32,.026,2.7,16),mint,0,0,-1.15);
     model(this.flame,barrel(.39,.1,1.5,16),tint(0xfff9ce,false),0,0,-.54);
     this.launchLight=new T.PointLight(0x75ffdc,0,7);
-    this.courier.add(this.launchLight);
-    this.launchLight.position.z=-.57;
+    // Keep the light count stable as depots cross the horizon. Changing
+    // Three's light list recompiles the visible surface and fleet shaders.
+    scene.add(this.launchLight);
   }
   update(s,t,dt) {
     this.yard.update(s,t,dt);
@@ -87,6 +88,8 @@ export class Outpost {
     this.courier.rotation.z=flight?-channel(1)-boost*boost*.29:0;
     this.flame.visible=flight&&elapsed>.075;
     this.flame.scale.z=Math.min(1,elapsed*3)*(.93+.11*Math.sin(t*69));
-    this.launchLight.intensity=this.flame.visible?22:0;
+    const lit=this.plinth.visible&&this.flame.visible;
+    this.launchLight.intensity=lit?22:0;
+    if(lit) this.courier.localToWorld(this.launchLight.position.set(0,0,-.57));
   }
 }
