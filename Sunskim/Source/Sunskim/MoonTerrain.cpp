@@ -4,7 +4,7 @@ namespace Sun
 {
 namespace
 {
-const FVector Axis[]={FVector(0,0,1),FVector(1,0,0),FVector(0,1,0),FVector(-1,0,0),FVector(0,-1,0),FVector(0,0,-1)};
+const FVector ChartAxis[]={FVector(0,0,1),FVector(1,0,0),FVector(0,1,0),FVector(-1,0,0),FVector(0,-1,0),FVector(0,0,-1)};
 const FVector Across[]={FVector(1,0,0),FVector(0,1,0),FVector(-1,0,0),FVector(0,-1,0),FVector(1,0,0),FVector(1,0,0)};
 inline double Ramp(double x) { x=FMath::Clamp(x,0.,1.); return x*x*(3.-2.*x); }
 
@@ -32,19 +32,19 @@ struct FCraterField
 }
 FVector FaceDir(int Face, double U,double V)
 {
-    FVector A=Axis[Face], B=Across[Face], C=A^B;
+    FVector A=ChartAxis[Face], B=Across[Face], C=A^B;
     return (A + B*FMath::Tan(HalfPi*(U-.5)) + C*FMath::Tan(HalfPi*(V-.5))).GetSafeNormal();
 }
 FVector2D UV(int Face,const FVector& Dir)
 {
-    double Z=Axis[Face]|Dir;
-    return FVector2D(.5+FMath::Atan2(Dir|Across[Face],Z)/HalfPi,.5+FMath::Atan2(Dir|(Axis[Face]^Across[Face]),Z)/HalfPi);
+    double Z=ChartAxis[Face]|Dir;
+    return FVector2D(.5+FMath::Atan2(Dir|Across[Face],Z)/HalfPi,.5+FMath::Atan2(Dir|(ChartAxis[Face]^Across[Face]),Z)/HalfPi);
 }
 int FaceAt(const FVector& P)
 {
     int Result=0;
     double Max=-2.;
-    for(int i=0;i<6;++i) { double d=Axis[i]|P; if(d>Max){ Max=d; Result=i; } }
+    for(int i=0;i<6;++i) { double d=ChartAxis[i]|P; if(d>Max){ Max=d; Result=i; } }
     return Result;
 }
 
@@ -98,7 +98,7 @@ void FOrbit::AddBlock(FPlace Block)
     const int Span=FMath::CeilToInt(1.4*Margin*CollisionBins)+1;
     for(int F=0;F<Sectors;++F)
     {
-        if((Axis[F]|Block.N)<.44) continue;
+        if((ChartAxis[F]|Block.N)<.44) continue;
         const auto C=UV(F,Block.N)*CollisionBins;
         const int X1=FMath::Min(CollisionBins-1,int(C.X)+Span);
         const int Y1=FMath::Min(CollisionBins-1,int(C.Y)+Span);

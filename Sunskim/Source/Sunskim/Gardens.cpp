@@ -11,8 +11,8 @@ namespace
 {
 const FVector AxisHigh(0,0,1), AxisEast(1,0,0), AxisNorth(0,1,0);
 const FColor Cream(255,235,193,86), Ceramic(245,241,221,87), Rubber(20,31,55,136);
-const FColor Brass(247,159,49,54), Edge(232,81,29,75), Steel(64,102,120,67);
-const FColor Glass(19,63,98,34), Glow(75,248,229,226), Lamp(255,193,64,229);
+const FColor Brass(247,159,49,54), GardenEdge(232,81,29,75), Steel(64,102,120,67);
+const FColor Glass(19,63,98,34), GardenGlow(75,248,229,226), Lamp(255,193,64,229);
 const FColor Hue[]={Cream,FColor(254,116,42,95),FColor(28,190,173,61),FColor(76,114,222,49),FColor(224,64,93,73),FColor(106,74,175,67)};
 FVector Polar(double A) { return AxisEast*FMath::Cos(A)+AxisNorth*FMath::Sin(A); }
 void Halo(FSunGeo& G,FVector Center,FVector Up,double R,double Width,FColor C,int Seg=56)
@@ -61,14 +61,14 @@ void Foundation(FSunGeo& G,int Sector)
     Deck(39,54,148,148,Steel);Deck(54,66,152,144,Hue[Sector]);
     Deck(66,112,131,101,Rubber);Deck(102,119,109,109,Brass);
     Deck(119,195,103,86,Ceramic);Deck(195,224,92,91,Steel);
-    Deck(224,238,95,88,Rubber);Deck(237,250,83,79,Glow);
+    Deck(224,238,95,88,Rubber);Deck(237,250,83,79,GardenGlow);
     Deck(250,273,91,70,Hue[Sector]);Deck(273,324,44,39,Steel);
     Deck(310,334,52,45,Cream);
     for(int j=0;j<12;++j)
     {
         const FVector D=Polar(UE_TWO_PI*j/12);
         G.Tube(D*133.+AxisHigh*68.,D*108.+AxisHigh*102.,6,6,Ceramic,6);
-        G.Tube(D*106.+AxisHigh*130.,D*93.+AxisHigh*180.,5,5,(j%3)?Steel:Glow,6);
+        G.Tube(D*106.+AxisHigh*130.,D*93.+AxisHigh*180.,5,5,(j%3)?Steel:GardenGlow,6);
         G.Tube(D*91.+AxisHigh*202.,D*91.+AxisHigh*216.,8,8,(j%2)?Hue[Sector]:Cream,7);
         if(j%3) continue;
         G.Tube(D*145.+AxisHigh*28.,D*76.+AxisHigh*245.,11,8,Rubber);
@@ -79,7 +79,7 @@ void Foundation(FSunGeo& G,int Sector)
 void Furnace(FSunGeo& G)
 {
     G.Tube(AxisHigh*318.,AxisHigh*390.,45,129,Rubber,24);
-    G.Tube(AxisHigh*384.,AxisHigh*410.,143,145,Edge,48);
+    G.Tube(AxisHigh*384.,AxisHigh*410.,143,145,GardenEdge,48);
     G.Tube(AxisHigh*410.,AxisHigh*436.,144,159,Brass,48);
     const FVector C=AxisHigh*676.;
     G.Gem(C,AxisHigh,157.,260.,FColor(255,88,29,211));
@@ -105,7 +105,7 @@ void Furnace(FSunGeo& G)
 void Spindle(FSunGeo& G)
 {
     G.Tube(AxisHigh*325.,AxisHigh*1040.,28,17,Steel,22);
-    G.Tube(AxisHigh*372.,AxisHigh*998.,32,19,Glow,24);
+    G.Tube(AxisHigh*372.,AxisHigh*998.,32,19,GardenGlow,24);
     for(int j=0;j<3;++j)
     {
         FVector A=FVector::ZeroVector,B=A,C=A;
@@ -124,7 +124,7 @@ void Spindle(FSunGeo& G)
                 Enclosure(G,B,C,Outer,Ridge,i%9==0?Steel:Glass);
                 G.Tube(A,Inner,5,5,Brass,6,false);
                 G.Tube(C,Outer,6,6,Cream,6,false);
-                G.Tube(B,Ridge,3,3,Glow,5,false);
+                G.Tube(B,Ridge,3,3,GardenGlow,5,false);
             }
             A=Inner;B=Ridge;C=Outer;
         }
@@ -132,7 +132,7 @@ void Spindle(FSunGeo& G)
     for(double H:{347.,1013.})
     {
         G.Tube(AxisHigh*(H-18.),AxisHigh*(H+18.),66,64,Hue[2],32);
-        Halo(G,AxisHigh*H,AxisHigh,63,5,Glow);
+        Halo(G,AxisHigh*H,AxisHigh,63,5,GardenGlow);
     }
     OrbShell(G,AxisHigh*1042.,38.,Brass,1.3);
     G.Tube(AxisHigh*1085.,AxisHigh*1122.,7,5,Rubber);
@@ -152,7 +152,7 @@ void Orrery(FSunGeo& G)
         FVector N=Axis[i].GetSafeNormal(),U=ForwardAt(N),V=N^U;
         double R=303-i*57.;
         Halo(G,Core,N,R,10-i*1.5,i==0?Brass:i==1?Ceramic:Hue[3],72);
-        Halo(G,Core,N,R-15,3,Glow,72);
+        Halo(G,Core,N,R-15,3,GardenGlow,72);
         FVector Planet=Core+((i==1)?V:-V)*R;
         OrbShell(G,Planet,45-i*6.,i==0?Hue[3]:i==1?Hue[1]:Cream);
         Halo(G,Planet,N,48-i*6.,4,Cream);
@@ -176,7 +176,7 @@ void Blossom(FSunGeo& G)
     G.Tube(Head,Head+D*122,118,107,Hue[4],40);
     G.Tube(Head+D*121,Head+D*139,103,91,Brass,40);
     G.Tube(Head+D*137,Head+D*147,87,78,Glass,40);
-    Halo(G,Head+D*148,D,69.,8,Glow);
+    Halo(G,Head+D*148,D,69.,8,GardenGlow);
     OrbShell(G,Head+D*149,48.,Lamp);
     for(int i=0;i<12;++i)
     {
@@ -193,7 +193,7 @@ void Blossom(FSunGeo& G)
             if(j)
             {
                 Enclosure(G,LastL,LastC,C,L,j%4?Hue[4]:Brass);
-                Enclosure(G,LastC,LastR,B,C,j%4?FColor(145,44,81,64):Edge);
+                Enclosure(G,LastC,LastR,B,C,j%4?FColor(145,44,81,64):GardenEdge);
                 G.Tube(LastL,L,5,5,Cream,6,false);
                 G.Tube(LastR,B,5,5,Cream,6,false);
                 G.Tube(LastC,C,5,4,j==13?Lamp:Steel,6,false);
@@ -216,13 +216,13 @@ void Canopy(FSunGeo& G)
         {
             double S=j/9.;
             FVector Knot=AxisHigh*(311.+S*(H-311.))+D*(27.+(Spread-27.)*S*S*(3.-2.*S));
-            G.Tube(Stem,Knot,14,14,j%4==0?Glow:Steel,10,false);
+            G.Tube(Stem,Knot,14,14,j%4==0?GardenGlow:Steel,10,false);
             if(j%4==0) OrbShell(G,Knot,18,Cream,.64);
             Stem=Knot;
         }
         OrbShell(G,Crown,R,Hue[5],.53);
         G.Tube(Crown-AxisHigh*(R*.22),Crown,R*1.08,R,Glass,32);
-        Halo(G,Crown-AxisHigh*(R*.17),AxisHigh,R*1.06,5,Glow,36);
+        Halo(G,Crown-AxisHigh*(R*.17),AxisHigh,R*1.06,5,GardenGlow,36);
         Halo(G,Crown+AxisHigh*(R*.128),AxisHigh,R*.961,4,Cream,36);
         for(int j=0;j<9;++j)
         {
@@ -230,9 +230,9 @@ void Canopy(FSunGeo& G)
             FVector P=Crown+S*(R*.83)-AxisHigh*(R*.18);
             FVector Bulb=P-AxisHigh*(R*(.37+(j%3)*.24));
             G.Tube(P,Bulb,3.4,2.6,Ceramic,6,false);
-            G.Gem(Bulb,AxisHigh,8,18,j%2?Glow:Lamp);
+            G.Gem(Bulb,AxisHigh,8,18,j%2?GardenGlow:Lamp);
         }
-        OrbShell(G,Crown+AxisHigh*(R*.49),19.,Glow,1.5);
+        OrbShell(G,Crown+AxisHigh*(R*.49),19.,GardenGlow,1.5);
     }
 }
 #if WITH_EDITOR
