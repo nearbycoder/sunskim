@@ -149,6 +149,7 @@ function chooseKit(name,button) {
   selected[name]=kit.img;
   for(const item of list.children) item.setAttribute('aria-pressed',String(item===button));
   $('#kit-name').textContent=kit.name;
+  $('#kit-guide').href='./guide/?grade='+kit.grade;
   $('#kit-text').textContent=kit.copy;
   $('#kit-grade').textContent=kit.grade?'Grade '+kit.grade:'Starting equipment';
   $('#kit-span').textContent=kit.span;

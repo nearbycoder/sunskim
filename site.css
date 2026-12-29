@@ -496,3 +496,7 @@ dialog .arrows,dialog p{display:flex;align-items:center;justify-content:space-be
   #palette{grid-template-columns:repeat(12,1fr);gap:.55vw}
   #palette button{width:clamp(27px,4.1vw,43px)}
 }
+
+.field-guide{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 25px;border-top:1px solid var(--line);margin-top:26px;padding-top:20px;font-size:17px;color:var(--muted)}
+.field-guide a{padding-block:6px}
+@media(max-width:740px){.field-guide{font-size:16px;gap:6px;margin-top:20px;padding-top:16px}}

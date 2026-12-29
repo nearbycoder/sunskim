@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070f22">
+  <meta name="description" content="Plan a SUNSKIM shift on Vesper. Find all 72 blueprints, compare equipment and tuning, and check which sun cores you still need.">
+  <title>Field guide — SUNSKIM</title>
+  <link rel="canonical" href="https://nearbycoder.github.io/sunskim/guide/">
+  <link rel="icon" href="../assets/favicon.png">
+  <link rel="preload" href="../assets/Barlow-BlackItalic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../site.css?v=201">
+  <link rel="stylesheet" href="./guide.css?v=201">
+  <script src="./guide.js?v=201" defer></script>
+</head>
+<body>
+  <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="go" viewBox="0 0 24 24"><path d="M3 12h18m-8-8 8 8-8 8"/></symbol>
+    <symbol id="magnify" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 18V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v2M3 19l3-8h16l-3 9H4a1 1 0 0 1-1-1Z"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+    <symbol id="shine" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 0Q14 10 24 12 14 14 12 24 10 14 0 12 10 10 12 0"/></symbol>
+    <symbol id="launch" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4a1.5 1.5 0 0 1 2.3-1.3l14 8a1.5 1.5 0 0 1 0 2.6l-14 8A1.5 1.5 0 0 1 5 20z"/></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to the field guide</a>
+  <header class="wrap">
+    <a class="brand" href="../" aria-label="Sunskim home"><img src="../assets/emblem.png" alt="">SUNSKIM</a>
+    <h1>Field guide</h1>
+    <div class="jump"><a href="#tuning">Workshop</a><a href="#survey">Worksites</a><a href="../#controls">Controls</a></div>
+    <a class="cta primary" href="../play/"><svg><use href="#launch"/></svg>Play<span> in browser</span></a>
+  </header>
+  <main id="main">
+    <noscript>
+      <section class="wrap"><h2>First shift</h2>
+        <p>Hold sweep while you walk over rose dust. When your tank fills, take the shuttle to a relay and send your load for credits. Fit brush span or cargo in the workshop. Keep going for the Split broom, jet boots and your first field relay.</p>
+        <p>Enable JavaScript for the interactive guide, or see <a class="text-link" href="../#controls">the controls</a>.</p>
+      </section>
+    </noscript>
+    <div id="interactive" hidden>
+      <div class="tools wrap">
+        <button type="button" id="browse" aria-haspopup="dialog"><svg><use href="#magnify"/></svg>Find a blueprint</button>
+        <div>
+          <button type="button" id="clear" hidden>Clear preview</button>
+          <button type="button" id="open" aria-haspopup="dialog"><svg><use href="#folder"/></svg><span>Read a save</span></button>
+        </div>
+      </div>
+      <div class="wrap notice" id="feedback" role="status"></div>
+      <section id="shift" aria-label="Your campaign" class="wrap" hidden>
+        <div class="readout">
+          <div><span class="kicker" id="edition"></span><h2 id="current"></h2></div>
+          <dl class="facts" id="figures"></dl>
+        </div>
+        <div class="target">
+          <div><p id="goal"></p><p class="meta" id="shipment"></p></div>
+          <button class="minor" id="resume"></button>
+        </div>
+      </section>
+      <section id="blueprint" aria-label="Blueprint preview" class="wrap">
+        <div class="stage">
+          <div class="blueprint-copy">
+            <div class="eyebrow"><i></i><span id="kind"></span></div>
+            <h2 id="name" aria-live="polite" aria-atomic="true"></h2>
+            <p id="copy"></p>
+            <p id="tip" class="meta"></p>
+            <dl class="facts" id="perks"></dl>
+          </div>
+          <div id="plate" aria-hidden="true">
+            <div class="dial"><i></i></div>
+            <div class="streaks"></div>
+            <svg class="glint"><use href="#shine"/></svg>
+            <div id="cutouts"></div>
+          </div>
+        </div>
+        <div class="rail">
+          <button class="circle" id="back" aria-label="Previous grade"><svg><use href="#go"/></svg></button>
+          <label class="scale" for="grade"><span class="g-label">Grade <strong id="number"></strong><span> / 72</span></span>
+            <input id="grade" type="range" min="0" max="72" step="1" value="7">
+          </label>
+          <button class="next-grade" id="forward"><span><small>Up next</small><strong id="up-next"></strong></span><svg><use href="#go"/></svg></button>
+        </div>
+        <div class="waypoints" aria-label="Jump to a grade">
+          <button data-grade="0">First shift</button><button data-grade="3">Relay</button>
+          <button data-grade="7">Bumble</button><button data-grade="26">Manta</button>
+          <button data-grade="46">Strata</button><button data-grade="60">Aurora</button>
+          <button data-grade="72">Finale</button>
+        </div>
+      </section>
+      <section class="wrap chapter" id="tuning">
+        <div class="chapter-top">
+          <div><span class="eyebrow"><i></i><span id="tuning-grade"></span></span>
+            <h2>Tune your <em>kit.</em></h2>
+          </div>
+          <a class="text-link" href="../#garage">See the 3D garage <svg><use href="#go"/></svg></a>
+        </div>
+        <div class="planner">
+          <div class="kit-pane">
+            <label for="kit">Equipment</label>
+            <select id="kit"></select>
+            <div id="kit-art" aria-hidden="true"></div>
+            <dl class="facts" id="spec"></dl>
+            <label for="strategy">Tuning priority</label>
+            <select id="strategy"></select>
+            <p id="recommend" class="meta"></p>
+          </div>
+          <div class="workshop">
+            <h3 id="plan-total"></h3>
+            <p id="estimate" aria-live="polite"></p>
+            <div id="tracks"></div>
+            <p class="meta">Open a track to see what the next rank changes. You can fit your choices in the game’s workshop.</p>
+          </div>
+        </div>
+      </section>
+      <section class="wrap chapter" id="survey">
+        <div class="chapter-top">
+          <div><span class="eyebrow"><i></i> Vesper survey</span><h2>Pick a <em>worksite.</em></h2></div>
+          <button class="text-link" id="locate" hidden>Show suggested site <svg><use href="#go"/></svg></button>
+        </div>
+        <div class="survey-body">
+          <div class="region">
+            <label for="sector">Sector</label><select id="sector"></select>
+            <p id="advice"></p>
+            <p id="circuit" class="meta"></p>
+            <div class="finish"><i id="swatch"></i><div><strong id="paint"></strong><p class="meta" id="reward"></p></div></div>
+          </div>
+          <div><div class="site-label"><img src="./core.webp" alt="Sun core" width="40" height="68"><p class="key" id="site-key"></p></div><ol id="sites"></ol>
+            <p class="meta">Empty your tank before travelling. Scan near each worksite and collect its sun core for 12,500 credits. A fully restored sector pays another 35,000.</p>
+          </div>
+        </div>
+      </section>
+      <div class="wrap end"><a href="#main" class="text-link">Back to blueprints ↑</a><a href="../#download" class="text-link">Get the game <svg><use href="#go"/></svg></a></div>
+    </div>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="../"><img src="../assets/emblem.png" alt="">SUNSKIM</a>
+    <div><a href="../#controls">Controls</a><a href="../#faq">FAQ</a><a href="https://github.com/nearbycoder/sunskim">GitHub</a></div>
+    <p>Field guide for SUNSKIM 2.0. Save previews stay on this device. Includes <a href="../play/THREE-LICENSE.txt">Three.js</a> and <a href="../assets/OFL.txt">Barlow</a>.</p>
+  </footer>
+  <dialog id="library" aria-labelledby="list-title">
+    <div class="dialog-top"><h2 id="list-title">Blueprints</h2><button class="close circle" aria-label="Close blueprints"><svg><use href="#cross"/></svg></button></div>
+    <label class="search"><svg><use href="#magnify"/></svg><input id="search" type="search" placeholder="Name, effect or grade" aria-label="Find a blueprint by name, effect or grade" autocomplete="off" autofocus></label>
+    <div id="count" class="meta" role="status"></div>
+    <div id="library-items"></div>
+  </dialog>
+  <dialog id="import" aria-labelledby="file-title">
+    <div class="dialog-top"><h2 id="file-title">Your shift</h2><button class="close circle" aria-label="Close save preview"><svg><use href="#cross"/></svg></button></div>
+    <p>See your next blueprint, affordable ranks and missing sun cores. This guide reads a copy on your device. It never uploads, edits or stores your save.</p>
+    <h3>Browser &amp; portable</h3>
+    <p>In the title menu, choose <b>Campaign saves → Export campaign</b>. Select the exported <b>.sunskim</b> file here.</p>
+    <h3>Windows Unreal</h3>
+    <p>Choose <b>Vesper2.sun</b> from your save folder.</p>
+    <code>%LOCALAPPDATA%\Sunskim\Saved\SaveGames</code>
+    <input id="file" type="file" accept=".sun,.sunskim,application/json,application/octet-stream" hidden>
+    <button id="choose" class="cta primary" type="button"><svg><use href="#folder"/></svg>Choose a save</button>
+  </dialog>
+</body>
+</html>
