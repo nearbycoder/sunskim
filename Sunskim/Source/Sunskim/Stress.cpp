@@ -9,9 +9,12 @@
 #include "Misc/Paths.h"
 
 using namespace Sun;
+void RunSunskimEndurance(ASunPlayer& PC);
 void ASunPlayer::TestStress(float Dt)
 {
     if(TestClock<2.0f) return;
+    static const bool Endurance=FParse::Param(FCommandLine::Get(),TEXT("LongShift"));
+    if(Endurance) {RunSunskimEndurance(*this);return;}
     // Force a known inventory for repeatable input and rendering loads. This
     // profile exists only in memory and is never compiled into a shipping game.
     if(!bRunning)

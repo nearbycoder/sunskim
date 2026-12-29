@@ -2,7 +2,7 @@
 
 [![SUNSKIM. Clean the moon. Bring back the light.](docs/assets/sunskim.jpg)](https://nearbycoder.github.io/sunskim/)
 
-**[Play the full game in your browser](https://nearbycoder.github.io/sunskim/play/)** · **[Download for your device](https://nearbycoder.github.io/sunskim/#download)** · [Gameplay trailer](https://nearbycoder.github.io/sunskim/assets/sunskim-trailer.mp4) · [Play guide](Play%20guide.txt) · [Test results](Verification.md)
+**[Play the full game in your browser](https://nearbycoder.github.io/sunskim/play/)** · **[Download for your device](https://nearbycoder.github.io/sunskim/#download)** · [Gameplay trailer](https://nearbycoder.github.io/sunskim/assets/sunskim-trailer.mp4) · [Field guide](https://nearbycoder.github.io/sunskim/guide/) · [Play guide](Play%20guide.txt) · [Test results](Verification.md)
 
 Vesper's solar panels are buried under rose dust. Start with a broom and a tank. Clear a trail of blue glass, send a load home on the Helio Lift and put the proceeds into your next run. Build conveyors across craters, collect hidden sun cores and move up to a six-vehicle fleet.
 
@@ -56,6 +56,10 @@ The new moon has **30 times the original surface area**. Its radius is 54√30 m
 There are **72 equipment blueprints** and **2,304 individually purchased ranks** across 12 systems. The eight hand tools, six vehicles and three scout drones use a shared dust filter. Its throughput rises at each grade. Each grade requires at least seven minutes of productive work, a minimum of 8 hours 24 minutes for a fresh campaign. Menus and idle time earn no stored capacity. Travel, exploration and delivery add time. See the [automated playthroughs](Verification.md) for the measured cadence.
 
 Six permanent depots can support up to 24 field relays and 64 conveyor sections. Chain hoppers to carry dust across the surface. Empty the tank before fast travel. Remote shipping opens at **97%** and pays 80% of the load. At 99% the orbital array polishes the last specks. You can keep exploring after the celebration.
+
+### Plan your next shift
+
+The [field guide](https://nearbycoder.github.io/sunskim/guide/) lets you browse every blueprint and compare tuning for different tools and vehicles. Choose **Read a save** to preview an exported `.sunskim` or Windows Unreal `.sun` file. The guide shows affordable ranks, progress toward the next grade and a suggested worksite with dust or an unclaimed core. It reads the file on your device and makes no changes to the campaign.
 
 ## Play together
 

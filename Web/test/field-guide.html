@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>SUNSKIM field guide checks</title>
+<style>body{margin:0;background:#070f22}iframe{display:block;border:0;width:1280px;height:960px}</style>
+<iframe id="frame" src="/sunskim/guide/?grade=46" title="Guide under test"></iframe>
+<script>
+'use strict';
+const frame=document.getElementById('frame');
+const win=()=>frame.contentWindow,doc=()=>frame.contentDocument;
+const q=key=>doc()?.querySelector(key),all=key=>Array.from(doc().querySelectorAll(key));
+const el=id=>doc().getElementById(id);
+const check=(ok,where)=>{if(!ok) throw Error(where);};
+const wait=ms=>new Promise(done=>setTimeout(done,ms));
+const event=(id,name)=>el(id).dispatchEvent(new (win().Event)(name,{bubbles:true}));
+function set(id,value,name='input'){el(id).value=value;event(id,name);}
+async function until(test,label){
+  const end=performance.now()+25000;
+  while(performance.now()<end) {
+    if(test()) return;
+    await wait(50);
+  }
+  throw Error('Timeout '+label+' '+el('feedback')?.textContent);
+}
+function fit(label) {
+  check(doc().documentElement.scrollWidth<=win().innerWidth,'Horizontal overflow '+label);
+  const a=q('header .brand').getBoundingClientRect(),b=q('h1').getBoundingClientRect();
+  check(a.right<=b.left,'Header overlap '+label);
+  const image=q('#cutouts img:not([hidden])').getBoundingClientRect(),stage=q('.stage').getBoundingClientRect();
+  check(image.width>0&&image.left>=stage.left&&image.right<=stage.right&&image.top>=stage.top&&image.bottom<=stage.bottom,'Cutout bounds '+label);
+  for(const item of all('h2,button,select,summary,dd,dt,li,.facts,#tracks,.kit-pane,.next-grade')) {
+    if(!item.getClientRects().length||item.closest('dialog:not([open])')) continue;
+    if(item.scrollWidth>item.clientWidth+2&&item.clientWidth) {
+      throw Error('Clipping '+label+' '+item.tagName+' '+(item.id||item.className||item.textContent.slice(0,25))
+        +' '+item.scrollWidth+' vs '+item.clientWidth);
+    }
+  }
+}
+async function load(blob,suffix) {
+  el('open').click();
+  check(el('import').open,'File details');
+  const transfer=new (win().DataTransfer)();
+  transfer.items.add(new (win().File)([blob],'qa.'+suffix));
+  el('file').files=transfer.files;
+  event('file','change');
+  await until(()=>!el('open').disabled,'reading '+suffix);
+  check(!el('import').open&&!el('file').files.length,'File selection not cleared');
+}
+async function run(){
+  await until(()=>q('#interactive')&&!el('interactive').hidden,'guide init');
+  await doc().fonts.ready;
+  check(el('name').textContent==='Strata','Landing from garage');
+  check(!win().localStorage.length,'Guide wrote local storage');
+  check(new Set(all('[id]').map(e=>e.id)).size===all('[id]').length,'Repeated ID');
+  check(q('meta[http-equiv=Content-Security-Policy]').content.includes("connect-src 'none'"),'Missing network policy');
+  const widths=[320,360,390,540,600,741,768,881,1024,1440,1920];
+  const checkViews=()=>{
+    for(const width of widths) {
+      frame.style.width=width+'px';
+      fit('save '+width);
+    }
+  };
+  const names=new Set();
+  for(const width of widths) {
+    frame.style.width=width+'px';
+    for(let i=0;i<=72;i++) {
+      set('grade',i);
+      check(el('grade').valueAsNumber===i&&+el('number').textContent===i,'Switch grade');
+      check(el('copy').textContent&&el('tip').textContent,'Missing blueprint advice '+i);
+      check(all('#cutouts img:not([hidden])').length===1,'Equipment cutout');
+      names.add(el('name').textContent);
+      fit(width+' grade '+i);
+    }
+    await wait(5);
+  }
+  check(names.size===73&&el('forward').disabled,'Finale');
+  console.log('SUNTEST views '+widths.length+' widths, '+names.size+' stages');
+  el('back').click();
+  check(+el('number').textContent===71,'Previous grade');
+  el('forward').click();
+  check(q('#kit').options.length===14,'All gear available');
+  for(const o of el('kit').options) {
+    set('kit',o.value,'change');
+    check(all('#kit-art img:not([hidden])').length===1,'Kit preview');
+  }
+  frame.style.width='390px';
+  el('browse').click();
+  check(el('library').open&&all('#library-items button').length===73,'Search');
+  set('search','not in catalog');
+  check(!q('#library-items button'),'Unmatched query');
+  set('search','belt');
+  check(all('#library-items button').length>=8,'Conveyor search');
+  set('search','Aurora');
+  el('search').dispatchEvent(new (win().KeyboardEvent)('keydown',{key:'Enter'}));
+  check(!el('library').open&&el('name').textContent==='Aurora','Search selection');
+  q('[data-grade="7"]').click();
+  const before=el('tracks').textContent;
+  set('strategy',2,'change');
+  check(el('tracks').textContent!==before,'Tuning priority');
+  q('#tracks summary').click();
+  check(q('#tracks details').open,'Tuning comparison');
+  set('sector',5,'change');
+  check(all('#sites li').length===12&&el('sites').textContent.includes('The Nursery'),'Worksites');
+  check(el('paint').textContent==='Dark orchid','Sector paint');
+  await Promise.all(all('img').map(image=>image.decode()));
+  const late=await (await fetch('/late')).blob();
+  const native=await (await fetch('/early')).blob();
+  await load(late,'sunskim');
+  check(el('edition').textContent.includes('Browser')&&el('current').textContent.includes('60'),'Portable preview '+el('feedback').textContent);
+  check(+el('number').textContent===60&&all('#sites span').length===12,'Loaded survey');
+  checkViews();
+  el('resume').click();
+  check(+el('number').textContent===61,'Next blueprint');
+  el('resume').click();
+  check(+el('number').textContent===60,'Restore saved grade');
+  const previous=el('figures').textContent;
+  await load(late.slice(0,52),'sunskim');
+  check(el('feedback').textContent.includes('could not')&&el('figures').textContent===previous,'Reject corrupt portable');
+  await load(native,'sun');
+  check(el('edition').textContent.includes('Windows Unreal')&&el('figures').textContent!==previous,'Unreal preview '+el('feedback').textContent);
+  checkViews();
+  const msg=el('current').textContent;
+  const invalid=new Uint8Array(await native.arrayBuffer());
+  invalid[84]^=2;
+  await load(invalid,'sun');
+  check(el('feedback').textContent.includes('could not')&&el('current').textContent===msg,'Unreal checksum');
+  el('clear').click();
+  check(el('shift').hidden&&el('clear').hidden&&el('name').textContent==='Strata'&&!el('shift').textContent.trim(),'Clearing save');
+  check(!win().localStorage.length&&!(await win().indexedDB.databases()).length,'Local save database was touched');
+  console.log('SUNTEST PASS field guide, both save formats, invalid files, layout, search, tuning, clear');
+}
+run().catch(e=>console.log('SUNTEST FAIL '+e.message));
+</script>
+</html>

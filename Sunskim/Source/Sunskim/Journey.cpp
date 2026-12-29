@@ -20,6 +20,12 @@ void ASunPlayer::TestJourney()
     const double Started=FPlatformTime::Seconds();
     const bool Foot=FParse::Param(FCommandLine::Get(),TEXT("FootOnly"));
     Check(O.Remaining==O.Total&&!P.Load&&!G.Credits&&!G.Grade&&!G.Trips&&!G.Purchased(),TEXT("New Vesper shift without test inventory"));
+    if(FParse::Param(FCommandLine::Get(),TEXT("ExportSurvey")))
+    {
+        FString Counts;
+        for(int I=0;I<SiteCount;++I) Counts+=FString::Printf(TEXT("%s%d"),I?TEXT(","):TEXT(""),O.Sites[I].MaxCount);
+        UE_LOG(LogTemp,Display,TEXT("SUNTEST SURVEY total=%d sites=[%s]"),O.Total,*Counts);
+    }
     const FString Slot=TEXT("SunskimTest_")+FGuid::NewGuid().ToString(EGuidFormats::Digits);
     constexpr float Step=.10f;
     int Hertz=10;

@@ -1,6 +1,6 @@
 # SUNSKIM for browsers and portable apps
 
-**[Play the full campaign](https://nearbycoder.github.io/sunskim/play/)** · [Explore the garage](https://nearbycoder.github.io/sunskim/#garage) · [Downloads](https://nearbycoder.github.io/sunskim/#download)
+**[Play the full campaign](https://nearbycoder.github.io/sunskim/play/)** · [Explore the garage](https://nearbycoder.github.io/sunskim/#garage) · [Field guide](https://nearbycoder.github.io/sunskim/guide/) · [Downloads](https://nearbycoder.github.io/sunskim/#download)
 
 This edition runs on WebGL 2 and Three.js. It shares the Unreal campaign's 72 blueprints, 2,304 tuning ranks, 72 sun cores, freight upgrades, 12 finishes and six survey circuits. The web terrain has 18,368,263 dusty cells across six charts. The art pack includes the original Bloodshot courier animation, suit, tools, fleet, outpost and belts.
 
@@ -43,7 +43,7 @@ bun Campaign/paint.mjs --check
 bun Campaign/circuits.mjs --check
 ~~~
 
-The build writes [game.js](../docs/play/game.js), the [service worker](../docs/play/sw.js), the [equipment data](../docs/equipment.js) and the optional [3D showroom](../docs/showroom.js). It copies the Three.js license and disables fixture controls in the release game. Serve the [docs](../docs) directory from a static HTTPS origin or localhost. Direct file URLs can block asset requests and service workers.
+The build writes [game.js](../docs/play/game.js), the [service worker](../docs/play/sw.js), the [equipment data](../docs/equipment.js), the optional [3D showroom](../docs/showroom.js) and both [field guide](guide) scripts. It copies the Three.js license and disables fixture controls in the release game. Serve the [docs](../docs) directory from a static HTTPS origin or localhost. Direct file URLs can block asset requests and service workers.
 
 The gameplay driver exercises the actual movement, navigation, cargo and save code. Run this after creating `BuildLogs`. Pass a different seed or replace `mixed` with `boots`, `wheels` or `freight`. Add `--realtime` at the end for a wall-clock run with journal saves.
 
@@ -62,6 +62,24 @@ python Web/test/endurance.py /path/to/chrome-headless-shell BuildLogs/quick.json
 The offline test also verifies cancellation and invalid imports. For a device round trip pass `--transfer example.sunskim --returned updated.sunskim` to [offline-play.py](test/offline-play.py). Use a disposable test save on foot, with an empty tank, no active shipments and fresh dust to the right. The harness loads that file, sweeps another strip and writes the return file to a new path.
 
 [The IndexedDB endurance test](test/endurance.py) runs the same freight pilot with a real browser database. It reopens the database during conveyor shipments, checks exported saves every six grades and fully reloads the page after completion. Omit `--fast` for a wall-clock run of about 9½ hours. Supply a new filename each time. This fixture exercises the simulation and persistence without rendering frames.
+
+### Field guide
+
+Open the [guide](https://nearbycoder.github.io/sunskim/guide/) or link directly to a grade, for example [Aurora at grade 60](https://nearbycoder.github.io/sunskim/guide/?grade=60). The planner uses the campaign's tuning rules. Fit evenly follows the game's auto-fit order. The other priorities are suggestions. Previewing a different grade assumes all ranks earned at the start of that grade have been fitted.
+
+A player can choose a copy of a save to check worksite progress and prices. A short-lived worker reads the selected file in memory, returns a summary and exits. It never opens a player profile or writes to a save. Browser and portable files use the game's save inspector. For Windows Unreal saves, the reader checks the format, CRC, bounded terrain data, ranks and cargo before counting cleaned cells per worksite. The guide cannot convert saves between engines.
+
+Recreate the Windows counts after a terrain change by running the Development tests below from PowerShell. Use a new label for each test and keep `BuildLogs` and `QA` out of the published site. The file at `BuildLogs/FleetTest.sunskim` is a generated late-game fixture. Generate it once for both the guide and timing tests.
+
+~~~powershell
+.\Verify.ps1 -Option SolarJourney -Label V2SurveyReport -Extra "-ExportSurvey -NullRHI"
+bun Web/guide/survey.mjs BuildLogs/V2SurveyReport.log --check
+.\Verify.ps1 -Packaged -Option SolarEndurance -Extra "-LongSmoke" -Label V2NativeSmoke -Width 960 -Height 540
+bun Web/test/late-game.mjs
+python Web/test/field-guide.py C:\path\to\chrome-headless-shell.exe --docs docs --native-run V2NativeSmoke
+~~~
+
+Omit `--check` to regenerate the counts. Run `python Web/guide/art.py` to render the five guide cutouts using the original models. Rebuild the scripts with `bun Web/build.mjs`. The [guide test](test/field-guide.html) exercises both save formats, damaged files, all blueprints, search, tuning and 11 layout widths in a temporary profile.
 
 ### Assets and downloads
 

@@ -1,0 +1,113 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>SUNSKIM production frame pacing</title>
+<style>html,body,iframe {width:100%;height:100%;margin:0;border:0;display:block;overflow:hidden}</style>
+<iframe allow="gamepad" id="player" src="/sunskim/play/"></iframe>
+<script>
+'use strict';
+// The dependent frame contains the unchanged production game with its own
+// requestAnimationFrame loop and default settings. All input is synthetic.
+const player=document.getElementById('player');
+const win=()=>player.contentWindow,doc=()=>player.contentDocument;
+const q=sel=>doc()?.querySelector(sel);
+const check=(ok,label)=>{if(!ok) throw Error(label);};
+const wait=ms=>new Promise(done=>setTimeout(done,ms));
+const tick=()=>new Promise(done=>win().requestAnimationFrame(done));
+const text=key=>q('#'+key).textContent;
+const amount=key=>parseInt(text(key).replaceAll(',',''));
+const screenIs=name=>doc()?.body?.dataset.screen===name;
+function click(action) {
+  const b=q('[data-act="'+action+'"]');
+  check(b&&!b.disabled,'Missing '+action);
+  b.click();
+}
+function key(code,state) {
+  const target=doc().activeElement||doc().body;
+  target.dispatchEvent(new (win().KeyboardEvent)(state,{code,bubbles:true,cancelable:true}));
+}
+function tap(code) {key(code,'keydown');key(code,'keyup');}
+async function until(fn,label) {
+  const stop=performance.now()+60000;
+  while(performance.now()<stop) {
+    if(fn()) return;
+    await wait(70);
+  }
+  throw Error('Timeout '+label);
+}
+async function resume() {
+  await until(()=>q('.start')&&!q('.start').disabled,'initialization');
+  check(!win().__testedShift&&screenIs('title'),'Unexpected build');
+  await until(()=>win().navigator.serviceWorker.controller&&!q('#offline').hidden,'installation');
+  click('files');
+  const file=q('#import-save'),transfer=new (win().DataTransfer)();
+  const bytes=await (await fetch('/test-save')).text();
+  const {data}=JSON.parse(bytes);
+  transfer.items.add(new (win().File)([bytes],'Replay.sunskim',{type:'application/json'}));
+  file.files=transfer.files;
+  file.dispatchEvent(new (win().Event)('change',{bubbles:true}));
+  await until(()=>screenIs('accept'),'reviewing campaign');
+  click('accept');
+  await until(()=>screenIs('game')&&amount('credits')===data.credits,'importing campaign');
+  check(data.grade===60&&data.load===0,'Run the late-game pilot first');
+  return {grade:data.grade,lines:data.lines.length,relays:data.relays.length,restored:data.cleaned};
+}
+async function exercise() {
+  const config=new URLSearchParams(location.search);
+  const seconds=Number(config.get('seconds'));
+  const initial=await resume();
+  const canvas=q('#world'),gl=canvas.getContext('webgl2');
+  const info=gl.getExtension('WEBGL_debug_renderer_info');
+  const renderer=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'unknown';
+  const width=canvas.clientWidth,height=canvas.clientHeight;
+  const phases=[],delays=[];
+  let current='',origin=performance.now();
+  // Reports only timing fields. Some dropped displays are outside JS and
+  // will have no corresponding main-thread long-frame record.
+  if(win().PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')) {
+    const observer=new (win().PerformanceObserver)(list=>{
+      for(const f of list.getEntries()) delays.push({tool:current,at:Math.round(f.startTime-origin),
+        duration:Math.round(f.duration),blocking:Math.round(f.blockingDuration),
+        script:Math.round(f.scripts.reduce((total,k)=>total+k.duration,0))});
+    });
+    observer.observe({type:'long-animation-frame'});
+  }
+  for(let i=0;i<14;i++) {
+    tap('KeyR');
+    check(screenIs('garage'),'Opening garage');
+    click('gear:'+i);
+    await until(()=>screenIs('game'),'using equipment '+i);
+    tap('KeyF');
+    key('KeyW','keydown');
+    key('KeyZ','keydown');
+    if(i%3===1) key('ShiftLeft','keydown');
+    if(i===3||i===6) tap('KeyC');
+    // Work for two seconds before measuring a new loadout. This includes
+    // the initial shader and mesh warm-up for the selected equipment.
+    await wait(2000);
+    const tool=text('tool'),before=amount('load');
+    current=tool;
+    origin=win().performance.now();
+    const intervals=[];
+    let last=await tick();
+    const start=last;
+    while(last-start<seconds*1000) {
+      const now=await tick();
+      intervals.push(Math.round((now-last)*1000));
+      last=now;
+    }
+    current='';
+    for(const name of ['KeyW','KeyZ','ShiftLeft']) key(name,'keyup');
+    check(screenIs('game')&&!gl.isContextLost()&&q('#compat').hidden,'Renderer stopped');
+    const cargo=amount('load')-before;
+    check(cargo>0,'No dust collected while measuring '+tool);
+    const phase={tool,bufferWidth:canvas.width,bufferHeight:canvas.height,cargo,intervals};
+    phases.push(phase);
+    console.log('SUNTEST phase '+tool+' frames='+intervals.length+' dust='+cargo);
+  }
+  check(new Set(phases.map(p=>p.tool)).size===14,'Missing loadout');
+  const response=await fetch('/samples',{method:'POST',body:JSON.stringify({renderer,width,height,initial,phases,delays})});
+  check(response.ok,'Missing measurements');
+  console.log('SUNTEST PASS production frame pacing');
+}
+exercise().catch(e=>console.log('SUNTEST FAIL '+e.message));
+</script>

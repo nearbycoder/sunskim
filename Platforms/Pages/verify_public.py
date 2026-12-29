@@ -1,0 +1,167 @@
+"""Check the anonymous GitHub Pages site and the matching GitHub Release.
+
+Use --only downloads before switching Pages, then --only site afterwards.
+All files go into an empty directory under BuildLogs. No account or token
+is needed. A complete check transfers about 590 MB.
+"""
+from argparse import ArgumentParser
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import sys
+from tempfile import NamedTemporaryFile
+from urllib.error import HTTPError
+from urllib.parse import urljoin, urlsplit, quote
+from urllib.request import Request, urlopen
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from release import BASE, DOCS, FILES, ROOT, SUMS, VERSION, digest, require
+
+SITE = 'https://nearbycoder.github.io/sunskim/'
+API = 'https://api.github.com/repos/nearbycoder/sunskim'
+HEADERS = {'User-Agent': 'SUNSKIM-public-release-test', 'Accept-Encoding': 'identity'}
+TYPES = {'.js': {'text/javascript', 'application/javascript'}, '.css': {'text/css'},
+         '.html': {'text/html'}, '.mp4': {'video/mp4'}, '.mp3': {'audio/mpeg', 'audio/mp3'}}
+
+
+def fetch(url, target, size, expected, *, site=False):
+    """Do not retain incorrect responses or record expiring download URLs."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    require(not target.exists(), 'Use a clean download folder')
+    result = sha256()
+    count = 0
+    tmp = None
+    try:
+        with urlopen(Request(url, headers=HEADERS), timeout=90) as response:
+            origin = urlsplit(response.url)
+            require(response.status == 200 and origin.scheme == 'https', 'Expected HTTPS 200 for '+url)
+            if site:
+                require(response.url == url, 'Unexpected site redirect '+url)
+                kind = response.headers.get_content_type()
+                allowed = TYPES.get(target.suffix)
+                require(not allowed or kind in allowed, 'Unexpected MIME type '+kind+' for '+url)
+            else:
+                require(origin.hostname in ('github.com', 'release-assets.githubusercontent.com',
+                                            'objects.githubusercontent.com'), 'Unexpected asset host')
+            with NamedTemporaryFile(dir=target.parent, delete=False) as output:
+                tmp = Path(output.name)
+                while block := response.read(1024*1024):
+                    count += len(block)
+                    require(count <= size, 'Too many bytes for '+url)
+                    output.write(block)
+                    result.update(block)
+        require(count == size and result.hexdigest() == expected, 'Size or SHA-256 mismatch for '+url)
+        tmp.rename(target)
+        return count
+    finally:
+        if tmp:
+            tmp.unlink(missing_ok=True)
+
+
+def api(path):
+    with urlopen(Request(API+path, headers=HEADERS), timeout=35) as response:
+        require(response.status == 200 and response.url == API+path, 'Unexpected API response')
+        return json.load(response)
+
+
+def downloads(folder):
+    repo = api('')
+    require(repo['visibility'] == 'public' and not repo['private'] and repo['has_pages'], 'Repository visibility')
+    release = api('/releases/latest')
+    require(release['tag_name'] == 'v'+VERSION and not release['draft'] and not release['prerelease'],
+            'Latest public release is not v'+VERSION)
+    names = set(FILES.values()) | {SUMS}
+    assets = {a['name']: a for a in release['assets']}
+    require(names == assets.keys() and len(release['assets']) == len(names), 'Unexpected download set')
+    print('Public release', release['html_url'], flush=True)
+    for name, info in assets.items():
+        require(info['browser_download_url'] == BASE+name and info['state'] == 'uploaded', 'Missing '+name)
+        require(re.fullmatch(r'sha256:[0-9a-f]{64}', info['digest']), 'Missing SHA-256 for '+name)
+        require(0 < info['size'] <= 512*1024*1024, 'Unexpected size for '+name)
+
+    def download(name):
+        info = assets[name]
+        count = fetch(BASE+name, folder/name, info['size'], info['digest'][7:])
+        print('PASS', name, count, 'bytes', info['digest'], flush=True)
+        return count
+
+    total = download(SUMS)
+    expected = ''.join(assets[n]['digest'][7:]+'  '+n+'\n' for n in sorted(FILES.values()))
+    require((folder/SUMS).read_bytes() == expected.encode('ascii'), 'Published checksums differ from GitHub')
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        total += sum(pool.map(download, sorted(FILES.values())))
+    print('PASS', len(assets), 'public downloads,', total, 'bytes, all SHA-256 checks passed')
+
+
+def website(folder):
+    def copy(file):
+        path = file.relative_to(DOCS).as_posix()
+        url = SITE+quote(path.removesuffix('index.html'))
+        return fetch(url, folder/path, file.stat().st_size, digest(file), site=True)
+
+    indexes = [DOCS/'index.html', DOCS/'play/index.html', DOCS/'guide/index.html']
+    total = sum(copy(p) for p in indexes)
+    others = sorted(p for p in DOCS.rglob('*') if p.is_file() and p.name != '.nojekyll' and p not in indexes)
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        total += sum(pool.map(copy, others))
+    print('PASS', len(indexes)+len(others), 'Pages files,', total, 'bytes, identical to docs')
+    page = (folder/'index.html').read_text('utf-8')
+    for name in list(FILES.values())+[SUMS]:
+        require('href="'+BASE+name+'"' in page, 'Missing public link for '+name)
+    require('href="./play/"' in page and 'id="download"' in page, 'Missing player links')
+    guide = (folder/'guide/index.html').read_text('utf-8')
+    require('href="./guide/"' in page and 'href="./guide/?grade=46"' in page and 'id="file"' in guide,
+            'Missing field guide or save selector')
+    # Check the URLs that visitors actually follow, including cache keys.
+    for item, query in [('guide/index.html','grade=46'), ('guide/reader.js','v=201'),
+                        ('guide/guide.css','v=201'), ('guide/guide.js','v=201'),
+                        ('site.css','v=201'), ('site.js','v=201')]:
+        url = SITE+item.removesuffix('index.html')+'?'+query
+        expected = (folder/item).read_bytes()
+        with urlopen(Request(url, headers=HEADERS), timeout=65) as r:
+            require(r.status == 200 and r.url == url and r.read(len(expected)+1) == expected,
+                    'Wrong guide resource '+item)
+    print('PASS garage link and versioned field guide resources')
+    worker = (folder/'play/sw.js').read_text('utf-8')
+    entries, _ = json.JSONDecoder().raw_decode(worker.split('const FILES=', 1)[1])
+    require(len(entries) == len({n for n, _ in entries}) > 0, 'Bad service worker inventory')
+
+    def install(entry):
+        key, expected = entry
+        url = urljoin(SITE+'play/', key)
+        require(url.startswith(SITE), 'Unexpected origin')
+        path = (folder/'play'/key).resolve(strict=True)
+        require(path.is_relative_to(folder) and digest(path) == expected, 'Manifest mismatch '+key)
+        # The service worker uses this exact URL and rejects redirects.
+        with urlopen(Request(url+'?v='+expected[:16], headers=HEADERS), timeout=65) as r:
+            require(r.status == 200 and r.url == url+'?v='+expected[:16], 'Redirect installing '+key)
+            require(sha256(r.read(path.stat().st_size+1)).hexdigest() == expected, 'Cache mismatch '+key)
+        return path.stat().st_size
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        size = sum(pool.map(install, entries))
+    print('PASS', len(entries), 'offline installer URLs,', size, 'bytes, all SHA-256 checks passed')
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('directory', type=Path, help='An output directory under BuildLogs')
+    parser.add_argument('--only', choices=('site', 'downloads'))
+    args = parser.parse_args()
+    dest = args.directory.resolve()
+    require(dest.is_relative_to(ROOT/'BuildLogs') and dest != ROOT/'BuildLogs', 'Use a folder under BuildLogs')
+    for key, operation in (('downloads', downloads), ('site', website)):
+        if args.only and args.only != key:
+            continue
+        folder = dest/key
+        folder.mkdir(parents=True, exist_ok=False)
+        operation(folder)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except HTTPError as err:
+        raise SystemExit(f'HTTP {err.code} for {urlsplit(err.url).hostname}. Check public availability.')

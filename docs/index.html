@@ -18,9 +18,9 @@
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
   <link rel="preload" href="./assets/Barlow-BlackItalic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/Barlow-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./site.css?v=200">
+  <link rel="stylesheet" href="./site.css?v=201">
   <script src="./equipment.js?v=200" defer></script>
-  <script src="./site.js?v=200" defer></script>
+  <script src="./site.js?v=201" defer></script>
 </head>
 <body>
   <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -47,7 +47,7 @@
   <header class="wrap">
     <a class="brand" href="./" aria-label="Sunskim home"><img src="./assets/emblem.png" alt="">SUNSKIM</a>
     <nav aria-label="Main" id="nav">
-      <a href="#game">The game</a><a href="#garage">Garage</a><a href="#gallery">Gallery</a><a href="#controls">Controls</a><a href="#download">Downloads</a>
+      <a href="#game">The game</a><a href="#garage">Garage</a><a href="./guide/" aria-label="Field guide">Guide</a><a href="#gallery">Gallery</a><a href="#controls">Controls</a><a href="#download">Downloads</a>
     </nav>
     <a class="github" href="https://github.com/nearbycoder/sunskim"><svg><use href="#github"/></svg> GitHub <svg><use href="#out"/></svg></a>
     <button class="navtoggle circle" aria-controls="nav" aria-label="Menu" aria-expanded="false"><svg><use href="#menu"/></svg></button>
@@ -117,6 +117,9 @@
           </div>
         </div>
         <div id="catalog" aria-label="Choose equipment"></div>
+        <div class="field-guide"><span>Compare tuning, plan a route or check your save.</span>
+          <a id="kit-guide" class="text-link" href="./guide/?grade=46">Open field guide <svg><use href="#arrow"/></svg></a>
+        </div>
       </div>
     </section>
     <section class="gallery section" id="gallery" aria-label="Gameplay gallery">
@@ -224,6 +227,7 @@
         <div>
           <details open><summary>Is the browser version the full game?</summary><p>Yes. Explore all six sectors, find 72 sun cores and unlock eight hand tools, six vehicles and a network of conveyors. The browser and portable editions use WebGL 2. The Windows Unreal edition uses the same equipment and progression on its own terrain.</p></details>
           <details><summary>How long is the campaign?</summary><p>Vesper has 30 times the playable surface of the original moon. Across <a href="https://github.com/nearbycoder/sunskim/blob/main/Verification.md">15 automated playthroughs</a>, the campaign took about 9½ hours. A new blueprint arrived every 7 to 10 minutes. Explore at your own pace and spend delivery credits on 2,304 tuning ranks, or let the workshop fit them automatically.</p></details>
+          <details><summary>How do I plan my next upgrade?</summary><p>Use the <a href="./guide/">field guide</a> to look up blueprints and compare tuning for every tool and vehicle. Choose a save file to see what you can afford, how much dust remains and where to find your missing sun cores. The guide reads the file locally and leaves it unchanged.</p></details>
           <details><summary>Can I race or customize my gear?</summary><p>Mark a route on the travel map to try a lap. Each sector has 12 gates. Cross them on foot or in a vehicle and circle back to the start. There’s no time limit. You can sweep as you go, and your best time stays on this device.</p><p>Recover sun cores and build freight lines to unlock paint for your suit, tools and vehicles. Try all 12 finishes in the <a href="#garage">3D garage</a>.</p></details>
           <details><summary>Can I take my save to another device?</summary><p>In the browser or a portable app, choose <strong>Campaign saves → Export campaign</strong>. Import the .sunskim file on another device to keep your equipment, restored glass and active freight lines. Export a copy before clearing site data or removing an app.</p><p>The Windows Unreal edition keeps its own <strong>Vesper2.sun</strong> save in <code>%LOCALAPPDATA%\Sunskim\Saved\SaveGames</code>. The original version keeps its separate save.</p></details>
           <details><summary>How do I play with friends?</summary><p>Use the same edition on a trusted local network. Browser players choose <strong>Play co-op</strong>, then share an invitation and reply privately. Keep the host tab visible. In the Windows Unreal edition, host a shift and share the host’s local IPv4 address with your crew. Each pilot carries a separate tank and the host saves the shared moon.</p></details>
@@ -242,7 +246,7 @@
     </section>
   </main>
   <footer class="wrap"><a class="brand" href="#"><img loading="lazy" src="./assets/emblem.png" alt="">SUNSKIM</a>
-    <div><a href="#download">Downloads</a><a href="#faq">FAQ</a><a href="https://github.com/nearbycoder/sunskim">GitHub</a><a href="https://github.com/nearbycoder/sunskim/blob/main/Verification.md">Testing</a></div>
+    <div><a href="#download">Downloads</a><a href="./guide/">Field guide</a><a href="#faq">FAQ</a><a href="https://github.com/nearbycoder/sunskim">GitHub</a><a href="https://github.com/nearbycoder/sunskim/blob/main/Verification.md">Testing</a></div>
     <p>Built with Unreal Engine 5.9 and <a href="https://github.com/anomalyco/bloodshot">Bloodshot</a>. Browser and portable editions use <a href="./play/THREE-LICENSE.txt">Three.js</a>. <a href="./assets/OFL.txt">Barlow font license</a>.</p>
   </footer>
   <dialog id="showroom" aria-labelledby="model-name">

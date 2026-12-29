@@ -10,3 +10,4 @@ Sunskim/Source/Sunskim/CampaignCircuits.h linguist-generated=true
 Sunskim/Source/Sunskim/CampaignPaint.h linguist-generated=true
 Platforms/Android/notices/BLOODSHOT-LICENSE.txt -text whitespace=cr-at-eol
 QA/Evidence/*.csv text eol=lf
+docs/guide/*.js linguist-generated=true -whitespace

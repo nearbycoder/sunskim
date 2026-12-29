@@ -23,3 +23,9 @@ const viewer=await Bun.build({
   banner:'/*! SUNSKIM 3D garage | Includes Three.js, copyright 2010-2025 Three.js authors. See play/THREE-LICENSE.txt */'
 });
 if(!viewer.success) throw new AggregateError(viewer.logs,'Showroom build failed');
+const guide=await Bun.build({
+  entrypoints:['guide.js','reader.js'].map(name=>resolve(import.meta.dir,'guide',name)),
+  target:'browser',format:'iife',minify:true,outdir:resolve(outdir,'../guide'),
+  banner:'/*! SUNSKIM field guide | Reader includes Three.js, copyright 2010-2025 Three.js authors. See ../play/THREE-LICENSE.txt */'
+});
+if(!guide.success) throw new AggregateError(guide.logs,'Field guide build failed');
