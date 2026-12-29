@@ -1,0 +1,13 @@
+{
+  "name": "sunskim-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "bun run build.mjs",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  }
+}

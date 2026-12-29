@@ -1,0 +1,275 @@
+import { clamp } from './world.js';
+
+const single = {
+  Escape:'pause',KeyP:'pause',KeyQ:'shop',KeyR:'garage',KeyH:'home',KeyV:'remote',
+  KeyF:'scan',KeyE:'interact',KeyM:'map',Tab:'map',KeyC:'view',KeyT:'toggle',
+  Digit1:'tool:0',Digit2:'tool:1',Digit3:'tool:2',Digit4:'tool:3',
+  Space:'jump',KeyL:'lock',KeyB:'boost',BracketLeft:'prev',BracketRight:'next'
+};
+const menuKeys={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',
+  KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right'};
+const padKeys=['jump','home','interact','shop','prev','next','toggle',null,'map',
+  'pause','boost','remote','scan','garage',null,'view'];
+const padMenu=['confirm','back',null,null,null,null,null,null,'back','pause'];
+export function stick(x,y,dead,curve=1) {
+  const len=Math.hypot(x,y);
+  if (!Number.isFinite(len) || len<=dead) return [0,0];
+  const coeff=(clamp((len-dead)/(1-dead),0,1)**curve)/len;
+  return [x*coeff,y*coeff];
+}
+export class Pad {
+  constructor() {
+    this.buttons=[];
+    this.x=this.y=this.yaw=this.pitch=0;
+    this.dir='';
+    this.index=-1;
+    this.suppress=false;
+  }
+  update(p,live,dt,send,active) {
+    if (!p) {
+      if (this.index!==-1) {
+        this.index=-1;
+        this.x=this.y=this.yaw=this.pitch=0;
+        this.buttons=[];
+        this.dir='';
+        this.suppress=false;
+      }
+      return;
+    }
+    this.index=p.index;
+    const prev=this.buttons;
+    const now=Array.from({length:16},(_,i)=>{
+      const b=p.buttons[i];
+      if (!b) return false;
+      return (i===6||i===7) && b.value!==undefined?b.value>(prev[i]?.16:.29):!!b.pressed;
+    });
+    this.buttons=now;
+    const [x,y]=stick(p.axes[0],-p.axes[1],.17,1.12);
+    const [look,tilt]=stick(p.axes[2],-p.axes[3],.15,1.58);
+    const newKey=now.findIndex((b,i)=>b&&!prev[i]);
+    if (newKey>=0 || Math.hypot(x,y)>.12 || Math.hypot(look,tilt)>.11) active();
+    this.x=x;this.y=y;this.yaw=look;this.pitch=tilt;
+    if (this.suppress) {
+      this.suppress=now.some(Boolean);
+      return;
+    }
+    const set=live?padKeys:padMenu;
+    if (newKey>=0 && set[newKey]) {
+      send(set[newKey]);
+      return;
+    }
+    if (!live) {
+      const dir=now[12]||y>.55?'up':now[13]||y<-.55?'down':now[14]||x<-.57?'left':now[15]||x>.57?'right':'';
+      this.wait-=dt;
+      if (dir && (this.dir!==dir || this.wait<=0)) {
+        send(dir);
+        this.wait=dir===this.dir?.125:.37;
+      }
+      this.dir=dir;
+    } else this.dir='';
+  }
+}
+
+export class Controls {
+  constructor(canvas,prefs,api) {
+    this.canvas=canvas;
+    this.prefs=prefs;
+    this.api=api;
+    this.pad=new Pad();
+    this.keys=new Set();
+    this.device=matchMedia('(pointer:coarse)').matches?'touch':'keys';
+    this.stick=document.querySelector('#stick');
+    this.thumb=document.querySelector('#thumb');
+    this.clear(true);
+    this.bind();
+    this.modality(this.device,true);
+  }
+  modality(mode,refresh=false) {
+    if (!refresh && this.device===mode) return;
+    this.device=mode;
+    const touch=this.prefs.touch==='on'||(mode==='touch'&&this.prefs.touch!=='off');
+    document.body.dataset.device=mode;
+    document.body.classList.toggle('touch',touch);
+    document.body.classList.toggle('mirror',this.prefs.mirror);
+    this.api.device(mode);
+  }
+  clear(cancelToggles=false) {
+    this.keys.clear();
+    this.jump=this.mouse=this.drag=this.dragRight=false;
+    this.dx=this.dy=this.tx=this.ty=0;
+    this.walkId=this.lookId=this.jumpId=null;
+    this.thumb.style.transform='';
+    this.stick.style.left=this.stick.style.top='';
+    if (cancelToggles) this.auto=this.run=false;
+    this.pad.suppress=this.pad.buttons.some(Boolean);
+    for (const el of document.querySelectorAll('.pressed')) el.classList.remove('pressed');
+  }
+  lock() {
+    if (this.device!=='keys' || document.pointerLockElement || !this.canvas.requestPointerLock) return;
+    // Only runs on an explicit gameplay click or the L shortcut.
+    try { this.canvas.requestPointerLock()?.catch(()=>{}); } catch {}
+  }
+  command(action) {
+    if (this.api.live()) {
+      if (action==='jump') {this.jump=true;return;}
+      if (action==='toggle') this.auto=!this.auto;
+      if (action==='boost') this.run=!this.run;
+      if (action==='lock') {
+        if (document.pointerLockElement) document.exitPointerLock();
+        else this.lock();
+        return;
+      }
+    }
+    this.api.action(action);
+  }
+  bind() {
+    const c=this.canvas;
+    document.addEventListener('pointerdown',e=>{
+      if (e.pointerType!=='mouse') this.modality('touch');
+      else this.modality('keys');
+      this.api.audio();
+    },{capture:true});
+    document.addEventListener('keydown',e=>{
+      if (e.metaKey||e.altKey||e.ctrlKey||e.isComposing) return;
+      const k=e.code;
+      this.modality('keys');
+      this.api.audio();
+      if (!this.api.live()) {
+        const dir=menuKeys[k];
+        if (dir) {e.preventDefault();this.command(dir);}
+        else if (k==='Escape' || k==='KeyP') {e.preventDefault();if (!e.repeat) this.command('back');}
+        else if (k==='Enter'||k==='Space') {
+          if (e.repeat) e.preventDefault();
+          else if (!e.target.closest('button,a,summary,input')) {e.preventDefault();this.command('confirm');}
+        } else if (['KeyQ','KeyR','KeyM'].includes(k) && !e.repeat) this.command(single[k]);
+        return;
+      }
+      if (!(single[k]||menuKeys[k]||['ShiftLeft','ShiftRight','KeyZ'].includes(k))) return;
+      e.preventDefault();
+      this.keys.add(k);
+      if (single[k] && !e.repeat) this.command(single[k]);
+    });
+    document.addEventListener('keyup',e=>this.keys.delete(e.code));
+    c.addEventListener('contextmenu',e=>e.preventDefault());
+    c.addEventListener('wheel',e=>{
+      if (!this.api.live() || e.ctrlKey || Math.abs(e.deltaY)<2) return;
+      e.preventDefault();
+      if (performance.now()<(this.wheelAt||0)) return;
+      this.wheelAt=performance.now()+145;
+      this.modality('keys');
+      this.command(e.deltaY<0?'prev':'next');
+    },{passive:false});
+    document.addEventListener('pointerlockchange',()=>{
+      const was=this.locked;
+      this.locked=document.pointerLockElement===c;
+      document.body.classList.toggle('captured',this.locked);
+      if (was&&!this.locked&&this.api.live()) this.command('pause');
+      if (this.locked && !this.api.live()) document.exitPointerLock();
+    });
+    c.addEventListener('mousedown',e=>{
+      if (!this.api.live() || e.sourceCapabilities?.firesTouchEvents) return;
+      if (e.button===0) {
+        this.mouse=this.drag=true;
+        this.lock();
+      } else if (e.button===2) this.command('toggle');
+      e.preventDefault();
+    });
+    document.addEventListener('mouseup',e=>{
+      if (e.button===0) this.mouse=this.drag=false;
+    });
+    document.addEventListener('mousemove',e=>{
+      if (!this.api.live()||(!this.locked&&!this.drag)) return;
+      if (Math.abs(e.movementX)+Math.abs(e.movementY)>0) this.modality('keys');
+      this.dx+=clamp(e.movementX,-280,280)*.00225;
+      this.dy-=clamp(e.movementY,-280,280)*.0021;
+    });
+    c.addEventListener('pointerdown',e=>{
+      if (e.pointerType==='mouse'||!this.api.live()) return;
+      e.preventDefault();
+      const moveSide=this.prefs.mirror?e.clientX>innerWidth*.56:e.clientX<innerWidth*.44;
+      if (moveSide&&this.walkId===null) {
+        this.walkId=e.pointerId;
+        this.ox=e.clientX;this.oy=e.clientY;
+        this.stick.style.left=this.ox+'px';this.stick.style.top=this.oy+'px';
+      } else if (this.lookId===null) {
+        this.lookId=e.pointerId;
+        this.lx=e.clientX;this.ly=e.clientY;
+      } else return;
+      c.setPointerCapture(e.pointerId);
+    });
+    c.addEventListener('pointermove',e=>{
+      if (e.pointerId===this.walkId) {
+        const size=Math.max(32,this.stick.offsetWidth*.36);
+        const x=(e.clientX-this.ox)/size,y=(this.oy-e.clientY)/size;
+        const len=Math.max(1,Math.hypot(x,y));
+        [this.tx,this.ty]=stick(x,y,.08,.96);
+        this.thumb.style.transform='translate('+size*x/len+'px,'+-size*y/len+'px)';
+      } else if (e.pointerId===this.lookId) {
+        const sensitivity=2.28/clamp(Math.min(innerWidth,innerHeight),320,700);
+        this.dx+=(e.clientX-this.lx)*sensitivity;
+        this.dy-=(e.clientY-this.ly)*sensitivity*.84;
+        this.lx=e.clientX;this.ly=e.clientY;
+      }
+    });
+    const lift=e=>{
+      if (e.pointerId===this.walkId) {
+        this.tx=this.ty=0;this.walkId=null;
+        this.thumb.style.transform=this.stick.style.left=this.stick.style.top='';
+      }
+      if (e.pointerId===this.lookId) this.lookId=null;
+      if (e.pointerId===this.jumpId) this.jumpId=null;
+      const btn=e.target.closest?.('[data-press]');
+      btn?.classList.remove('pressed');
+    };
+    for (const name of ['pointerup','pointercancel','lostpointercapture']) document.addEventListener(name,lift);
+    for (const btn of document.querySelectorAll('[data-press]')) {
+      btn.addEventListener('pointerdown',e=>{
+        if (!this.api.live()||e.button!==0) return;
+        e.preventDefault();
+        btn.classList.add('pressed');
+        btn.setPointerCapture(e.pointerId);
+        if (btn.dataset.press==='jump') this.jumpId=e.pointerId;
+        this.command(btn.dataset.press);
+      });
+      btn.addEventListener('click',e=>{if (!e.detail && this.api.live()) this.command(btn.dataset.press);});
+      btn.addEventListener('contextmenu',e=>e.preventDefault());
+    }
+    const suspend=()=>{
+      this.clear(true);
+      if (this.api.live()) this.command('pause');
+      this.api.sleep();
+    };
+    window.addEventListener('blur',suspend);
+    document.addEventListener('visibilitychange',()=>{if (document.hidden) suspend();});
+    window.addEventListener('gamepaddisconnected',e=>{
+      if (e.gamepad.index===this.pad.index && this.device==='pad') {
+        this.pad.update(null);
+        suspend();
+        this.modality('keys');
+      }
+    });
+  }
+  poll(dt) {
+    let pad=null;
+    try {
+      const all=navigator.getGamepads?.();
+      if (all) pad=all[this.pad.index]||Array.from(all).find(p=>p?.connected && p.mapping==='standard');
+    } catch {}
+    this.pad.update(pad,this.api.live(),dt,a=>this.command(a),()=>this.modality('pad'));
+  }
+  sample(dt) {
+    const k=code=>Number(this.keys.has(code));
+    const pad=this.pad;
+    const x=k('KeyD')-k('KeyA')+this.tx+pad.x;
+    const y=k('KeyW')-k('KeyS')+this.ty+pad.y;
+    const yaw=(this.dx+dt*(pad.yaw*3.46+(k('ArrowRight')-k('ArrowLeft'))*2.55))*this.prefs.sensitivity;
+    const pitch=(this.dy+dt*(pad.pitch*2.57+(k('ArrowUp')-k('ArrowDown'))*1.8))*this.prefs.sensitivity;
+    const hold=!!(k('Space')||this.jumpId!==null||(!pad.suppress&&pad.buttons[0]));
+    const run=!!(this.run||k('ShiftLeft')||k('ShiftRight'));
+    const fire=!!(this.auto||this.mouse||k('KeyZ')||(!pad.suppress&&pad.buttons[7]));
+    const jump=this.jump;
+    this.dx=this.dy=0;
+    this.jump=false;
+    return {x,y,yaw,pitch,hold,run,fire,jump};
+  }
+}

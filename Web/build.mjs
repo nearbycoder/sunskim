@@ -1,0 +1,17 @@
+import { copyFile, mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+const outdir=resolve(import.meta.dir,'../docs/play');
+await mkdir(outdir,{recursive:true});
+const result=await Bun.build({
+  entrypoints:[resolve(import.meta.dir,'src/main.js')],
+  target:'browser', format:'iife',minify:true, outdir, naming:'game.js',
+  define:{SUNSKIM_TEST:'false'},
+  banner:'/*! SUNSKIM | Includes Three.js, copyright 2010-2025 Three.js authors. See THREE-LICENSE.txt */'
+});
+if (!result.success) {
+  console.error(result.logs);
+  process.exit(1);
+}
+await copyFile(resolve(import.meta.dir,'node_modules/three/LICENSE'),resolve(outdir,'THREE-LICENSE.txt'));
+for (const file of result.outputs) console.log(file.path,file.size,'bytes');

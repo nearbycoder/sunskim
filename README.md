@@ -1,10 +1,16 @@
 # SUNSKIM
 
+[![SUNSKIM — Clean the moon. Bring back the light.](docs/assets/sunskim.jpg)](https://nearbycoder.github.io/sunskim/)
+
+**[Play in browser](https://nearbycoder.github.io/sunskim/play/)** · **[Download for Windows](https://github.com/nearbycoder/sunskim/releases/download/v1.0.0/Sunskim-Windows.zip)** · [Game site and trailer](https://nearbycoder.github.io/sunskim/) · [All downloads and checksums](https://github.com/nearbycoder/sunskim/releases/tag/v1.0.0)
+
 Clean the dust off a moon full of solar panels. Bring each load to a relay, watch the courier launch, and spend the credits on faster ways to sweep. Vesper is a continuous globe with six sectors, twelve hidden sun cores, craters and working observatories.
 
 SUNSKIM is an original Windows game built with Unreal Engine 5.9 and [Bloodshot](https://github.com/anomalyco/bloodshot). The suit, rigs, terrain, characters, graphics, music, and missions were created for this project.
 
 ## Play
+
+The [browser demo](https://nearbycoder.github.io/sunskim/play/) is a complete solo shift on a smaller moon. Use a current browser with WebGL 2. It saves locally on this device. The full Unreal Engine game for Windows includes LAN co-op and keeps its own save.
 
 Extract **Sunskim-Windows.zip** and run **Windows/Sunskim.exe**. Keep the two neighboring folders with the executable. You can play solo offline or host a shift for up to 16 players on a trusted LAN. See the [play guide](Play%20guide.txt) for the full control list, gear, saves, troubleshooting, and hosting.
 
