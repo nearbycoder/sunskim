@@ -1,0 +1,5 @@
+﻿SUNTEST DEMO start fixed_dt=0.0166667 stride=1
+SUNTEST DEMO first tank=220
+SUNTEST DEMO shipment=220
+SUNTEST MIX hz=48000 channels=2 seconds=40.000 peak=0.4033 rms=0.0249
+SUNTEST END failures=0 demo=2400

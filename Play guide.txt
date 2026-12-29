@@ -1,0 +1,118 @@
+SUNSKIM
+A solar recovery game for Windows  |  v1.0
+
+Extract the whole ZIP, open Windows, and run Sunskim.exe. Keep the Engine
+and Sunskim folders with it. Choose Start shift or Continue shift.
+
+YOUR FIRST SHIPMENT
+
+1. Sweep while walking across the pink dust. A clean patch turns into
+   blue solar glass. Keep moving so the brush reaches fresh ground.
+2. Fill your first tank with 220 dust. Use Return to relay, then Interact
+   to ship it at full value. The little courier takes off when you sell.
+3. Open the workshop and buy the spin mop for 195 credits. Upgrade your
+   tank next. A remote shipment outside relay range pays 80 percent.
+4. Open the globe to jump to fresh dust in any of six sectors. Scan points
+   to nearby dust and a sun core for six seconds. Each of the 12 optional
+   cores pays 750 credits. Each restored sector earns another 6,000.
+5. Clear every sector to finish. The orbital array clears scattered specks
+   in the final half percent. You can keep exploring after the celebration.
+
+CONTROLS
+
+Action                       Keyboard and mouse          Xbox controller
+Move and look                WASD and mouse              Left and right sticks
+Sweep while held             Left mouse                  RT
+Toggle continuous sweep      Right mouse                 LT
+Sprint or boost              Hold Shift                  Click left stick
+Jump or hold to fly          Space                       A
+Interact or ship             E                           X
+Return to relay              H                           B
+Remote shipment              V                           Click right stick
+Select tool                  Wheel or 1 to 4             LB and RB
+Workshop                     Q                           Y
+Travel map                   Tab or M                    View
+Scan                         F                           D-pad up
+Garage                       R                           D-pad down
+Install relay kit            G                           D-pad left
+Change camera                C                           D-pad right
+Pause                        Esc or P                    Menu
+Menu navigation              Mouse, WASD or arrows       Left stick or D-pad
+Confirm or go back           Click or Enter, Esc         A, B
+
+Menus follow the active input. Hold the D-pad or arrow keys to scroll.
+F9 hides the HUD for photos. F10 switches the touch overlay on or off.
+In Settings you can change the frame limit, field of view, camera sway,
+music, sound effects and sensitivity for each input. Graphics & frame rate
+lets you lower the 3D render scale, reduce shadows, or show a frame meter.
+Try a 60 FPS limit and 80 percent scale on slower hardware. Controller & touch
+adds dead zones, aim response, vibration, a mirrored layout, a fixed pad,
+toggle sprint for the keyboard and an option to keep toggles after menus.
+
+WINDOWS MULTITOUCH
+
+Touch the screen to show the controls. Drag the left pad to move and swipe
+open space on the right to look. Tap the brush to keep sweeping. You can
+move, aim and hold jump together. A gold button means the action is active.
+Under Touch layout, choose Left to put the brush on the left and movement
+on the right. The menu and the travel map also respond to taps.
+In portrait, the travel list sits below the globe and the workshop uses
+one column. The game adjusts when you resize the window.
+
+Brush        Toggle continuous sweep      Chevrons     Jump or hold to fly
+Arrow        Interact or ship nearby      Rocket       Remote shipment
+House        Return to relay              Runner       Toggle sprint
+Two arrows   Cycle tools                  Antenna      Install relay kit
+Vehicle      Open garage                  Eye          Change camera
+Radar        Scan                         Globe        Travel map
+Store        Workshop                     Pause        Break time
+
+GEAR
+
+Hold jump with jet boots to climb. Land to refill. Steer the Bumble rover
+with left and right. The Manta glider can strafe and climb. Stay low to
+collect dust. You can change rigs anywhere in the garage. Choosing a hand
+tool puts you back on foot. Your cargo stays with you when you switch.
+Change camera for a raised view of the cleaning path. The vehicles and
+your pilot remember their camera views separately.
+
+Install a relay on open ground at least 12 metres from the closest relay.
+Sun drones sweep and ship on their own. Upgraded intake fins improve the
+cleaning width and speed of every rig.
+
+PLAY WITH FRIENDS
+
+Use the same game version on a trusted local network. Each player needs a
+separate game instance. Select Play co-op, then Host shift on one PC.
+The host can see their address in the pause menu. Everyone else selects
+Join crew, enters the host's IPv4 address, and selects Connect. The host
+listens on UDP 7777. Allow the game on the private network if prompted.
+Up to 16 players can join a shift including the host.
+
+The crew shares the moon, credits and upgrades. Each pilot has their own
+tank. Opening a menu leaves a crew game running. The host keeps the save.
+Guests return to their own solo progress when they leave. To finish a
+session together, the host can choose Close crew session, then Save & close.
+
+SAVING AND STARTUP
+
+The game autosaves every 24 seconds and at important events. You can also
+choose Save shift from the pause menu. Restart moon replaces your shift
+after a confirmation. Back up your saves before moving to another PC.
+
+The Windows release normally keeps Vesper.sun and Vesper.sun.previous in
+%LOCALAPPDATA%\Sunskim\Saved\SaveGames. The previous file is a recovery
+copy. The game checks it automatically if the main save is unreadable.
+
+Use a 64-bit Windows PC with current graphics drivers. If the game will
+not start in DirectX 12, run Sunskim.exe -d3d11 from a terminal in this
+folder. The -TouchUI and -PadUI options set the initial controls display.
+If Windows reports a missing Visual C++ runtime, install the latest x64
+Visual C++ Redistributable from Microsoft.
+https://aka.ms/vs/17/release/vc_redist.x64.exe
+
+CREDITS
+
+SUNSKIM uses Unreal Engine 5.9. The courier model and launch motion were
+made with Bloodshot by Anomaly. Barlow is by the Barlow Project Authors
+under the SIL Open Font License. See the adjacent license and notices.

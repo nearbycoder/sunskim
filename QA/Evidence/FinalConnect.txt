@@ -1,0 +1,3 @@
+﻿SUNTEST cancellation errors=0
+SUNTEST failed join notice 'No reply. Check the host address and try again.'
+SUNTEST END failures=0

@@ -1,0 +1,7 @@
+SUNTEST STRESS Vortex restored=6999 cargo=6660 cumulative_frames=1439
+SUNTEST STRESS Bumble restored=13535 cargo=13535 cumulative_frames=2878
+SUNTEST STRESS Manta restored=39679 cargo=39679 cumulative_frames=4304
+SUNTEST STRESS Glider and drones restored=34365 cargo=30696 cumulative_frames=5742
+SUNTEST STRESS Sun lance and drones restored=15799 cargo=12127 cumulative_frames=7181
+SUNTEST STRESS n=7181 seconds=59.998 average_fps=119.69 p50=8.333ms p95=8.358ms p99=8.631ms p999=12.315ms max=17.812ms over16ms=2 over33ms=0 dust=110377 distance=840.58m
+SUNTEST END failures=0

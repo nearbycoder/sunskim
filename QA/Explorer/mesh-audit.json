@@ -1,0 +1,317 @@
+{
+  "body": {
+    "vertices": 14531,
+    "triangles": 19912,
+    "bytes": 645824,
+    "min_xyz": [
+      -38.394,
+      -26.71,
+      48.0
+    ],
+    "max_xyz": [
+      23.182,
+      26.71,
+      108.72
+    ],
+    "smallest_area_cm2": 0.00125689,
+    "min_face_normal_alignment": 0.48362,
+    "degenerate_triangles": 0,
+    "opposed_normals": 0,
+    "mixed_emission_faces": 0,
+    "max_unit_normal_error": 4.025609867674973e-08
+  },
+  "helmet": {
+    "vertices": 8346,
+    "triangles": 12312,
+    "bytes": 381444,
+    "min_xyz": [
+      -35.16,
+      -40.555,
+      104.35
+    ],
+    "max_xyz": [
+      34.834,
+      40.555,
+      163.85
+    ],
+    "smallest_area_cm2": 0.00381858,
+    "min_face_normal_alignment": 0.85394,
+    "degenerate_triangles": 0,
+    "opposed_normals": 0,
+    "mixed_emission_faces": 0,
+    "max_unit_normal_error": 4.0930031808272815e-08
+  },
+  "legL": {
+    "vertices": 6500,
+    "triangles": 9216,
+    "bytes": 292604,
+    "min_xyz": [
+      -17.638,
+      -26.59,
+      0.0
+    ],
+    "max_xyz": [
+      18.274,
+      -2.133,
+      65.2
+    ],
+    "smallest_area_cm2": 0.00613307,
+    "min_face_normal_alignment": 0.86692,
+    "degenerate_triangles": 0,
+    "opposed_normals": 0,
+    "mixed_emission_faces": 0,
+    "max_unit_normal_error": 4.195932046258122e-08
+  },
+  "legR": {
+    "vertices": 6500,
+    "triangles": 9216,
+    "bytes": 292604,
+    "min_xyz": [
+      -17.638,
+      2.133,
+      0.0
+    ],
+    "max_xyz": [
+      18.274,
+      26.59,
+      65.2
+    ],
+    "smallest_area_cm2": 0.00613307,
+    "min_face_normal_alignment": 0.86692,
+    "degenerate_triangles": 0,
+    "opposed_normals": 0,
+    "mixed_emission_faces": 0,
+    "max_unit_normal_error": 4.195932046258122e-08
+  },
+  "armL": {
+    "vertices": 7218,
+    "triangles": 10780,
+    "bytes": 331476,
+    "min_xyz": [
+      -11.9,
+      -46.245,
+      39.933
+    ],
+    "max_xyz": [
+      25.5,
+      -16.818,
+      102.128
+    ],
+    "smallest_area_cm2": 0.00212072,
+    "min_face_normal_alignment": 0.62099,
+    "degenerate_triangles": 0,
+    "opposed_normals": 0,
+    "mixed_emission_faces": 0,
+    "max_unit_normal_error": 4.397751052209742e-08
+  },
+  "armR": {
+    "vertices": 7218,
+    "triangles": 10780,
+    "bytes": 331476,
+    "min_xyz": [
+      -11.719,
+      16.821,
+      62.26
+    ],
+    "max_xyz": [
+      42.304,
+      45.792,
+      102.342
+    ],
+    "smallest_area_cm2": 0.00212071,
+    "min_face_normal_alignment": 0.53333,
+    "degenerate_triangles": 0,
+    "opposed_normals": 0,
+    "mixed_emission_faces": 0,
+    "max_unit_normal_error": 4.1575439535535e-08
+  },
+  "glove": {
+    "vertices": 5217,
+    "triangles": 7748,
+    "bytes": 239064,
+    "min_xyz": [
+      -49.711,
+      -6.407,
+      -31.007
+    ],
+    "max_xyz": [
+      6.304,
+      27.086,
+      6.47
+    ],
+    "smallest_area_cm2": 0.00314999,
+    "min_face_normal_alignment": 0.53337,
+    "degenerate_triangles": 0,
+    "opposed_normals": 0,
+    "mixed_emission_faces": 0,
+    "max_unit_normal_error": 4.1575439535535e-08
+  },
+  "tool0": {
+    "vertices": 10176,
+    "triangles": 13536,
+    "bytes": 447372,
+    "min_xyz": [
+      -7.082,
+      -16.215,
+      -12.72
+    ],
+    "max_xyz": [
+      58.33,
+      16.215,
+      17.155
+    ],
+    "smallest_area_cm2": 0.0007436,
+    "min_face_normal_alignment": 0.92158,
+    "degenerate_triangles": 0,
+    "opposed_normals": 0,
+    "mixed_emission_faces": 0,
+    "max_unit_normal_error": 3.8125435031233224e-08
+  },
+  "tool0spin": {
+    "vertices": 4970,
+    "triangles": 6760,
+    "bytes": 220292,
+    "min_xyz": [
+      44.806,
+      -10.69,
+      -2.194
+    ],
+    "max_xyz": [
+      63.194,
+      10.69,
+      16.194
+    ],
+    "smallest_area_cm2": 0.12303053,
+    "min_face_normal_alignment": 0.89476,
+    "degenerate_triangles": 0,
+    "opposed_normals": 0,
+    "mixed_emission_faces": 0,
+    "max_unit_normal_error": 4.1724134369758303e-08
+  },
+  "tool1": {
+    "vertices": 10514,
+    "triangles": 14128,
+    "bytes": 463940,
+    "min_xyz": [
+      -6.74,
+      -8.683,
+      -12.72
+    ],
+    "max_xyz": [
+      58.56,
+      8.683,
+      18.93
+    ],
+    "smallest_area_cm2": 0.00174997,
+    "min_face_normal_alignment": 0.94028,
+    "degenerate_triangles": 0,
+    "opposed_normals": 0,
+    "mixed_emission_faces": 0,
+    "max_unit_normal_error": 3.4984724117670396e-08
+  },
+  "tool1spin": {
+    "vertices": 5708,
+    "triangles": 8848,
+    "bytes": 266012,
+    "min_xyz": [
+      58.74,
+      -16.788,
+      -10.048
+    ],
+    "max_xyz": [
+      77.278,
+      17.171,
+      23.907
+    ],
+    "smallest_area_cm2": 0.0146998,
+    "min_face_normal_alignment": 0.96182,
+    "degenerate_triangles": 0,
+    "opposed_normals": 0,
+    "mixed_emission_faces": 0,
+    "max_unit_normal_error": 4.0979884818881374e-08
+  },
+  "tool2": {
+    "vertices": 13204,
+    "triangles": 19384,
+    "bytes": 602332,
+    "min_xyz": [
+      -6.74,
+      -17.69,
+      -12.72
+    ],
+    "max_xyz": [
+      62.0,
+      17.69,
+      22.73
+    ],
+    "smallest_area_cm2": 0.00190919,
+    "min_face_normal_alignment": 0.65555,
+    "degenerate_triangles": 0,
+    "opposed_normals": 0,
+    "mixed_emission_faces": 0,
+    "max_unit_normal_error": 4.026966116121855e-08
+  },
+  "tool2spin": {
+    "vertices": 1498,
+    "triangles": 2316,
+    "bytes": 69748,
+    "min_xyz": [
+      13.305,
+      -10.83,
+      -4.034
+    ],
+    "max_xyz": [
+      19.06,
+      10.83,
+      18.034
+    ],
+    "smallest_area_cm2": 0.0557178,
+    "min_face_normal_alignment": 0.95595,
+    "degenerate_triangles": 0,
+    "opposed_normals": 0,
+    "mixed_emission_faces": 0,
+    "max_unit_normal_error": 3.6997711783115506e-08
+  },
+  "tool3": {
+    "vertices": 13220,
+    "triangles": 18432,
+    "bytes": 591356,
+    "min_xyz": [
+      -6.74,
+      -11.222,
+      -12.72
+    ],
+    "max_xyz": [
+      72.914,
+      11.222,
+      18.222
+    ],
+    "smallest_area_cm2": 0.00190917,
+    "min_face_normal_alignment": 0.94028,
+    "degenerate_triangles": 0,
+    "opposed_normals": 0,
+    "mixed_emission_faces": 0,
+    "max_unit_normal_error": 4.011966736605643e-08
+  },
+  "tool3spin": {
+    "vertices": 3008,
+    "triangles": 4816,
+    "bytes": 142028,
+    "min_xyz": [
+      34.545,
+      -13.225,
+      -8.467
+    ],
+    "max_xyz": [
+      57.917,
+      14.832,
+      18.583
+    ],
+    "smallest_area_cm2": 0.00509098,
+    "min_face_normal_alignment": 0.93724,
+    "degenerate_triangles": 0,
+    "opposed_normals": 0,
+    "mixed_emission_faces": 0,
+    "max_unit_normal_error": 4.286190513624888e-08
+  }
+}

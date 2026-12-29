@@ -1,0 +1,139 @@
+{
+  "files": {
+    "buggy": {
+      "vertices": 15004,
+      "triangles": 21746,
+      "bytes": 681076,
+      "min_cm": [
+        -127.95,
+        -93.65,
+        20.5
+      ],
+      "max_cm": [
+        150.6,
+        93.65,
+        176.9
+      ],
+      "min_area_cm2": 0.0165,
+      "min_normal_dot_face": 0.57733,
+      "max_unit_normal_error": 8.344650268554688e-07,
+      "sha256": "b7d4307f4ac379cda75240a36f6bb9171eade5f27f181e4480a12e5710c1cca8"
+    },
+    "hover": {
+      "vertices": 21935,
+      "triangles": 27160,
+      "bytes": 940112,
+      "min_cm": [
+        -213.0,
+        -243.9147,
+        18.4444
+      ],
+      "max_cm": [
+        216.92,
+        243.9147,
+        155.0
+      ],
+      "min_area_cm2": 0.024,
+      "min_normal_dot_face": 0.45355,
+      "max_unit_normal_error": 8.344650268554688e-07,
+      "sha256": "db64db2e83ea9432aeb9e0a34aec07aaf3773151bcd2ec687c1351b038548b75"
+    },
+    "wheel": {
+      "vertices": 3550,
+      "triangles": 2680,
+      "bytes": 131572,
+      "min_cm": [
+        -33.9995,
+        -13.2,
+        -33.991
+      ],
+      "max_cm": [
+        33.9995,
+        18.475,
+        33.991
+      ],
+      "min_area_cm2": 0.27176,
+      "min_normal_dot_face": 0.86602,
+      "max_unit_normal_error": 8.344650268554688e-07,
+      "sha256": "47c53b98324d2e9f151c0c52cb3f821dc4269f2140d461febec53e82f9bbf85a"
+    },
+    "fan": {
+      "vertices": 1612,
+      "triangles": 1784,
+      "bytes": 66556,
+      "min_cm": [
+        -66.4982,
+        -66.4982,
+        -10.0
+      ],
+      "max_cm": [
+        66.4982,
+        66.4982,
+        12.75
+      ],
+      "min_area_cm2": 0.25167,
+      "min_normal_dot_face": 0.81052,
+      "max_unit_normal_error": 8.344650268554688e-07,
+      "sha256": "5eeef3e95559754ec8165f787fe2e14f4508adf4443869225fe980a80f190afc"
+    },
+    "brush": {
+      "vertices": 2362,
+      "triangles": 1848,
+      "bytes": 88324,
+      "min_cm": [
+        -50.3966,
+        -50.3966,
+        -10.0
+      ],
+      "max_cm": [
+        50.3966,
+        50.3966,
+        11.6
+      ],
+      "min_area_cm2": 0.97427,
+      "min_normal_dot_face": 0.86602,
+      "max_unit_normal_error": 7.748603820800781e-07,
+      "sha256": "7aaf67d4b87f33d404db4994254fc9b7d086c929945f3154e4cee336c0ada0a8"
+    }
+  },
+  "front_steering_limit_radians": 1,
+  "assembled_triangles": {
+    "buggy": 36162,
+    "hover": 30728
+  },
+  "conservative_clearance_cm_capped_at_25": {
+    "tread_0": 4.1218,
+    "outer_hub_0": 9.1218,
+    "tread_1": 4.1218,
+    "outer_hub_1": 9.1218,
+    "tread_2": 4.1218,
+    "outer_hub_2": 9.1218,
+    "full_steering_sweep_2": 1.6493,
+    "tread_3": 4.1218,
+    "outer_hub_3": 9.1218,
+    "full_steering_sweep_3": 1.6493,
+    "bristles_0": 25.0,
+    "brush_cap_0": 25.0,
+    "brush_hub_0": 25.0,
+    "bristles_1": 25.0,
+    "brush_cap_1": 25.0,
+    "brush_hub_1": 25.0,
+    "between_brushes": 4.0,
+    "fan_blades_0": 2.8907,
+    "fan_motor_0": 25.0,
+    "fan_blades_1": 2.8907,
+    "fan_motor_1": 25.0,
+    "tire_to_bristles": 2.8934,
+    "tire_to_brush_cap": 8.3001
+  },
+  "ground_gap_cm": {
+    "wheel": [
+      -0.0,
+      0.04184
+    ],
+    "brush": [
+      0.0,
+      0.0
+    ]
+  }
+}

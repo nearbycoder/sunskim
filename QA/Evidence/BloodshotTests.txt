@@ -1,0 +1,28 @@
+Bloodshot aab30fb9f9a734af03599244416dfc6c677d23ed on Windows 11
+Test totals and locations from the upstream runner. The GLB exporter is used at build time.
+
+GLB exporter with BLOOD_NO_VERDICT_CACHE=1
+ok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0
+
+Repository check with shaderc on PATH
+listed=0 picked=2743 executed=2743 passed=2736 failed=7 skipped=0 refused=0
+Failures
+src/host/tests/pathtrace_sampling_tests.blood:89
+src/host/tests/gpu_hdr_tests.blood:66
+src/host/tests/gpu_cloud_tests.blood:57
+src/host/tests/pathtrace_openpbr_tests.blood:406
+src/host/tests/gpu_mac_hardening_tests.blood:137
+src/host/tests/gpu_gfx_tests.blood:307
+src/host/tests/gpu_cinema_math_tests.blood:75
+
+Repository check with the Direct3D 12 backend and DXC
+listed=0 picked=2743 executed=1360 passed=2735 failed=8 skipped=0 refused=0 cached=1383
+Failures
+src/host/tests/pathtrace_sampling_tests.blood:89
+src/host/tests/gpu_map_tests.blood:39
+src/host/tests/gpu_hdr_tests.blood:66
+src/host/tests/gpu_cloud_tests.blood:57
+src/host/tests/gpu_mac_hardening_tests.blood:137
+src/host/tests/gpu_field_tests.blood:72
+src/host/tests/gpu_gfx_tests.blood:307
+src/host/tests/gpu_cinema_math_tests.blood:75

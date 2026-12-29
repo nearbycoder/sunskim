@@ -1,0 +1,14 @@
+SUNTEST JOURNEY 5.1s purchase=Spin mop balance=25 restored=0.04%
+SUNTEST JOURNEY 43.6s purchase=Bumble rover balance=0 restored=1.50%
+SUNTEST JOURNEY 64.9s purchase=Sun drones balance=8 restored=3.56%
+SUNTEST JOURNEY 151.9s purchase=Manta glider balance=9 restored=14.01%
+SUNTEST JOURNEY 163.3s purchase=Sun drones balance=28 restored=18.85%
+SUNTEST JOURNEY 184.8s purchase=Sun drones balance=44 restored=28.21%
+SUNTEST PASS Mid-shift save and recovery
+SUNTEST PASS Both shipping paths fund upgrades
+SUNTEST PASS On foot, rover and glider all earn cargo
+SUNTEST PASS All equipment tiers affordable during a shift
+SUNTEST PASS 100 percent through normal play and drones
+SUNTEST PASS Every dust sample accounted for once
+SUNTEST JOURNEY result frames=13536 simulated=451.2s wall=0.42s left=0 balance=235415 shipments=37 travel=8 turns=814 rig=8653/63266/408157 drones=96760
+SUNTEST END failures=0 journey=0

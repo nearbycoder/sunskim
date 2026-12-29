@@ -1,0 +1,6 @@
+SUNSKIM startup check
+Failures=0
+Dust=69
+Credits=69
+Shipments=1
+No profile written

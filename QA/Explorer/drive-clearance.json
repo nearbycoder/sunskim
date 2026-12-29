@@ -1,0 +1,66 @@
+{
+  "tool0": {
+    "length_cm": 70.276,
+    "axis": "+Y",
+    "spin_pivot_cm": [
+      54,
+      0,
+      7
+    ],
+    "contact_cm": [
+      63,
+      0,
+      7
+    ],
+    "sweep_step_cm": 0.0125,
+    "sampled_contact_regions": 0
+  },
+  "tool1": {
+    "length_cm": 84.018,
+    "axis": "+X",
+    "spin_pivot_cm": [
+      62,
+      0,
+      7
+    ],
+    "contact_cm": [
+      77,
+      0,
+      7
+    ],
+    "sweep_step_cm": 0.0125,
+    "sampled_contact_regions": 0
+  },
+  "tool2": {
+    "length_cm": 68.74,
+    "axis": "+X",
+    "spin_pivot_cm": [
+      22,
+      0,
+      7
+    ],
+    "contact_cm": [
+      62,
+      0,
+      7
+    ],
+    "sweep_step_cm": 0.0125,
+    "sampled_contact_regions": 0
+  },
+  "tool3": {
+    "length_cm": 79.654,
+    "axis": "+X",
+    "spin_pivot_cm": [
+      48,
+      0,
+      7
+    ],
+    "contact_cm": [
+      73,
+      0,
+      7
+    ],
+    "sweep_step_cm": 0.0125,
+    "sampled_contact_regions": 0
+  }
+}

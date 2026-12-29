@@ -1,0 +1,4 @@
+SOLARSCALE PASS id=1 tank=23588 shipped=93791 balance=75031 trips=4 left=483045
+SOLARSCALE PASS id=2 tank=26624 shipped=93791 balance=75031 trips=4 left=483045
+SOLARSCALE PASS id=3 tank=24061 shipped=93791 balance=75031 trips=4 left=483045
+SOLARSCALE PASS id=4 tank=19518 shipped=93791 balance=75031 trips=4 left=483045

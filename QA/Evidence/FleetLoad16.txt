@@ -1,0 +1,16 @@
+SOLARSCALE PASS id=1 tank=18551 shipped=287332 balance=232471 trips=16 left=289504
+SOLARSCALE PASS id=2 tank=19881 shipped=287332 balance=232471 trips=16 left=289504
+SOLARSCALE PASS id=3 tank=23188 shipped=287332 balance=232471 trips=16 left=289504
+SOLARSCALE PASS id=4 tank=20123 shipped=287332 balance=232471 trips=16 left=289504
+SOLARSCALE PASS id=5 tank=16921 shipped=287332 balance=232471 trips=16 left=289504
+SOLARSCALE PASS id=6 tank=16557 shipped=287332 balance=232471 trips=16 left=289504
+SOLARSCALE PASS id=7 tank=13059 shipped=287332 balance=232471 trips=16 left=289504
+SOLARSCALE PASS id=8 tank=17940 shipped=287332 balance=232471 trips=16 left=289504
+SOLARSCALE PASS id=9 tank=16833 shipped=287332 balance=232471 trips=16 left=289504
+SOLARSCALE PASS id=10 tank=18509 shipped=287332 balance=232471 trips=16 left=289504
+SOLARSCALE PASS id=11 tank=8703 shipped=287332 balance=232471 trips=16 left=289504
+SOLARSCALE PASS id=12 tank=16290 shipped=287332 balance=232471 trips=16 left=289504
+SOLARSCALE PASS id=13 tank=21134 shipped=287332 balance=232471 trips=16 left=289504
+SOLARSCALE PASS id=14 tank=18535 shipped=287332 balance=232471 trips=16 left=289504
+SOLARSCALE PASS id=15 tank=19221 shipped=287332 balance=232471 trips=16 left=289504
+SOLARSCALE PASS id=16 tank=21887 shipped=287332 balance=232471 trips=16 left=289504

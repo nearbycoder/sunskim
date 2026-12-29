@@ -1,0 +1,5 @@
+numpy==2.6.0
+scipy==1.18.1
+pillow==13.0.0
+resvg_py==0.6.0
+fonttools==4.69.1

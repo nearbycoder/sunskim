@@ -1,0 +1,76 @@
+SUNTEST PASS All face projections round trip
+SUNTEST PASS Brush clears connected seams exactly once
+SUNTEST PASS Scanner agrees with a full search for all 60 routes
+SUNTEST PASS Movement, jump and landing
+SUNTEST PASS Movement, jump and landing
+SUNTEST PASS Movement, jump and landing
+SUNTEST PASS Movement, jump and landing
+SUNTEST max 6s route error 1.265 cm
+SUNTEST PASS 30 to 144 Hz movement agreement
+SUNTEST PASS Cargo stops at capacity
+SUNTEST PASS Shipment credited once
+SUNTEST PASS No double sell or overdraft
+SUNTEST PASS All equipment upgrades
+SUNTEST PASS Relay placement
+SUNTEST PASS All sun cores
+SUNTEST PASS Drones contribute
+SUNTEST PASS Profile and cellular save exact round trip
+SUNTEST PASS Fallback after save corruption
+SUNTEST PASS Recovered backup survives another interrupted save
+SUNTEST PASS Final cleanup and six rewards
+SUNTEST CORE failures=0
+SUNTEST PASS Bloodshot 100-frame motion track
+SUNTEST PASS Title pilot and start controls fit the viewport
+SUNTEST PASS Held D-pad navigates without repeating confirm
+SUNTEST PASS Xbox D-pad and A navigation
+SUNTEST PASS Xbox B then keyboard start
+SUNTEST PASS Keyboard movement, raw mouse pitch and hold sweep
+SUNTEST PASS Radial dead zone rejects drift
+SUNTEST PASS Analog movement, aiming, RT and jump
+SUNTEST PASS Xbox Y opens workshop
+SUNTEST PASS Every workshop item is reachable in this layout
+SUNTEST PASS Relay recall reaches delivery area
+SUNTEST PASS Input action sells at full price
+SUNTEST PASS Touch HUD is selectable
+SUNTEST PASS Touch buttons fit the viewport and accept a centre tap
+SUNTEST PASS Simultaneous touch move, swipe, jump and sweep
+SUNTEST PASS All fingers released cleanly
+SUNTEST PASS Touch map
+SUNTEST PASS Travel globe and destinations fit the viewport
+SUNTEST PASS Tapping a sector travels there
+SUNTEST PASS Touch purchases and tool equip
+SUNTEST PASS Shoulder cycles tools
+SUNTEST PASS Previous tool and third person
+SUNTEST PASS Locked vehicle links to workshop
+SUNTEST PASS Purchase rover
+SUNTEST PASS Glider wings fit the chase view
+SUNTEST PASS Portable relay installed during play
+SUNTEST PASS 100 percent ends shift
+SUNTEST PASS Victory orbit and actions fit the viewport
+SUNTEST PASS Confirmed restart clears session
+SUNTEST PASS Digital-only controller can sweep
+SUNTEST PASS XInput digital event cannot bypass the RT dead zone
+SUNTEST PASS Right trigger starts a sweep
+SUNTEST PASS Trigger hysteresis keeps the brush running
+SUNTEST PASS Right trigger releases fully
+SUNTEST PASS Drift below the configured dead zone keeps keyboard prompts
+SUNTEST PASS Right stick up raises gaze and switches to Xbox prompts
+SUNTEST PASS Toggle sweep and sprint
+SUNTEST PASS Losing focus releases all controls
+SUNTEST PASS Controller settings reached using Xbox buttons
+SUNTEST PASS Advanced input controls tune both sticks
+SUNTEST PASS Touch layout is editable from pause
+SUNTEST PASS Continuous sweep survives menus
+SUNTEST PASS Mirrored touch movement, aiming and jump
+SUNTEST PASS Left-handed touch controls remain reachable
+SUNTEST PASS Graphics menu reachable on Xbox
+SUNTEST PASS Touch adjusts 3D resolution, shadow quality and lighting
+SUNTEST PASS Live frame meter and return from graphics menu
+SUNTEST PASS Restore graphics defaults with keyboard
+SUNTEST PASS Rover starts with chase view
+SUNTEST PASS Xbox camera switch raises the rover view
+SUNTEST PASS Glider shares the vehicle camera preference
+SUNTEST PASS Touch returns to chase without changing on-foot view
+SUNTEST Frame times warm sample n=2197 p50=8.33ms p95=8.37ms p99=11.11ms
+SUNTEST MIX hz=48000 channels=2 seconds=38.357 peak=0.8205 rms=0.0490
+SUNTEST END failures=0
