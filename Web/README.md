@@ -141,6 +141,15 @@ Run from the repository root. The `first` case checks one relay delivery, three 
 
 The [controller-only pilot](test/pad-campaign.js) follows the scanner using the two sticks. It operates menus with D-pad and A, opens the journal through Menu, and checks for Xbox prompts. The [touch-only pilot](test/touch-campaign.js) alternates a floating left pad in portrait with a fixed right pad in landscape. It simulates touch contacts on visible targets and reloads in the other orientation every twelve grades. Both routes place a conveyor before their first full tank. The touch test checks that the rocket stays hidden before 97%. The keyboard and controller pilots try the locked shortcut.
 
+To measure callback timing during a whole shift, run the [keyboard pilot](test/radar-route.js) with `--timing`. It uses a 1920 × 1080 game viewport, **Display** frame limit and **Auto** resolution. Use `--case first` for a short check. The evidence collector expects a complete campaign and the release test machine’s graphics configuration.
+
+~~~sh
+python Web/test/radar.py /path/to/chrome-headless-shell BuildLogs/DisplayCampaign.json --timing --case campaign
+python QA/Evidence/collect.py --supplement-only --play-site docs --radar BuildLogs/DisplayCampaign.json
+~~~
+
+The [observer](test/frame-shift.js) counts animation callbacks on the surrounding page, which stays open across game reloads. It starts at the first sweep and stops when the pilot sees the finale. It excludes the initial load and the last export and reload. The report separates sweeping, deliveries, menus and offline reloads. A gap crossing a menu boundary counts toward a menu. A gap between sweeping and shipping counts toward delivery. A delayed paint can finish after another action has begun, so the labels describe what the pilot was doing when it observed a gap. Buffer widths show when automatic resolution scaled the world. These intervals measure browser scheduling. They cannot establish how many distinct images reached a physical display or how quickly a controller responded.
+
 [The rendered campaign test](test/live.py) drives the real game at 960 × 540 with the 30 fps setting. It polls a simulated Xbox controller, uses keyboard events and presses visible menu buttons. The harness reads game state to steer and check outcomes. It never edits the campaign or advances time. Its private test bundle is compiled from the release sources with read access for assertions. Use `--case first` for just the first delivery and workshop visit or `--case campaign` for the full wall-clock run. Both require a fresh report path. The optional `remote` and `finale` cases require the ordinary playthrough checkpoints from `bun Web/test/endgame.mjs`.
 
 ~~~sh

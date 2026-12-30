@@ -5,6 +5,7 @@ The input logs stay local. Only allowlisted measurements and screenshots leave
 the test folders. See Verification.md for invocation and test boundaries.
 """
 import argparse
+from collections import Counter
 import csv
 from datetime import datetime
 from hashlib import sha256
@@ -1423,11 +1424,17 @@ def hud_exports(rows, initial, gear, pad, touch=False):
 
 def hud_sources(d, site, drivers_root, pad, touch):
     size = (390,844) if touch else (800,450) if pad else (960,540)
+    timing = 'frame-shift.js' in d['hashes']
+    if timing:
+        check(not pad and not touch and 'Direct3D11' in d['renderer'],'Unexpected timing pilot')
+        size = (1920,1080)
     check((d['width'],d['height'])==size and 'RTX 4080' in d['renderer'],
           'Unexpected HUD test configuration')
     files = [site/'play'/n for n in ('index.html','game.js','game.css','sw.js')]
     drivers = (['touch-campaign.js','touch-pointer.js'] if touch else
                ['pad-campaign.js','pad-route.js'] if pad else ['radar-route.js'])
+    if timing:
+        drivers.append('frame-shift.js')
     files.extend(drivers_root/n for n in ['offline-play.html', *drivers])
     hashes = {p.name:sha256(p.read_bytes()).hexdigest() for p in files}
     # The first keyboard pilot started before Git normalized its final CRLF.
@@ -1497,6 +1504,74 @@ def checkpoint_routes(prefix, site, drivers_root):
     suffix = '' if release=='2.1.1' else release.replace('.','')
     table('CheckpointRoutes'+suffix+'.csv',routes)
     print('PASS',len(routes),'offline import, movement, shipment and reload checks')
+
+
+def interval_stats(counts):
+    """Nearest-rank percentiles of callback gaps recorded to tenths of a millisecond."""
+    check(counts and all(type(gap) is int and gap>0 and type(n) is int and n>0
+                         for gap,n in counts.items()),'Invalid callback histogram')
+    frames = sum(counts.values())
+    ticks = sum(gap*n for gap,n in counts.items())
+    def percentile(q):
+        target = math.ceil(frames*q)
+        for gap in sorted(counts):
+            target -= counts[gap]
+            if target <= 0:
+                return gap/10
+    return dict(callbacks=frames,seconds=ticks/10000,perSecond=round(frames*10000/ticks,3),
+                p50ms=percentile(.5),p99ms=percentile(.99),p999ms=percentile(.999),maxMs=max(counts)/10,
+                over25ms=sum(n for gap,n in counts.items() if gap>250),
+                over50ms=sum(n for gap,n in counts.items() if gap>500))
+
+
+def display_observations(events, grades):
+    """Reconcile the whole frame timeline, including the intervals spent out of play."""
+    phases = ('sweep','delivery','workshop','map','garage','journal','reload')
+    results = []
+    combined = {k:Counter() for k in (*phases,'play','all')}
+    seen = set()
+    previous = 0
+    for e in events:
+        if e['kind']!='frames':
+            continue
+        g,phase = e['grade'],e['phase']
+        check(type(g) is int and previous<=g<=len(grades) and g>0 and phase in phases
+              and (g,phase) not in seen,'Unexpected or repeated timing record')
+        seen.add((g,phase))
+        previous = g
+        counts = Counter()
+        check(isinstance(e['ticks'],dict),'Invalid callback histogram')
+        for key,n in e['ticks'].items():
+            check(isinstance(key,str) and re.fullmatch('[1-9][0-9]*',key) and type(n) is int and n>0,
+                  'Invalid frame count')
+            counts[int(key)] = n
+        check(counts,'Empty frame record')
+        slow = [gap for gap in sorted(counts,reverse=True) if gap>250 for _ in range(min(3,counts[gap]))][:3]
+        peaks = e['slowest']
+        check(isinstance(peaks,list) and all(isinstance(p,list) and len(p)==2 and
+              all(type(v) is int for v in p) for p in peaks) and [p[0] for p in peaks]==slow,
+              'Peak gaps do not match histogram')
+        lo,hi = e['minWidth'],e['maxWidth']
+        check(type(lo) is int and type(hi) is int,'Invalid buffer sizes')
+        if phase in ('sweep','delivery'):
+            check(0<lo<=hi<=1920,'Drawing buffer outside the viewport')
+            combined['play'].update(counts)
+        else:
+            check(lo==hi==0,'Unexpected menu measurement')
+        combined[phase].update(counts)
+        combined['all'].update(counts)
+        start = grades[g-2]['wall'] if g>1 else 0
+        for gap,ms in peaks:
+            check(start-2<=ms/1000 and ms/1000+gap/10000<=grades[g-1]['wall']+.1,'Invalid peak time')
+        results.append(dict(grade=g,phase=phase,**interval_stats(counts),minWidth=lo,maxWidth=hi,
+                            peakAtSeconds=peaks[0][1]/1000 if slow else ''))
+    covered = 0
+    for g,grade in enumerate(grades,1):
+        check((g,'sweep') in seen,'Missing sweep intervals')
+        covered += sum(r['seconds'] for r in results if r['grade']==g)
+        check(abs(grade['wall']-covered)<1,'Frame timeline diverged from campaign clock')
+    check(combined['play'],'Missing play measurements')
+    return results, {name:interval_stats(hist) for name,hist in combined.items() if hist}
 
 
 def hud_campaign(path, site, drivers_root, pad=False, touch=False):
@@ -1571,6 +1646,14 @@ def hud_campaign(path, site, drivers_root, pad=False, touch=False):
                   firstRemoteLoad=remote[0]['load'],firstRemoteCredits=remote[0]['credits']-remote[0]['balance'],
                   **counts,**{k:last[k] for k in 'grade ranks cleaned sent trips load locker inTransit credits fees cores travel'.split()})
     name = 'WallClockTouchHUD' if touch else 'WallClockController' if pad else 'WallClockRadar'
+    if 'frame-shift.js' in d['hashes']:
+        check(version=='2.1.3','Verify a new release before publishing timing results')
+        observations, summary = display_observations(d['events'],rows)
+        check(set(summary)=={'sweep','delivery','workshop','map','garage','journal','reload','play','all'},
+              'Incomplete benchmark phases')
+        result.update(frameCap='Display',quality='Auto',timing=summary)
+        name = 'WallClockDisplay'
+        table(name+'213Frames.csv',observations)
     if touch:
         result['orientations']=switches
         result['rocketHiddenChecks']=result.pop('denied')

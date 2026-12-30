@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 from live import HERE, LOGS, ROOT, SAVES, launch
 
 
-def play(shell, root, target, case, controller=False, touch=False):
+def play(shell, root, target, case, controller=False, touch=False, timing=False):
     if not target.is_relative_to(LOGS) or target.suffix!='.json' or target.exists():
         raise ValueError('Use a fresh JSON path inside BuildLogs')
     game = [root/'play'/name for name in ('index.html','game.js','game.css','sw.js')]
@@ -35,7 +35,10 @@ def play(shell, root, target, case, controller=False, touch=False):
                  b'const requestAnimationFrame=window.requestAnimationFrame.bind(window);\n'
                  + fingers + b'\nreturn hands(mirror,1);\n}\n' + drivers[1].read_bytes())
     elif not controller:
-        body = body.replace(b'width="800" height="450"',b'width="960" height="540"')
+        size = b'width="1920" height="1080"' if timing else b'width="960" height="540"'
+        body = body.replace(b'width="800" height="450"',size)
+        if timing:
+            drivers.insert(0,HERE/'frame-shift.js')
     if not touch:
         pilot = b'\n'.join(f.read_bytes() for f in drivers)
     body = body[:body.index(b'run().catch(')]+pilot+b'\n</script>\n'
@@ -93,9 +96,10 @@ def play(shell, root, target, case, controller=False, touch=False):
         service=Thread(target=origin.serve_forever,daemon=True)
         service.start()
         base=Path(directory)
+        window = '1940,1100' if timing else '880,880' if touch else '980,560'
         args=['--headless','--mute-audio','--disable-background-networking','--disable-extensions',
               '--no-first-run','--disable-component-update','--disable-sync','--enable-gpu',
-              '--no-default-browser-check','--window-size=880,880' if touch else '--window-size=980,560',
+              '--no-default-browser-check','--window-size='+window,
               '--force-device-scale-factor=1',
               '--user-data-dir='+str(base/'profile'),f'http://127.0.0.1:{origin.server_port}/fixture?case={case}']
         try:
@@ -120,6 +124,8 @@ if __name__=='__main__':
     input_group=parser.add_mutually_exclusive_group()
     input_group.add_argument('--controller',action='store_true',help='Play using only a standard virtual gamepad')
     input_group.add_argument('--touch',action='store_true',help='Alternate portrait and landscape using touch only')
+    input_group.add_argument('--timing',action='store_true',
+                             help='Use keyboard and mouse at 1920x1080 with the default Display limit and record callback intervals')
     args=parser.parse_args()
     play(args.shell.resolve(strict=True),args.docs.resolve(strict=True),args.report.resolve(),args.case,
-         args.controller,args.touch)
+         args.controller,args.touch,args.timing)

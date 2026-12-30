@@ -6,6 +6,7 @@ const rounded=x=>Math.round(x*1000)/1000;
 const tick=()=>new Promise(resolve=>win().requestAnimationFrame(resolve));
 const scenario=new URLSearchParams(location.search).get('case');
 const campaign=scenario==='campaign';
+const timing=typeof measureShift==='function'?measureShift():null;
 const controls={scans:0,readings:0,located:0,turns:0,jumps:0,starts:0,flights:0,travels:0,
   saves:0,reloads:0,local:0,remote:0,pickups:0,denied:0};
 const stats=()=>({...controls});
@@ -32,6 +33,7 @@ async function choose(name) {
   await tick();
 }
 async function inspect(save) {
+  timing?.phase('journal');
   press('KeyP');
   assert(screenIs('pause'),'Cannot pause for export');
   if(save) {
@@ -53,6 +55,7 @@ async function inspect(save) {
     cores:found.reduce((n,v)=>n+v,0),claimed,autoFit:data.autoFit};
 }
 async function restartOffline(saved) {
+  timing?.phase('reload');
   await load(true);
   await choose('begin');
   await until(()=>screenIs('game')&&credits()===saved.credits,'offline continue');
@@ -71,6 +74,7 @@ function stop() {
   key('KeyW','keyup');key('ShiftLeft','keyup');mouse('mouseup');
 }
 function start() {
+  timing?.phase('sweep');
   assert(screenIs('game'),'Cannot sweep in '+page());
   key('KeyW','keydown');
   mouse('mousedown');
@@ -101,6 +105,7 @@ function heading() {
   return Math.atan2(x/n-dim*.5,dim*.5-y/n);
 }
 async function fit() {
+  timing?.phase('workshop');
   press('KeyQ');
   assert(screenIs('shop'),'Opening workshop');
   const auto=q('#panel [data-act="auto"]');
@@ -110,6 +115,7 @@ async function fit() {
   assert(screenIs('game'),'Leaving workshop');
 }
 async function garage() {
+  timing?.phase('garage');
   // Unlocked equipment is listed in order of availability.
   press('KeyR');
   assert(screenIs('garage'),'Opening garage');
@@ -123,6 +129,7 @@ async function garage() {
   equipment.add(text('tool'));
 }
 async function mapHop() {
+  timing?.phase('map');
   assert(amount()===0,'Map flight with cargo');
   press('KeyM');
   assert(screenIs('map'),'Travel map');
@@ -142,6 +149,7 @@ function recoverCore() {
   return false;
 }
 async function send(hop) {
+  timing?.phase('delivery');
   stop();await tick();await tick();
   // At speed the ship prompt can disappear as the wheels brake. Let the rig
   // settle before deciding whether we can deliver without a shuttle.
@@ -207,8 +215,13 @@ async function radarPilot() {
   const ext=gl.getExtension('WEBGL_debug_renderer_info');
   const renderer=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2';
   await choose('settings');
-  await choose('pref:frameCap');
-  assert(q('[data-act="pref:frameCap"]').textContent.includes('30'),'Expected 30 fps preference');
+  if(timing) {
+    assert(q('[data-act="pref:frameCap"] b').textContent==='Display','Expected display rate');
+    assert(q('[data-act="pref:scale"] b').textContent==='Auto','Expected automatic resolution');
+  } else {
+    await choose('pref:frameCap');
+    assert(q('[data-act="pref:frameCap"]').textContent.includes('30'),'Expected 30 fps preference');
+  }
   press('Escape');
   assert((await fetch('/deny-all-game-requests',{method:'POST'})).ok,'Origin still online');
   if(campaign||scenario==='first') await choose('begin');
@@ -237,6 +250,7 @@ async function radarPilot() {
   let jump=-9,lastHop=-100,lastElapsed=initial.elapsed,peakDry=0,blocked=0,evade=1;
   const origin=performance.now();
   const elapsed=()=>(performance.now()-origin)/1000;
+  timing?.begin();
   start();
   const beginPass=()=>{
     start();lastIncrease=elapsed();lastAmount=amount();refresh=0;blocked=0;
@@ -253,6 +267,7 @@ async function radarPilot() {
       sample=t;
     }
     if(winScreen||seenGrade()>grade) {
+      timing?.flush(grade+1,winScreen);
       stop();
       if(winScreen) {
         assert(q('#panel').textContent.includes('2,304 ranks fitted'),'Final ranks');
@@ -317,6 +332,7 @@ async function radarPilot() {
     }
   }
   stop();
+  timing?.flush(grade,true);
   const wall=rounded(elapsed()),final=await inspect(true);
   await restartOffline(final);
   assert(final.cleaned>initial.cleaned&&controls.located>0&&controls.turns>0,'No radar progress');
