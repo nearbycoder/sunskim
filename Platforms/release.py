@@ -218,7 +218,10 @@ def render_site(paths, page):
         page, count = re.subn(re.escape(tag) + '[^<]*</small>', tag+size+'</small>', page)
         require(count == 1, f'Size field missing for {key}')
     require(f'href="{asset_url(SUMS)}"' in page, 'Missing checksum link')
-    require(f'All editions {VERSION}' in page, 'Wrong version label')
+    for prefix in ('', 'All editions '):
+        tag = '<span data-version>'+prefix
+        page, count = re.subn(re.escape(tag)+r'\d+(?:\.\d+){1,2}</span>',tag+VERSION+'</span>',page)
+        require(count == 1, 'Missing or duplicate release version')
     require(page.count('id="transfer"') == 1 and installer.dialog(VERSION, './'+WINDOWS+'#files') in page,
             'Missing or stale Windows download dialog')
     for filename in ('download.js', 'transfer.css'):
@@ -267,7 +270,7 @@ def audit(folder, unrealpak, write=False):
 
 if __name__ == '__main__':
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument('--write', action='store_true', help='Update homepage sizes, the inventory and SHA256SUMS.txt')
+    parser.add_argument('--write', action='store_true', help='Update homepage sizes and versions, the inventory and SHA256SUMS.txt')
     parser.add_argument('--downloads', default=DEST, type=Path)
     parser.add_argument('--unrealpak', type=Path,
                         default=Path('D:/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealPak.exe'))
