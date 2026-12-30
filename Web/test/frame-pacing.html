@@ -34,11 +34,19 @@ async function until(fn,label) {
   }
   throw Error('Timeout '+label);
 }
-async function resume() {
+async function resume(mode) {
   await until(()=>q('.start')&&!q('.start').disabled,'initialization');
   check(!win().__testedShift&&screenIs('title'),'Unexpected build');
   await until(()=>win().navigator.serviceWorker.controller&&!q('#offline').hidden,'installation');
-  click('files');
+  let hand;
+  if(mode==='touch') {
+    const helper=doc().createElement('script');
+    helper.type='module';helper.src='/timing-hands.js';
+    doc().head.append(helper);
+    await until(()=>win().timingHands,'finger simulation');
+    hand=win().timingHands(false,1);
+    await hand.tap('files');
+  } else click('files');
   const file=q('#import-save'),transfer=new (win().DataTransfer)();
   const bytes=await (await fetch('/test-save')).text();
   const {data}=JSON.parse(bytes);
@@ -46,15 +54,32 @@ async function resume() {
   file.files=transfer.files;
   file.dispatchEvent(new (win().Event)('change',{bubbles:true}));
   await until(()=>screenIs('accept'),'reviewing campaign');
-  click('accept');
+  if(hand) await hand.tap('accept');else click('accept');
   await until(()=>screenIs('game')&&amount('credits')===data.credits,'importing campaign');
   check(data.grade===60&&data.load===0,'Run the late-game pilot first');
-  return {grade:data.grade,lines:data.lines.length,relays:data.relays.length,restored:data.cleaned};
+  return {hand,initial:{grade:data.grade,lines:data.lines.length,relays:data.relays.length,restored:data.cleaned}};
+}
+function controller() {
+  const pad={mapping:'standard',index:0,id:'Test gamepad',connected:true,axes:[0,0,0,0],
+    buttons:Array.from({length:16},()=>({pressed:false,value:0}))};
+  let polls=0;
+  Object.defineProperty(win().navigator,'getGamepads',{value:()=>{polls++;return [pad];}});
+  const set=(i,value)=>Object.assign(pad.buttons[i],{pressed:value>.5,value});
+  return {
+    get polls(){return polls;},
+    update(turn,jump) {
+      pad.axes[1]=-.97;pad.axes[2]=.4*turn;
+      set(7,.82);set(0,jump?1:0);
+    },
+    reset(){pad.axes.fill(0);set(7,0);set(0,0);}
+  };
 }
 async function exercise() {
   const config=new URLSearchParams(location.search);
   const seconds=Number(config.get('seconds'));
-  const initial=await resume();
+  const controls=config.get('controls')||'keys';
+  const {hand,initial}=await resume(controls);
+  const pad=controls==='pad'?controller():null;
   const canvas=q('#world'),gl=canvas.getContext('webgl2');
   const info=gl.getExtension('WEBGL_debug_renderer_info');
   const renderer=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'unknown';
@@ -72,40 +97,63 @@ async function exercise() {
     observer.observe({type:'long-animation-frame'});
   }
   for(let i=0;i<14;i++) {
-    tap('KeyR');
+    if(hand) await hand.tap('garage');else tap('KeyR');
     check(screenIs('garage'),'Opening garage');
-    click('gear:'+i);
+    if(hand) await hand.tap('gear:'+i);else click('gear:'+i);
     await until(()=>screenIs('game'),'using equipment '+i);
-    tap('KeyF');
-    key('KeyW','keydown');
-    key('KeyZ','keydown');
-    if(i%3===1) key('ShiftLeft','keydown');
-    if(i===3||i===6) tap('KeyC');
+    if(hand) {
+      await hand.tap('scan');
+      hand.press('toggle');
+      hand.steer(1,.01,false);
+    } else {
+      tap('KeyF');
+      if(i===3||i===6) tap('KeyC');
+      if(pad) pad.update(.8,false);
+      else {
+        key('KeyW','keydown');
+        key('KeyZ','keydown');
+        if(i%3===1) key('ShiftLeft','keydown');
+      }
+    }
     // Work for two seconds before measuring a new loadout. This includes
     // the initial shader and mesh warm-up for the selected equipment.
     await wait(2000);
     const tool=text('tool'),before=amount('load');
     current=tool;
     origin=win().performance.now();
+    const firstPoll=pad?.polls||0;
     const intervals=[];
     let last=await tick();
     const start=last;
     while(last-start<seconds*1000) {
+      if(hand||pad) {
+        const t=last-start,turn=Math.cos(t*.0036),jump=t<185;
+        if(hand) hand.steer(1,.005*turn,jump);
+        else pad.update(turn,jump);
+      }
       const now=await tick();
       intervals.push(Math.round((now-last)*1000));
       last=now;
     }
     current='';
-    for(const name of ['KeyW','KeyZ','ShiftLeft']) key(name,'keyup');
+    check(doc().body.dataset.device===controls,'Wrong prompts during '+tool);
+    if(hand) {hand.release();hand.press('toggle');}
+    else if(pad) {
+      check(pad.polls-firstPoll>seconds*10,'Insufficient gamepad polling');
+      pad.reset();
+    } else for(const name of ['KeyW','KeyZ','ShiftLeft']) key(name,'keyup');
     check(screenIs('game')&&!gl.isContextLost()&&q('#compat').hidden,'Renderer stopped');
     const cargo=amount('load')-before;
     check(cargo>0,'No dust collected while measuring '+tool);
     const phase={tool,bufferWidth:canvas.width,bufferHeight:canvas.height,cargo,intervals};
     phases.push(phase);
     console.log('SUNTEST phase '+tool+' frames='+intervals.length+' dust='+cargo);
+    if(hand||pad) {await tick();await tick();}
   }
   check(new Set(phases.map(p=>p.tool)).size===14,'Missing loadout');
-  const response=await fetch('/samples',{method:'POST',body:JSON.stringify({renderer,width,height,initial,phases,delays})});
+  if(hand) check(hand.stats.concurrent>=3&&hand.stats.jumps===14&&hand.stats.walks===14,'Touch inputs');
+  const data={renderer,width,height,initial,phases,delays,controls,contacts:hand?.stats,polls:pad?.polls};
+  const response=await fetch('/samples',{method:'POST',body:JSON.stringify(data)});
   check(response.ok,'Missing measurements');
   console.log('SUNTEST PASS production frame pacing');
 }

@@ -1,0 +1,4 @@
+engine,cacheFiles,crewOption,stableMenuPoints,planPreviews,tapPoints,price,credits,padPresses,padTargets,worksites,padParcel,padCredits,gear,importedBelts,retainedCredits,exportedLoad
+Chromium,86,True,948,44,798,4626,1574,328,134,72,347,1921,14,39,3737568,180
+Firefox,86,True,948,44,798,4626,1574,328,134,72,326,1900,14,39,3737568,169
+WebKitGTK,86,False,882,44,798,4626,1574,327,134,72,326,1900,14,39,3737568,206

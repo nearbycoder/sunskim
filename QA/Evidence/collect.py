@@ -6,9 +6,11 @@ the test folders. See Verification.md for invocation and test boundaries.
 """
 import argparse
 import csv
+from datetime import datetime
 from hashlib import sha256
 import io
 import json
+import math
 from pathlib import Path
 import re
 import statistics
@@ -368,13 +370,17 @@ def unreal_endurance(label, manual=False):
         plans = [fields(line,'grade priority count paid cost before after')
                  for line in re.findall(r'SUNTEST PLAN (.*)', text)]
         check(4 <= len(plans) <= 72 and plans[-1]['grade']==71 and plans[0]['grade']==0, 'Missing manual orders')
+        _, prices = campaign_costs(final['total'])
         count = 0
         for i,order in enumerate(plans):
             check(order['priority']==(i+1)%4 and order['paid']==count, 'Wrong purchase order')
             check(i==0 or order['grade']>plans[i-1]['grade'], 'Repeated manual order in the same grade')
-            check(order['count']>0 and order['cost']==order['before']-order['after']>0, 'Plan cost mismatch')
+            end = count+order['count']
+            check(count<end<=len(prices) and order['cost']==order['before']-order['after']==sum(prices[count:end]),
+                  'Plan cost mismatch')
             count += order['count']
-        summary.update(manualOrders=len(plans),manualRanks=count,autoRanks=final['ranks']-count)
+        summary.update(manualOrders=len(plans),manualRanks=count,manualSpent=sum(prices[:count]),
+                       autoRanks=final['ranks']-count,autoSpent=sum(prices[count:]))
         table(base+'Purchases.csv',plans)
     table(base+'Grades.csv',levels)
     table(base+'Samples.csv',samples)
@@ -417,6 +423,19 @@ def rendered_report(path, touch=False):
           'Unfinished rendered shift')
     check(final['cleaned']==18368263 and data['firstDirect']*100>=final['cleaned']*97 and final['fees']>0,
           'Early or missing remote access')
+    # A restored sector adds 35,000 once. At any checkpoint the unaccounted
+    # balance after shipments, cores, fees and all purchases must be a whole
+    # number of sector rewards. On the final sweep all six must be present.
+    _, prices = campaign_costs(final['cleaned'])
+    for series in (data['samples'],data['records'],data['events']):
+        sectors = 0
+        for point in [*series, final]:
+            sent = point['sent' if touch else 'shipped']
+            residual = point['credits']+sum(prices[:point['ranks']])+point['fees']-sent-point['cores']*12500
+            count, remainder = divmod(residual,35000)
+            check(remainder==0 and sectors<=count<=6, 'Unexplained credit change')
+            sectors = count
+        check(sectors==6, 'Missing sector reward')
     event = data['events'][0]
     check(event['name']=='fit' and event['cost']==4626 and event['ranks']==3 and event['cleaned']==6200
           and event['credits']==1574+12500*event['cores'],
@@ -510,12 +529,18 @@ def touch_cases(paths):
     print('PASS',len(rows),'touch cases')
 
 
-def touch_purchases(events, total):
-    """Recompute every price independently of the workshop and its quote."""
-    plans = ['Fit evenly','Wide passes','Long hauls','Scouting']
+def campaign_costs(total):
+    """Derive the grade boundaries and rank prices independently of both games."""
     divisor = 10000*72*72
     cuts = [(total*99*g*(24*72+76*g)+divisor//2)//divisor for g in range(73)]
     prices = [(b-a)*78//3200 for a,b in zip(cuts,cuts[1:]) for _ in range(32)]
+    return cuts, prices
+
+
+def touch_purchases(events, total):
+    """Recompute every price independently of the workshop and its quote."""
+    plans = ['Fit evenly','Wide passes','Long hauls','Scouting']
+    _, prices = campaign_costs(total)
     orders = []
     last = -1
     paid = 0
@@ -529,6 +554,88 @@ def touch_purchases(events, total):
                            before=evt['before'],cost=cost,after=evt['credits']))
         last, paid = g, paid+n
     return orders
+
+
+def crew_campaigns(paths):
+    """Measure one shared campaign budget. Network fidelity is checked separately."""
+    total = 18368263
+    cuts, prices = campaign_costs(total)
+    files = ['simulation/team.mjs','bun.lock','src/commands.js','src/tuning.js','src/shift.js','src/drive.js',
+             'src/world.js','src/planet.js','src/navigation.js','src/freight.js','src/save.js','src/storage.js',
+             '../Campaign/catalog.js','../Campaign/rules.js','../Campaign/plans.js']
+    expected = {name:sha256((ROOT/'Web'/name).read_bytes()).hexdigest() for name in files}
+    levels, pilots, reports = [], [], []
+    def measurements(record, names):
+        row = {k:record[k] for k in names.split()}
+        for k,x in row.items():
+            kinds = (int,float) if k in ('elapsed','period','wall') else (int,)
+            check(type(x) in kinds and math.isfinite(x) and x>=0,'Invalid crew measurement '+k)
+        return row
+    data = sorted((json.loads(read(path)) for path in paths),key=lambda d:(d['realtime'],d['size']))
+    cases = [(d['realtime'],d['size']) for d in data]
+    check(cases in ([(False,n) for n in (2,4,8,16)],[(False,n) for n in (2,4,8,16)]+[(True,16)]),
+          'Supply four accelerated crew sizes and optionally a real-time crew of 16')
+    for d in data:
+        check(type(d['realtime']) is bool and d['inputHashes']==expected,'Changed crew inputs')
+        info = measurements(d,'size wall elapsed total priorRemote firstRemote blocked polished credits reloads maxBytes')
+        live, n = d['realtime'], info['size']
+        name = ('wall-' if live else 'accelerated-')+str(n)
+        check(info['total']==total and info['polished']==total-cuts[72] and info['reloads']==12,
+              'Invalid crew completion')
+        check(info['priorRemote']*100<total*97<=info['firstRemote']*100 and
+              0<info['firstRemote']-info['priorRemote']<=110 and 71<=info['blocked']<=72,'Remote gate')
+        for key in ('started','finished'):
+            check(re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z',d[key]),'Invalid crew timestamp')
+        duration = (datetime.fromisoformat(d['finished'])-datetime.fromisoformat(d['started'])).total_seconds()
+        check(abs(duration-info['wall'])<2,'Crew clock discrepancy')
+        check(len(d['records'])==72 and len(d['crew'])==n,'Incomplete crew report')
+        previous = dict(elapsed=0,wall=0)
+        periods, wall_periods, slots = [], [], set()
+        for index,record in enumerate(d['records'],1):
+            row = measurements(record,'grade slot period elapsed wall cleaned shipped held transit ranks trips '
+                               'fees cores lines relays')
+            check(row['grade']==index and row['ranks']==index*32, 'Invalid shared ranks')
+            check(abs(row['elapsed']-previous['elapsed']-row['period'])<.003 and
+                  row['elapsed']+.05>=index*420 and row['period']>=419.899, 'Filter overrun')
+            check(row['cleaned']==row['shipped']+row['held']+row['transit'],'Crew cargo mismatch')
+            # One steering input covers six 60 Hz steps. The last ones can start the next grade.
+            limit = (cuts[index+1]-cuts[index]+4199)//4200 if index<72 else 0
+            check(cuts[index]<=row['cleaned']<=cuts[index]+limit if index<72 else row['cleaned']==total,
+                  'Bad crew grade boundary')
+            check(not row['fees'] or row['cleaned']*100>=total*97,'Early remote fee')
+            check(all(row[k]>=previous.get(k,0) for k in ('shipped','fees','trips','cores','lines','relays'))
+                  and row['wall']>previous['wall'],'Crew checkpoint regressed')
+            if live:
+                check(row['wall']+.01>=row['elapsed'],'Simulation ran ahead of the wall clock')
+            wall_periods.append(round(row['wall']-previous['wall'],3))
+            periods.append(row['period'])
+            slots.add(row['slot'])
+            previous = row
+            levels.append(dict(run=name,**row))
+        check(slots==set(range(14)) and row['cores']==72 and 0<row['lines']<=64 and 0<row['relays']<=24,
+              'Incomplete gear or cargo checks')
+        check(row['elapsed']==info['elapsed'] and info['wall']>=row['wall'] and row['fees']>0,
+              'Invalid crew finale')
+        check(info['credits']==row['shipped']-row['fees']+72*12500+6*35000-sum(prices),'Wrong crew balance')
+        crew = [measurements(p,'pilot swept local belts remote') for p in d['crew']]
+        check(all(p['pilot']==i and p['swept']>0 for i,p in enumerate(crew,1)),'Idle crew member')
+        sums = {k:sum(p[k] for p in crew) for k in ('swept','local','belts','remote')}
+        check(sums['swept']==cuts[72] and all(sums.values()),'Invalid crew contributions')
+        check(row['transit']==0 and row['trips']==sums['local']+sums['belts']+sums['remote'],'Wrong trip count')
+        pilots.extend(dict(run=name,**p) for p in crew)
+        summary = campaign_summary('Web',name,periods,info['elapsed'],**sums,
+                                   shipped=row['shipped'],held=row['held'],fees=row['fees'],trips=row['trips'],
+                                   lines=row['lines'],relays=row['relays'],cores=row['cores'],spent=sum(prices))
+        summary.update({k:v for k,v in info.items() if k!='elapsed'})
+        if live:
+            check(info['wall']>=info['elapsed'],'Short wall clock')
+            summary.update(started=d['started'],finished=d['finished'],fastestWall=min(wall_periods),
+                           slowestWall=max(wall_periods),withinTarget=sum(300<=s<=600 for s in wall_periods))
+        reports.append(summary)
+    table('CrewGrades.csv',levels)
+    table('CrewPilots.csv',pilots)
+    emit('CrewCampaigns.json',json.dumps(dict(inputHashes=expected,runs=reports),indent=2))
+    print('PASS',len(reports),'shared campaigns,',len(pilots),'pilots and',len(levels),'blueprints')
 
 
 def handset_endurance(path):
@@ -657,6 +764,60 @@ def android_workshop():
     print('PASS 2.1 Android transfer and completed shift')
 
 
+def browser_offline(prefix):
+    """Read only game checkpoints from console logs for the 2.1.0 release."""
+    rows=[]
+    worker='sunskim-vesper-4ef69928abf8dd2e704c'
+    old='sunskim-vesper-ca18cf4def6da387dd45'
+    for key,engine in [('Chrome','Chromium'),('Gecko','Firefox'),('Gtk','WebKitGTK')]:
+        def run(case):
+            raw=log(prefix+key+case,'.run.txt')
+            records='\n'.join(line for line in raw.splitlines() if line.startswith('SUNTEST '))
+            check(records.count('SUNTEST PASS ')==1 and 'SUNTEST FAIL' not in raw,
+                  engine+' missing result for '+case)
+            check(worker in records and '86 files' in records,'Wrong offline release')
+            return records
+
+        update,controller,late=run('Update'),run('Pad'),run('Late')
+        for result in (update,controller,late):
+            check(('WebRTC and crew button' in result)!=('Solo browser without WebRTC' in result),
+                  engine+' missing feature check')
+            check(('WebRTC and crew button' in result)==('WebRTC and crew button' in update),
+                  engine+' inconsistent crew option')
+        targets=[]
+        for result in (update,late):
+            check('PASS offline production | '+worker in result and
+                  'six survey routes, offline sweep and range read' in result and
+                  'rejected corrupt and cancelled replacement' in result and
+                  'simultaneous trigger, Menu, D-pad and Xbox prompts' in result and
+                  'drag yaw 0.432, pitch 0.168, released, sprint and strafe, sustained sweep, right-click toggle' in result,
+                  engine+' incomplete input route')
+            hits,=extract(r'(\d+) targets, 0 lost, 0 over another action, 0\.00px maximum motion',result)
+            targets.append(int(hits))
+        check(targets[0]==targets[1] and targets[0]>800,engine+' changed menu hit areas')
+        check(old+' to '+worker+' | corrupt install rolled back, then activated on exit' in update and
+              'first load and sale 6200 | cache 86' in update and
+              '503 recovery | one retry of the original model URL' in update and
+              '44 previews, 798 tap points, 4,626 credits spent, 1,574 saved' in update and
+              '1574 credits, 0 belts, rejected corrupt' in update,engine+' incomplete migration')
+        parcel,=extract(r'pad \| (\d+) dust delivered by conveyor',controller)
+        presses,focused,balance=extract(r'800x450, 86 files, (\d+) button presses, (\d+) focused targets, '
+                                       r'72 worksites, offline survey and sweep, three ranks, (\d+) credits',controller)
+        check('PASS controller | '+worker in controller and 'all blueprint chapters' in controller and
+              int(focused)==134 and int(balance)==int(parcel)+6200-4626,engine+' controller route')
+        check('14 loadouts, wheel debounce, reverse, zoom and number shortcut' in late and
+              '13234392 cleaned, 3737568 credits, 39 belts' in late,engine+' missing fleet')
+        carried,=extract(r'return export \| 3737568 credits, (\d+) aboard',late)
+        check(int(carried)>100,engine+' stopped sweeping after import')
+        rows.append(dict(engine=engine,cacheFiles=86,crewOption='WebRTC and crew button' in update,
+                         stableMenuPoints=targets[0],planPreviews=44,tapPoints=798,price=4626,credits=1574,
+                         padPresses=int(presses),padTargets=int(focused),worksites=72,
+                         padParcel=int(parcel),padCredits=int(balance),gear=14,importedBelts=39,
+                         retainedCredits=3737568,exportedLoad=int(carried)))
+    table('BrowserOffline.csv',rows)
+    print('PASS',len(rows),'offline upgrades, pad routes and late-game exports')
+
+
 def browser_frames(paths):
     from runpy import run_path
     metrics = run_path(str(ROOT/'Web/test/frame-pacing.py'))['metrics']
@@ -683,6 +844,12 @@ def browser_frames(paths):
               'Incomplete fleet benchmark')
         check(len({p['tool'] for p in data['phases']})==14,'Missing equipment')
         check('RTX 4080' in data['renderer'] and 'Direct3D11' in data['renderer'], 'Update GPU description')
+        mode = data.get('controls','keys')
+        check(mode in ('keys','pad','touch'),'Unknown input device')
+        contacts, polls = data.get('contacts',{}),data.get('polls',0)
+        check(type(polls) is int and polls>=0 and all(type(n) is int and n>=0 for n in contacts.values()),
+              'Invalid input counts')
+        check(bool(contacts)==(mode=='touch') and bool(polls)==(mode=='pad'),'Missing input records')
         intervals, resolutions = [],[]
         for p in data['phases']:
             check(p['cargo']>0 and re.fullmatch('[a-zA-Z ]+',p['tool']),'Unexpected equipment')
@@ -695,13 +862,20 @@ def browser_frames(paths):
             stages.append(dict(run=index,version=version,gear=p['tool'],bufferWidth=w,bufferHeight=h,dust=p['cargo'],**frames))
         summary = metrics(intervals)
         check(summary==data['summary'],'Run summary mismatch')
+        if mode=='touch':
+            check(contacts['concurrent']==3 and contacts['jumps']==contacts['walks']==14
+                  and contacts['captures']==contacts['presses']+contacts['walks']+contacts['looks']
+                  and contacts['swipes']>=summary['frames'],'Incomplete multi-touch route')
+        if mode=='pad':
+            check(polls>summary['seconds']*10,'Missing controller polls')
         gpu = data.get('gpu',[])
         smallest, largest = min(resolutions),max(resolutions)
-        runs.append(dict(run=index,version=version,width=data['width'],height=data['height'],
+        runs.append(dict(run=index,version=version,controls=mode,width=data['width'],height=data['height'],
                          minEndBuffer='%dx%d'%smallest,maxEndBuffer='%dx%d'%largest,
                          baselineGpuPct=gpu[0]['percent'] if gpu else '',
                          meanGpuPct=round(statistics.mean(r['percent'] for r in gpu),1) if gpu else '',
-                         **summary))
+                         **summary,padPolls=polls or '',touchSwipes=contacts.get('swipes',''),
+                         simultaneousTouches=contacts.get('concurrent','')))
     table('BrowserFrames.csv',runs)
     table('BrowserEquipment.csv',stages)
     print('PASS',len(runs),'browser timing runs with',len(stages),'loadouts')
@@ -727,8 +901,10 @@ def main():
     parser.add_argument('--workshop-loopback',type=Path,help='2.1 browser loopback report for --workshop-batch')
     parser.add_argument('--rendered',type=Path,help='Full WebGL campaign report')
     parser.add_argument('--handset',type=Path,help='Full touch campaign with manual workshop bills')
+    parser.add_argument('--teams',nargs='+',type=Path,help='Team runs at 2, 4, 8, 16 pilots and optional live 16')
     parser.add_argument('--touch-cases',nargs=16,type=Path,help='Four short touch reports for each pad and orientation')
     parser.add_argument('--frames',nargs='+',type=Path,help='Browser performance data in run order')
+    parser.add_argument('--offline-suite',help='Prefix for nine update, controller and late-game logs')
     args=parser.parse_args()
     p=args.prefix
     if bool(args.workshop_batch)!=bool(args.workshop_loopback):
@@ -764,8 +940,12 @@ def main():
         rendered_endurance(args.rendered)
     if args.handset:
         handset_endurance(args.handset)
+    if args.teams:
+        crew_campaigns(args.teams)
     if args.touch_cases:
         touch_cases(args.touch_cases)
+    if args.offline_suite:
+        browser_offline(args.offline_suite)
     if args.frames:
         browser_frames(args.frames)
     if args.supplement_only:

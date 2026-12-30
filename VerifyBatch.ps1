@@ -2,7 +2,8 @@
 param(
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Prefix='V2Final',
     [ValidateSet('All','Layouts','Journeys','LAN','Audio','Timing')][string]$Group='All',
-    [switch]$SkipMain
+    [switch]$SkipMain,
+    [switch]$NoGraphicsLAN
 )
 $ErrorActionPreference='Stop'
 $Bin=Join-Path (& "$PSScriptRoot\BuildPaths.ps1").Development 'Windows\Sunskim\Binaries\Win64\Sunskim.exe'
@@ -36,11 +37,17 @@ if($Group -in 'All','Journeys'){
     Invoke-SunskimCase 'Sixty' 'Verify.ps1' @('-Packaged','-Option','SolarJourney','-Extra','-JourneyHz=60')
 }
 if($Group -in 'All','LAN'){
-    Invoke-SunskimCase 'Connect' 'Verify.ps1' @('-Packaged','-Option','SolarConnect')
-    Invoke-SunskimCase 'Crew' 'CheckCrew.ps1' @('-Packaged')
-    Invoke-SunskimCase 'Drop' 'CheckCrew.ps1' @('-Packaged','-DropHost')
-    Invoke-SunskimCase 'Large' 'CheckCrew.ps1' @('-Packaged','-Large')
-    Invoke-SunskimCase 'Finale' 'CheckCrew.ps1' @('-Packaged','-Finale')
+    $ConnectArgs=@('-Packaged','-Option','SolarConnect')
+    $CrewArgs=@('-Packaged')
+    if($NoGraphicsLAN){
+        $ConnectArgs+=@('-Extra','-nullrhi -NoVSync')
+        $CrewArgs+='-NoGraphics'
+    }
+    Invoke-SunskimCase 'Connect' 'Verify.ps1' $ConnectArgs
+    Invoke-SunskimCase 'Crew' 'CheckCrew.ps1' $CrewArgs
+    Invoke-SunskimCase 'Drop' 'CheckCrew.ps1' ($CrewArgs+'-DropHost')
+    Invoke-SunskimCase 'Large' 'CheckCrew.ps1' ($CrewArgs+'-Large')
+    Invoke-SunskimCase 'Finale' 'CheckCrew.ps1' ($CrewArgs+'-Finale')
     Invoke-SunskimCase 'Fleet' 'CheckFleet.ps1' @('-Players','16')
 }
 if($Group -in 'All','Audio'){

@@ -1,0 +1,40 @@
+Crew HOST PAINT PASS guest finish=2
+Crew HOST BELT PASS in transit=26
+Crew HOST PASS trips=2 dust=18142621 credits=168507
+Crew LOGOUT PASS unshipped=36 moved to host, trips=2
+Crew GUEST SYNC PASS crew=1 replay=978
+Crew GUEST PAINT PASS host finish=1
+Crew GUEST UPGRADE PASS
+Crew GUEST BELT PASS cargo=26
+Crew GUEST CLEAN PASS load=36 remaining=18142625
+Crew GUEST LOCK PASS
+Crew GUEST SELL PASS credits=168507
+Drop HOST PAINT PASS guest finish=2
+Drop HOST BELT PASS in transit=26
+Drop HOST PASS trips=2 dust=18142633 credits=168495
+Drop GUEST SYNC PASS crew=1 replay=972
+Drop GUEST PAINT PASS host finish=1
+Drop GUEST UPGRADE PASS
+Drop GUEST BELT PASS cargo=26
+Drop GUEST CLEAN PASS load=30 remaining=18142637
+Drop GUEST LOCK PASS
+Drop GUEST SELL PASS credits=168495
+Drop GUEST RETURN PASS 'Lost contact with the host. Your solo shift is safe.'
+Large HOST PAINT PASS guest finish=2
+Large HOST BELT PASS in transit=43
+Large HOST PASS trips=2 dust=9150261 credits=9160867
+Large LOGOUT PASS unshipped=65 moved to host, trips=2
+Large GUEST SYNC PASS crew=1 replay=5964
+Large GUEST PAINT PASS host finish=1
+Large GUEST UPGRADE PASS
+Large GUEST BELT PASS cargo=43
+Large GUEST CLEAN PASS load=43 remaining=9150283
+Large GUEST LOCK PASS
+Large GUEST SELL PASS credits=9160867
+Finale HOST FINAL PASS shipped=18129538 polished=183127 credits=18339058 surface=065c03f0
+Finale GUEST FINAL PASS shipped=18129538 polished=183127 credits=18339058 surface=065c03f0
+Fleet 16 peers shipped=6701 balance=6701 trips=16 left=18305964
+WebRTC | 3 pilots in loopback | host cargo 3388 | guest delivered 145 | held 104 | solo restored
+IndexedDB | 24 queued writes | stale connection rejected | previous generation recovered | interrupted write restored from localStorage | page reload, cargo 5197
+plans | simultaneous guest orders, one 4,626 debit, same ranks, stale and malformed orders rejected, solo restored
+WebRTC | 16 pilots | 3122791 byte late join | 5168 live changes | held 8442 | paint validation, rejoin and 15 solo restores

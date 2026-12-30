@@ -16,6 +16,19 @@ The [browser tests](Web/test) passed 47 tests with 32,162 assertions. In the min
 
 The [field guide tests](Web/test/guide.test.js) checked the next rank against all 2,304 thresholds on each moon. They also compared a crew's relay sale with a quote from the exported save. The [layout checks](Web/test/field-guide.html) covered every grade at 11 widths and compared the available payment options just below 97% and 99%. The guide estimates solo sweep time on uninterrupted dust with a fixed loadout. The campaign runs below include deliveries and movement.
 
+## Shared campaign pacing
+
+These four accelerated [crew runs](QA/Evidence/CrewCampaigns.json) spread the pilots across the moon so they could keep the shared filter full. They used one host simulation without rendering or network delay. Each run started fresh, used all 14 tools and vehicles, recovered all 72 cores and spent 14,182,912 credits on 2,304 ranks. The pilots swept 18,184,580 cells and the orbital array polished the remaining 183,683.
+
+| Pilots | Campaign time | Longest blueprint interval | Conveyor deliveries | Remote shipments |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 8 h 25 min 24.6 s | 430.2 s | 57 | 2 |
+| 4 | 8 h 24 min 1.3 s | 420.5 s | 59 | 4 |
+| 8 | 8 h 24 min 3.2 s | 423.1 s | 56 | 8 |
+| 16 | 8 h 24 min 2.0 s | 421.9 s | 52 | 16 |
+
+All 288 [blueprint intervals](QA/Evidence/CrewGrades.csv) lasted at least 420 seconds. At every grade the host tried to ship a loaded tank remotely before 97%. All 288 attempts failed without a charge. The [pilot](Web/simulation/team.mjs) checked cargo conservation every 100 ms and restored a copy of the host campaign every six grades. The [individual contributions](QA/Evidence/CrewPilots.csv) sum to the exact amount swept in each run. See the [reproduction steps](Web/README.md#build-and-verify).
+
 ## Original 2.0 campaign baseline
 
 Fifteen fresh campaigns reached 100% restoration with 72 blueprint milestones and all 2,304 tuning ranks purchased. The 1,080 measured intervals ranged from 7 minutes 6 seconds to 9 minutes 35 seconds. The timing includes sweeping, flight and deliveries. The automated pilots make decisions quickly and use the workshop's auto-fit option.
@@ -50,6 +63,22 @@ The [touch pilot](Web/test/handset.fixture.js) passed [16 checks](QA/Evidence/To
 
 The [mouse route](Web/test/mouse-route.js) ran the downloaded game offline. Dragging 192 pixels right and 80 pixels up changed the camera by 0.432 radians horizontally and 0.168 radians vertically. Movement after release left the angle unchanged. Left-button sweeping stopped on release. Right click toggled continuous sweep. With a grade 60 save, the mouse wheel cycled through all 14 loadouts once, ignored closely spaced duplicates and reversed direction. These synthetic events do not test hardware cursor capture.
 
+### Offline play across three browser engines
+
+[Results from nine runs](QA/Evidence/BrowserOffline.csv) · [How to repeat the tests](Web/README.md#build-and-verify)
+
+All three engines upgraded a local copy of the public 2.0.2 game to 2.1.0. Each kept the old shift open during a failed installation, retried one temporary model download error and activated the update on exit. Each reloaded offline, checked the four workshop plans, fitted three ranks and kept 1,574 credits. Every sampled menu point stayed on its original action when the input method changed.
+
+| Test environment | Menu points | Controller targets | Worksites reached | Dust on first conveyor | Balance after both deliveries and purchase |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chrome Headless Shell 159.0.8154.112 on Windows | 948 | 134 | 72 | 347 | 1,921 |
+| Firefox 162.0.2 on Linux | 948 | 134 | 72 | 326 | 1,900 |
+| WebKitGTK 2.52.6 on Linux | 882 | 134 | 72 | 326 | 1,900 |
+
+The last four columns come from separate controller-only runs at 800 × 450. The initial parcel varies with when the pilot stops sweeping. The WebKitGTK build lacked WebRTC, so it correctly showed fewer menu actions. These tests used software rendering and synthetic inputs. They do not establish Safari, iPhone or iPad compatibility.
+
+A third run in each engine imported the same grade 60 save offline. All three recovered 39 belts, 3,737,568 credits and 13,234,392 cleaned cells. The pilot cycled through the 14 loadouts by mouse wheel, swept more dust and exported its new cargo. Cancelling an import or choosing a damaged file left the original campaign intact.
+
 ### Earlier builds
 
 The 2.0.0 Development game passed [154 checks](QA/Evidence/ControlsQA.txt) on each of [seven layouts](QA/Evidence/Layouts.csv). All 392 captured PNGs had the expected sizes. The six-second movement route at 30, 60, 120 and 144 Hz finished within 0.463 cm of the 30 Hz reference. All six survey circuits were completed on foot and in every vehicle in each engine. The tests verified ordered gates, warp resets, local records and no bonus shipments from marking a circuit.
@@ -62,6 +91,15 @@ The input checks used synthetic signals. They covered analog movement, triggers,
 | [Workshop](QA/Evidence/Shop.webp) · [Paint shop](QA/Evidence/PaintShop.webp) | [Conveyor](QA/Evidence/Conveyor.webp) · [Survey lap](QA/Evidence/Timed.webp) |
 
 ## Frame timing
+
+The [2.1.0 timing and audio checks](QA/Evidence/WorkshopBatch.json) used the packaged Windows Development build on a GeForce RTX 4080 and Core i9-13900K. The DirectX 12 stress route ran offscreen with the default 120 FPS limit. The other endurance tests continued in the background. The 99th percentile was below 8.35 ms in both runs. Each run had one frame over 16.67 ms and none over 33.34 ms.
+
+| Viewport | Frames | Mean FPS | Median | 99th percentile | Maximum |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [1920 × 1080](QA/Evidence/WorkshopTiming1080.csv) | 7,674 | 119.91 | 8.33 ms | 8.35 ms | 22.42 ms |
+| [2560 × 1440](QA/Evidence/WorkshopTiming1440.csv) | 7,675 | 119.93 | 8.33 ms | 8.34 ms | 24.18 ms |
+
+### Previous Unreal measurements
 
 The 2.0.0 Unreal 5.9 Development build rendered offscreen under DirectX 12 on Windows 11 with a Core i9-13900K, 64 GB RAM and GeForce RTX 4080. The [stress route](Sunskim/Source/Sunskim/Stress.cpp) gives a test pilot a fixed loadout for eight consecutive eight-second passes with the Vortex, all six vehicles and the Plasma array. The output size refers to the viewport. The measurements use the default graphics settings and exclude startup, physical input latency and display latency.
 
@@ -76,7 +114,19 @@ No frame in these two runs exceeded 16.67 ms. Other GPUs, mobile devices and sof
 
 [Runs](QA/Evidence/BrowserFrames.csv) · [Each tool and vehicle](QA/Evidence/BrowserEquipment.csv) · [Reproduction steps](Web/README.md#field-guide)
 
-A disposable Chrome Headless Shell profile loaded a grade 60 save with 39 conveyors and 16 field relays. It then moved and swept for six seconds with each of the 14 tools and vehicles. Each [test](Web/test/frame-pacing.html) loaded the minified game and measured animation callbacks after the import. The viewport was 1920 × 1080 with ANGLE Direct3D 11 on the RTX 4080. The renderer automatically adjusts the drawing buffer. The tables include buffer dimensions at the end of each pass and overall GPU use where sampled. They cannot establish display or input latency.
+A disposable Chrome Headless Shell profile loaded a grade 60 save with 39 conveyors and 16 field relays. It then moved and swept for six seconds with each of the 14 tools and vehicles. Each [test](Web/test/frame-pacing.html) loaded the minified game and measured animation callbacks after the import. All runs used ANGLE Direct3D 11 on the RTX 4080. The first 15 runs used a 1920 × 1080 viewport. The renderer automatically adjusts the drawing buffer. The tables include buffer dimensions at the end of each pass and overall GPU use where sampled. They cannot establish display or input latency.
+
+The seven **2.1.0** runs used files downloaded from the public site. Each recorded 5,054 intervals over 84.23 seconds, or 60.0 callbacks per second. The median interval was 16.7 ms. The 99th percentile and maximum were 16.8 ms in all seven runs.
+
+| Input during movement | Viewport | Drawing buffer | Runs |
+| --- | --- | --- | ---: |
+| Keyboard | 1920 × 1080 | 1789 × 1006 | 3 |
+| Keyboard | 1280 × 720 | 1280 × 720 | 1 |
+| Virtual gamepad | 1920 × 1080 | 1789 × 1006 | 1 |
+| Touch in portrait | 390 × 844 | 390 × 844 | 1 |
+| Touch in landscape | 844 × 390 | 844 × 390 | 1 |
+
+The game polled the virtual controller 6,772 times. Keys and clicks handled setup and equipment selection in that test. Each touch run used 5,068 camera movements and 14 jumps, with up to three contacts at once. All measurements came from a desktop GPU. Phone performance and physical input latency remain unmeasured.
 
 The first three builds used the same route under varying GPU loads. Across five 2.0.0 runs the average ranged from 45.64 to 59.86 callbacks per second. The three runs near 60 all paused for 150–233 ms during the Spin mop pass and about 67 ms during Manta. Keeping the launch lighting stable in 2.0.1 removed those repeated pauses. All five 2.0.1 runs had a shorter 33–50 ms gap during Vortex as a conveyor came into view.
 
@@ -88,15 +138,16 @@ Version 2.0.2 prepares the instanced conveyor shader during startup. Three local
 - The [offline test](Web/test/offline-play.py) installed the 86-file cache from the minified website game, made a delivery and denied further requests to the game origin. On reload, the same credits, six route menus, touch controls, sweeping and a partial audio-file request worked from cache. The game rejected a truncated file and retained the current campaign after a cancelled import.
 - The offline test also upgraded from 2.0.0 to 2.0.1. It deliberately returned an incomplete JavaScript file during installation. The old game stayed active. A second installation waited for the open game to close. The test cut off the network and restored the same credits with the new cache, then swept and exported a save.
 - The 2.0.2 update also passed from both 2.0.0 and 2.0.1. One test returned HTTP 503 for the model pack, checked that the installer retried once and continued the same shift with no network access. The [input test](Web/test/input-swap.js) uses rendered menu geometry and synthetic events.
-- When upgrading from 2.0.2 to 2.1.0, the previous game survived a deliberately truncated bundle. A successful update took over after exit, retried a temporary 503 error once and restored the shift offline. All 948 pause-menu targets retained the same action and position during device changes. The Menu button and D-pad worked while RT was held. The homepage and field guide passed 11 viewport widths. The guide accepted both save types, rejected damaged files and loaded all 73 grade states.
+- The [2.1.0 update](#offline-play-across-three-browser-engines) passed in three engines. The Menu button and D-pad worked while RT was held. The homepage and field guide passed 11 viewport widths. The guide accepted both save types, rejected damaged files and loaded all 73 grade states.
 - [Crew tests](QA/Evidence/Crew.txt) used loopback on one machine. Unreal checked 16 separate processes, a late join, shared freight, personal paint, unexpected host loss, cargo recovery on departure and a synchronized finale. Browser WebRTC covered 3 and 16 pilots, a 3,122,791-byte late join, 5,168 live changes and recovery of all 15 guest solo campaigns. These tests do not establish reliability on a congested Wi-Fi network.
+- In the [2.1 crew checks](QA/Evidence/WorkshopCrew.txt), 16 Unreal processes agreed on 6,701 delivered dust and 16 trips. In separate sessions, the host recovered 36 unshipped dust on departure, a late join replayed 5,964 changes and the host and guest finished with the same surface and 18,339,058 credits. The 3- and 16-pilot browser WebRTC checks passed again. The three-pilot check included competing workshop orders. All connections used local loopback.
 - The game handles an interrupted database write, an older valid checkpoint, and a second tab trying to overwrite a newer save. The 1.0 save slot remains separate. [Version 1 results](https://github.com/nearbycoder/sunskim/blob/v1.0.0/Verification.md) document that release.
 
 ## Shipping packages
 
 All six game downloads are version 2.1.0. The gameplay video shows version 2.0.0. The [inventory](Platforms/Pages/downloads.json) records exact sizes and SHA-256 hashes. The [public audit](Platforms/Pages/verify_public.py) downloads the site and packages without sign-in.
 
-The anonymous download check matched 125 site files and all 86 offline game resources. All six packages, the trailer and the checksum file matched the inventory, totalling 534,971,643 bytes. The twelve older package and checksum URLs under 2.0.1 and 2.0.2 still served the original bytes. The downloaded game passed the offline update, workshop and input tests. All three Windows launch tests passed again from the downloaded archive.
+The anonymous download check matched 125 site files and all 86 offline game resources. A fresh build of the web source and field guide in a separate directory reproduced all 125 public files byte for byte. The 82 portable files from that build also matched the downloaded apps. All six packages, the trailer and the checksum file matched the inventory, totalling 534,971,643 bytes. The twelve older package and checksum URLs under 2.0.1 and 2.0.2 still served the original bytes. The downloaded game passed the offline update, workshop and input tests. All three Windows launch tests passed again from the downloaded archive.
 
 The [Windows downloader](Platforms/Pages/download.js) verifies eight pieces before saving one 353,185,050-byte ZIP. The [transfer tests](Platforms/Pages/test.py) checked cancellation, a repeatedly corrupted part and a transient failure. Both the in-memory download and a simulated file stream produced the original ZIP digest.
 
@@ -115,9 +166,13 @@ The 42 original SKM meshes contain 482,128 vertices and 470,080 triangles before
 
 The Unreal offline audio renderer ran through Starwake, Driftglass, Railglow and Umbra. Starwake resumed at 832.56 seconds. [Per-second levels](QA/Evidence/Score.csv) were measured from stereo 48 kHz output. The game recorded 2,400 frames and a 40-second mix. The opening delivery uses ordinary play. Later cuts stage locations and gear to show the larger campaign. Both H.264 videos decoded completely at 60 FPS. FFmpeg measured −22.0 LUFS integrated and −3.8 dBFS true peak. Audio was checked numerically. No listening test or physical controller, touch panel or vibration test was conducted.
 
+The [2.1 audio run](QA/Evidence/WorkshopScore.csv) reproduced the same 832 one-second measurements. The peak amplitude was 0.1423. These meters cover the four tracks and the silent intervals between them.
+
 ## Reproduce the checks
 
 Follow the [Windows build](README.md#build-from-source) and [web build](Web/README.md#build-and-verify) instructions first. Use a short working directory. The fleet test needs memory for 16 local development processes. The capture needs FFmpeg, FFprobe and several gigabytes for temporary lossless frames.
+
+For the network checks alone, use `.\VerifyBatch.ps1 -Group LAN -NoGraphicsLAN -Prefix V210Network`. This runs the six packaged Unreal connection tests with rendering disabled. The browser loopback command is in the [web guide](Web/README.md#build-and-verify).
 
 ~~~powershell
 .\VerifyBatch.ps1 -Prefix V210QA
@@ -126,6 +181,8 @@ Follow the [Windows build](README.md#build-from-source) and [web build](Web/READ
 .\CheckWindows.ps1 -Label V210LocalZipD3D11 -Directory 'path\to\extracted\Windows' -D3D11
 .\CheckWindows.ps1 -Label V210LocalZipTall -Directory 'path\to\extracted\Windows' -Width 900 -Height 1600
 python QA/Evidence/collect.py --supplement-only --workshop V210QA --workshop-zip V210LocalZip
+python Web/test/loopback.py C:\path\to\chrome-headless-shell.exe --case all *> BuildLogs/V210BrowserCrew.run.txt
+python QA/Evidence/collect.py --supplement-only --workshop-batch V210QA --workshop-loopback BuildLogs/V210BrowserCrew.run.txt
 ~~~
 
 Run the twelve browser pilot cases using Bun. These outputs contain game state measurements, without a player profile.

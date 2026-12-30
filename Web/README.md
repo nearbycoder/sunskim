@@ -51,12 +51,31 @@ The gameplay driver exercises the actual movement, navigation, cargo and save co
 bun Web/simulation/drive.mjs 72 22 BuildLogs/mixed-22.json mixed
 ~~~
 
+The [crew pilot](simulation/team.mjs) tests the fastest steady route with 2 to 16 pilots sharing one host. It spreads them across worksites, rotates through unlocked gear, tries to send a loaded tank remotely at every grade and restores a copy of the host save every six grades. Guests use individual controls on the same simulation. There is no renderer or network delay. The WebRTC tests below check actual connections separately.
+
+~~~sh
+bun Web/simulation/team.mjs 2 Pair
+bun Web/simulation/team.mjs 4 Quartet
+bun Web/simulation/team.mjs 8 Eight
+bun Web/simulation/team.mjs 16 Sixteen
+python QA/Evidence/collect.py --supplement-only --teams BuildLogs/Pair.json BuildLogs/Quartet.json BuildLogs/Eight.json BuildLogs/Sixteen.json
+~~~
+
+Use unique report names. For a wall-clock replay, run `bun Web/simulation/team.mjs 16 SixteenLive --realtime` and append `BuildLogs/SixteenLive.json` to the four inputs above. The pilot waits after each 100 ms of simulated play. Each interval includes six movement and sweeping steps.
+
 The following optional checks use Python 3.12 and a standalone Chrome Headless Shell executable. Each check creates a disposable profile. The offline test boots the minified release, installs the service worker and cuts off access to the game origin during reload.
 
 ~~~sh
 python Web/test/loopback.py /path/to/chrome-headless-shell --case all
 python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs --transient --inputs --plans
 python Web/test/endurance.py /path/to/chrome-headless-shell BuildLogs/quick.json --fast
+~~~
+
+On Linux, the same test can use Firefox or WebKitGTK 4.1 on a private X display. Both need WebGL 2. Install GTK 3, Xvfb, a D-Bus session and graphics drivers such as Mesa. The [launcher](test/linux-shell.py) gives each run its own temporary profile. WebKitGTK uses the installed library. Firefox needs the path to its executable. The browser game offers co-op only if WebRTC is available.
+
+~~~sh
+xvfb-run -a dbus-run-session -- python3 Web/test/offline-play.py --engine firefox /path/to/firefox --docs docs --transient --inputs --mouse --plans
+xvfb-run -a dbus-run-session -- python3 Web/test/offline-play.py --engine webkitgtk --docs docs --transient --inputs --mouse --plans
 ~~~
 
 To test a version change, add `--previous path/to/older/docs` to the offline command. Use a previous release with a different game bundle and worker. The fixture makes a delivery, interrupts the update with a damaged file, verifies recovery and installs the intact release. It closes the old game, takes the server offline and continues from the saved balance.
@@ -72,9 +91,28 @@ python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs --con
 python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs --inputs --mouse --transfer BuildLogs/FleetTest.sunskim
 ~~~
 
+For the [three-engine comparison](../QA/Evidence/BrowserOffline.csv), save each command's output as `BuildLogs/V210<engine><case>.run.txt`. Use `Chrome`, `Gecko` and `Gtk` for the engines. Use the corresponding options below. The controller run uses the default 800 × 450 viewport. The update requires a mirror of the old site and the mouse test uses the grade 60 save.
+
+| Case | Options |
+| --- | --- |
+| Update | `--transient --inputs --mouse --plans --previous /path/to/2.0.2` |
+| Pad | `--controller` |
+| Late | `--inputs --mouse --transfer BuildLogs/FleetTest.sunskim` |
+
+Run `python QA/Evidence/collect.py --supplement-only --offline-suite V210` to check all nine reports and write the table. This comparison expects the 2.0.2 and 2.1.0 worker identifiers.
+
 With `--plans`, the offline test makes a full first delivery, reloads the save and checks each plan at 11 viewport sizes. It fits Wide passes, then checks the exported balance and ranks. Add `--previous /path/to/older/site` to test a failed download and successful cache migration. The offline test also verifies cancellation and invalid imports. For a device round trip pass `--transfer example.sunskim --returned updated.sunskim` to [offline-play.py](test/offline-play.py). Use a disposable test save on foot, with an empty tank, no active shipments and fresh dust to the right. The harness loads that file, sweeps another strip and writes the return file to a new path.
 
 For a completed campaign, use the same transfer command with an empty tank and no active shipments. The test reopens the journal offline, verifies the final workshop and core markers at all 72 worksites, travels to another sector and exports the result. See the [Android transfer results](../Platforms/Android/VALIDATION.md). To reproduce the two late checkpoints separately, run `bun Web/test/endgame.mjs Recheck` from the repository root. The pilot writes new files in `BuildLogs/Recheck` and leaves existing saves untouched.
+
+The [radar pilot](test/radar-route.js) steers using the mint ring on the visible scanner in the minified, offline release. It holds W and drags the mouse to sweep. It reads the cargo panel, follows the shuttle prompt, visits the garage and uses the map to reach fresh ground. It checks exported campaign summaries at each blueprint, then reloads offline every twelve blueprints. The parent page handles every test action. The game receives no test hooks.
+
+~~~sh
+python Web/test/radar.py /path/to/chrome-headless-shell BuildLogs/RadarFirst.json --case first
+python Web/test/radar.py /path/to/chrome-headless-shell BuildLogs/RadarCampaign.json --case campaign
+~~~
+
+Run from the repository root. The `first` case checks one relay delivery, three ranks, a map trip and a reload. The `campaign` case runs at normal speed through all 72 blueprints. Allow at least 8 h 24 min for it. The `late`, `remote` and `finale` options accept the same generated saves as the other rendered tests. Use `--docs /path/to/site` to exercise an exact download of the production files.
 
 [The rendered campaign test](test/live.py) drives the real game at 960 × 540 with the 30 fps setting. It polls a simulated Xbox controller, uses keyboard events and presses visible menu buttons. The harness reads game state to steer and check outcomes. It never edits the campaign or advances time. Its private test bundle is compiled from the release sources with read access for assertions. Use `--case first` for just the first delivery and workshop visit or `--case campaign` for the full wall-clock run. Both require a fresh report path. The optional `remote` and `finale` cases require the ordinary playthrough checkpoints from `bun Web/test/endgame.mjs`.
 
@@ -123,7 +161,12 @@ Omit `--check` to regenerate the counts. Run `python Web/guide/art.py` to render
 
 ~~~sh
 python Web/test/frame-pacing.py /path/to/chrome-headless-shell --docs docs --output BuildLogs/Frames.json
+python Web/test/frame-pacing.py /path/to/chrome-headless-shell --controls pad --viewport 1920x1080 --output BuildLogs/PadFrames.json
+python Web/test/frame-pacing.py /path/to/chrome-headless-shell --controls touch --viewport 390x844 --output BuildLogs/TouchFrames.json
+python Web/test/frame-pacing.py /path/to/chrome-headless-shell --controls touch --viewport 844x390 --output BuildLogs/WideFrames.json
 ~~~
+
+The default is `--controls keys`. The pad test uses ordinary clicks and keys for setup and equipment selection, then steers, jumps and sweeps with a virtual pad during each pass. The touch test attaches the [contact helper](test/touch-pointer.js) only to the temporary game frame. It checks three simultaneous contacts while moving, aiming and jumping. Neither test requires a connected device.
 
 ### Assets and downloads
 

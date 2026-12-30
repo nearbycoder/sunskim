@@ -21,7 +21,7 @@ ROOT = HERE.parents[1]
 LOGS = ROOT/'BuildLogs'
 
 
-def exercise(shell, docs, size, seconds):
+def exercise(shell, docs, size, seconds, controls='keys'):
     received = []
     width, height = map(int, size.split('x'))
     if not (320 <= width <= 4096 and 320 <= height <= 4096 and 2 <= seconds <= 30):
@@ -31,6 +31,11 @@ def exercise(shell, docs, size, seconds):
         site = temp/'public'
         shutil.copytree(docs, site/'sunskim')
         shutil.copyfile(HERE/'frame-pacing.html', site/'frame-pacing.html')
+        if controls=='touch':
+            # Run the contact helper in the test iframe's realm. Its document
+            # and viewport must match the game. Nothing gets added to docs.
+            library = (HERE/'touch-pointer.js').read_bytes()
+            (site/'timing-hands.js').write_bytes(library+b'\nwindow.timingHands=hands;\n')
         shutil.copyfile(LOGS/'FleetTest.sunskim', site/'test-save')
         sources = {'gameSha256': sha256((site/'sunskim/play/game.js').read_bytes()).hexdigest(),
                    'saveSha256': sha256((site/'test-save').read_bytes()).hexdigest()}
@@ -58,7 +63,7 @@ def exercise(shell, docs, size, seconds):
         with ThreadingHTTPServer(('127.0.0.1', 0), Origin) as origin:
             service = Thread(target=origin.serve_forever, daemon=True)
             service.start()
-            url = f'http://127.0.0.1:{origin.server_port}/frame-pacing.html?seconds={seconds}'
+            url = f'http://127.0.0.1:{origin.server_port}/frame-pacing.html?seconds={seconds}&controls={controls}'
             args = [str(shell), '--headless', '--disable-background-networking', '--disable-extensions',
                     '--disable-component-update', '--no-first-run', '--disable-sync', '--enable-gpu',
                     '--no-default-browser-check', '--mute-audio', '--force-device-scale-factor=1',
@@ -143,6 +148,8 @@ if __name__ == '__main__':
     parser.add_argument('--docs', type=Path, default=ROOT/'docs')
     parser.add_argument('--viewport', default='1920x1080')
     parser.add_argument('--seconds', default=6, type=int, help='Measured time per tool or vehicle')
+    parser.add_argument('--controls', choices=['keys','pad','touch'], default='keys',
+                        help='Input during the 14 measured movement passes')
     parser.add_argument('--output', type=Path, default=LOGS/'FramePacing.json')
     parser.add_argument('--sample-gpu', action='store_true', help='Sample overall load on NVIDIA device 0')
     args = parser.parse_args()
@@ -150,7 +157,10 @@ if __name__ == '__main__':
     if not dest.is_relative_to(LOGS) or dest.exists():
         parser.error('Choose a new output file in BuildLogs')
     with gpu_samples(args.sample_gpu) as samples:
-        report = exercise(args.shell.resolve(strict=True), args.docs.resolve(strict=True), args.viewport, args.seconds)
+        report = exercise(args.shell.resolve(strict=True), args.docs.resolve(strict=True), args.viewport, args.seconds,
+                          args.controls)
+    if report['controls']!=args.controls:
+        raise RuntimeError('Wrong input route')
     if args.sample_gpu:
         if not samples:
             raise RuntimeError('No GPU samples recorded')

@@ -38,7 +38,9 @@ async function load(offline) {
   assert(q('#compat').hidden,'Startup '+text('compat-text'));
   assert(!win().__testedShift,'Development hooks leaked into the package');
   await until(()=>!q('#offline').hidden&&win().navigator.serviceWorker.controller,'worker takeover '+offline,60000);
-  assert(!q('#crew-start').hidden,'Browser crew option missing');
+  const rtc=typeof win().RTCPeerConnection!=='undefined';
+  assert(!q('#crew-start').hidden===rtc,'Crew button must match WebRTC availability');
+  if(!offline) console.log('SUNTEST CHECKPOINT '+(rtc?'WebRTC and crew button':'Solo browser without WebRTC'));
   assert(screenIs('title'),'Wrong initial screen');
   assert(text('begin-label')===(offline?'Continue shift':'Start shift'),'Wrong campaign prompt '+text('begin-label'));
 }

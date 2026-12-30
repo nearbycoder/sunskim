@@ -1,4 +1,8 @@
-param([ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label='Crew',[switch]$DropHost,[switch]$Large,[switch]$Finale,[switch]$Packaged,[string]$Engine='D:\Epic Games\UE_5.9')
+param(
+    [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label='Crew',
+    [switch]$DropHost,[switch]$Large,[switch]$Finale,[switch]$Packaged,
+    [string]$Engine='D:\Epic Games\UE_5.9',[switch]$NoGraphics
+)
 $ErrorActionPreference='Stop'
 $Bin=Join-Path $Engine 'Engine\Binaries\Win64\UnrealEditor.exe'
 $Project=Join-Path $PSScriptRoot 'Sunskim\Sunskim.uproject'
@@ -11,6 +15,7 @@ $Shots=Join-Path $PSScriptRoot "QA\$Label"
 $LogDir=Join-Path $PSScriptRoot 'BuildLogs'
 New-Item -ItemType Directory -Path $Shots,$LogDir -Force | Out-Null
 $Base="-CrewTest -multihome=127.0.0.1 -SolarDir=""$Shots"" -windowed -ResX=960 -ResY=540 -ForceRes -RenderOffscreen -Unattended -NoSplash -nop4 -NoLiveCoding -NoScreenMessages -NoSound"
+if($NoGraphics){$Base+=' -nullrhi -NoVSync'}
 if($Finale -and ($DropHost -or $Large)){throw 'The final shipment is a separate scenario.'}
 if($DropHost){$Base+=' -HostEnds'}
 if($Large){$Base+=' -CrewLarge'}

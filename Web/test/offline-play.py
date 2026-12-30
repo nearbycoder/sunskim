@@ -1,7 +1,8 @@
 """Exercise the minified WebGL game, Service Worker and save across a network cutoff.
 
-The test origin binds only to loopback, with a clean headless profile and no
-connection to any running browser. Pass --docs to test a downloaded Pages mirror.
+The test origin binds only to loopback, with a clean profile and no connection
+to any running browser. Pass --docs to test a downloaded Pages mirror. Run the
+optional Firefox and WebKitGTK tests on a private Linux display such as Xvfb.
 """
 import argparse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -11,6 +12,7 @@ import re
 import secrets
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 from threading import Thread, Event
 import time
@@ -26,7 +28,7 @@ def release_id(root):
 
 
 def exercise(shell, root, transfer=None, returned=None, previous=None, inputs=False, transient=False, plans=False,
-             controller=False, size=None, mouse=False):
+             controller=False, size=None, mouse=False, engine='chromium'):
     root = root.resolve(strict=True)
     installed = Event()
     fallback = []
@@ -135,11 +137,16 @@ def exercise(shell, root, transfer=None, returned=None, previous=None, inputs=Fa
         service = Thread(target=origin.serve_forever, daemon=True)
         service.start()
         folder = Path(temp)
-        args = [str(shell), '--headless', '--disable-background-networking', '--disable-component-update',
-                '--no-first-run', '--disable-sync', '--disable-extensions', '--disable-default-apps',
-                '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio',
-                '--window-size=890,600', '--user-data-dir='+str(folder / 'profile'),
-                'http://127.0.0.1:%d/fixture' % origin.server_port]
+        url = 'http://127.0.0.1:%d/fixture' % origin.server_port
+        if engine=='chromium':
+            args = [str(shell), '--headless', '--disable-background-networking', '--disable-component-update',
+                    '--no-first-run', '--disable-sync', '--disable-extensions', '--disable-default-apps',
+                    '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio',
+                    '--window-size=890,600', '--user-data-dir='+str(folder / 'profile'), url]
+        else:
+            args = [sys.executable,'-B',str(HERE/'linux-shell.py'),engine,str(folder/'profile'),url]
+            if shell:
+                args.append(str(shell))
         log = folder / 'console.log'
         with log.open('wb') as stream:
             opts = {'creationflags':subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
@@ -152,7 +159,7 @@ def exercise(shell, root, transfer=None, returned=None, previous=None, inputs=Fa
                     for line in lines:
                         if 'SUNTEST ' in line and line not in done:
                             done.add(line)
-                            result = line[line.index('SUNTEST '):].split('", source:')[0]
+                            result = line[line.index('SUNTEST '):].split('", source:')[0].removesuffix('"')
                             if 'SUNTEST FAIL' in result:
                                 raise RuntimeError(result)
                             if 'SUNTEST PASS' in result:
@@ -187,7 +194,9 @@ def exercise(shell, root, transfer=None, returned=None, previous=None, inputs=Fa
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('shell', type=Path, help='Path to chrome-headless-shell')
+    parser.add_argument('shell', type=Path,nargs='?',help='Path to chrome-headless-shell or Firefox')
+    parser.add_argument('--engine',choices=['chromium','firefox','webkitgtk'],default='chromium',
+                        help='Use a private Linux display for Firefox or WebKitGTK')
     parser.add_argument('--docs', type=Path, default=HERE.parents[1] / 'docs')
     parser.add_argument('--transient', action='store_true', help='Interrupt a model fetch with a temporary 503')
     parser.add_argument('--inputs', action='store_true', help='Exercise keyboard, gamepad and touch transitions')
@@ -199,12 +208,16 @@ if __name__ == '__main__':
     parser.add_argument('--transfer', type=Path, help='Optional solo test save with an empty tank and no active freight. Use a completed campaign to check postgame travel.')
     parser.add_argument('--returned', type=Path, help='New file to receive the resumed browser campaign')
     args = parser.parse_args()
+    if (args.engine!='webkitgtk') != bool(args.shell):
+        parser.error('Supply an executable for Chromium or Firefox. Omit it for WebKitGTK.')
+    if args.engine!='chromium' and not (sys.platform.startswith('linux') and os.getenv('DISPLAY')):
+        parser.error('Run this test under a private Linux display such as Xvfb')
     if args.returned and not args.transfer:
         parser.error('--returned requires --transfer')
     if args.controller and (args.plans or args.inputs or args.transfer or args.previous or args.mouse):
         parser.error('--controller uses its own route and a fresh save')
     if args.size and (not args.controller or not all(320<=n<=3840 for n in args.size)):
         parser.error('--size requires --controller and a viewport between 320 and 3840 pixels per side')
-    exercise(args.shell.resolve(strict=True), args.docs, transfer=args.transfer, returned=args.returned,
+    exercise(args.shell.resolve(strict=True) if args.shell else None, args.docs, transfer=args.transfer, returned=args.returned,
              previous=args.previous, inputs=args.inputs, transient=args.transient, plans=args.plans,
-             controller=args.controller, size=args.size, mouse=args.mouse)
+             controller=args.controller, size=args.size, mouse=args.mouse, engine=args.engine)

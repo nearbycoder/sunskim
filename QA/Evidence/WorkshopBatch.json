@@ -1,0 +1,65 @@
+{
+  "frameTime": [
+    {
+      "width": 1920,
+      "height": 1080,
+      "frames": 7674,
+      "seconds": 63.997,
+      "averageFPS": 119.91,
+      "p50ms": 8.3334,
+      "p95ms": 8.3335,
+      "p99ms": 8.3457,
+      "maxMs": 22.4159,
+      "over16_67ms": 1,
+      "over33_34ms": 0,
+      "metres": 1451.04
+    },
+    {
+      "width": 2560,
+      "height": 1440,
+      "frames": 7675,
+      "seconds": 63.993,
+      "averageFPS": 119.93,
+      "p50ms": 8.3334,
+      "p95ms": 8.3336,
+      "p99ms": 8.3422,
+      "maxMs": 24.1757,
+      "over16_67ms": 1,
+      "over33_34ms": 0,
+      "metres": 1454.13
+    }
+  ],
+  "audio": {
+    "sampleRate": 48000,
+    "channels": 2,
+    "measuredSeconds": 832,
+    "peak": 0.1423,
+    "cueStarts": [
+      {
+        "track": "Starwake",
+        "at": 0.0,
+        "duration": 122.5
+      },
+      {
+        "track": "Driftglass",
+        "at": 194.63,
+        "duration": 132.5
+      },
+      {
+        "track": "Railglow",
+        "at": 399.19,
+        "duration": 151.0
+      },
+      {
+        "track": "Umbra",
+        "at": 622.34,
+        "duration": 138.0
+      },
+      {
+        "track": "Starwake",
+        "at": 832.56,
+        "duration": 122.5
+      }
+    ]
+  }
+}
