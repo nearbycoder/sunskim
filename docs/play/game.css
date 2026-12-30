@@ -119,11 +119,21 @@ kbd.stick-key{border-radius:50px;background:#233b54;color:white;border:1.5px sol
 .touch #track strong{font-size:1.12em}
 .touch #cargo .bar{margin-top:.35em;height:.36em}
 .touch #instruction{top:calc(var(--top) + var(--key) + .68em);max-width:46%}
-#touch{--pad:clamp(110px,15vmin,178px);--small:clamp(45px,5.7vmin,68px);--main:clamp(70px,9.5vmin,107px);--x:calc(var(--left) + var(--pad)*.72);--y:calc(100% - var(--bottom) - var(--pad)*.72)}
+/* The scanner, status messages and movement controls share the same insets. */
+body.touch{
+  --pad:clamp(110px,15vmin,178px);
+  --small:clamp(45px,5.7vmin,68px);
+  --main:clamp(70px,9.5vmin,107px);
+  --stick-side:var(--left);
+  --x:calc(var(--stick-side) + var(--pad)*.72);
+  --y:calc(100% - var(--bottom) - var(--pad)*.72);
+  --assist:calc(var(--bottom) + var(--pad)*1.36)
+}
+body.touch.mirror{--stick-side:var(--right)}
 #stick{position:absolute;left:var(--x);top:var(--y);width:var(--pad);height:var(--pad);border:2px solid #fffab5b5;background:#07142b6e;border-radius:50%;display:grid;place-items:center;transform:translate(-50%,-50%)}
 #thumb{width:43%;height:43%;background:#fff9e6c4;box-shadow:0 4px 16px #08152d52;border:3px solid #fffcec;border-radius:50%}
 .left-actions,.right-actions{position:absolute;bottom:var(--bottom)}
-.left-actions{left:var(--left);bottom:calc(var(--bottom) + var(--pad)*1.36);display:flex;gap:calc(var(--small)*.25)}
+.left-actions{left:var(--left);bottom:var(--assist);display:flex;gap:calc(var(--small)*.25)}
 .right-actions{right:var(--right);height:calc(4.72*var(--small));width:calc(4.5*var(--small))}
 [data-press]{width:var(--small);height:var(--small);box-shadow:0 4px 9px #08132742}
 [data-press] img{width:56%}
@@ -299,8 +309,7 @@ p+.list,.stats+.list,.switches{margin-top:22px}
   #cargo .bar{margin-top:.4em;height:.42em}
   #action-row{max-width:100%;left:var(--left);justify-content:center;gap:6px}
   #action-row [data-act=view]{display:flex}
-  #touch{--small:clamp(43px,11.7vw,57px);--main:clamp(64px,17.2vw,88px);--pad:clamp(100px,27.8vw,136px);--x:calc(var(--left) + var(--pad)*.57);--y:calc(100% - var(--bottom) - var(--pad)*.61)}
-  .left-actions{bottom:calc(var(--bottom) + var(--pad)*1.25)}
+  body.touch{--small:clamp(43px,11.7vw,57px);--main:clamp(64px,17.2vw,88px);--pad:clamp(100px,27.8vw,136px);--x:calc(var(--stick-side) + var(--pad)*.57);--y:calc(100% - var(--bottom) - var(--pad)*.61);--assist:calc(var(--bottom) + var(--pad)*1.25)}
   button[data-press=remote]{right:calc(1.28*var(--small));bottom:calc(var(--main) + .61*var(--small))}
   .touch #toast{bottom:auto;top:38%;font-size:14px}
   #jet{bottom:28%}
@@ -357,11 +366,10 @@ p+.list,.stats+.list,.switches{margin-top:22px}
   .guide{gap:0 16px}
   .chart figure{align-self:start}
   .chart canvas{width:min(100%,56vh);max-height:56vh}
-  #touch{--small:clamp(39px,10.3vh,55px);--main:calc(var(--small)*1.46);--pad:clamp(88px,24.8vh,132px);--y:calc(100% - var(--bottom) - var(--pad)*.59)}
-  .left-actions{bottom:calc(var(--bottom) + var(--pad)*1.16)}
-  .touch #toast{bottom:var(--bottom);max-width:40%}
+  body.touch{--small:clamp(39px,10.3vh,55px);--main:calc(var(--small)*1.46);--pad:clamp(88px,24.8vh,132px);--y:calc(100% - var(--bottom) - var(--pad)*.59);--assist:calc(var(--bottom) + var(--pad)*1.16)}
+  .touch #toast{bottom:var(--bottom);max-width:min(40%,calc(100% - 2*var(--scanner-edge) - 14px))}
   #toast{font-size:14px}
-  #jet{bottom:18%}
+  #jet{bottom:max(18%,calc(var(--bottom) + 66px))}
   .touch #cargo,.touch #track,#track{width:clamp(142px,20vw,180px)}
   #hud{font-size:12.5px;--key:clamp(37px,9.5vh,46px)}
   #quick{top:var(--top);left:53%}
@@ -408,7 +416,7 @@ p+.list,.stats+.list,.switches{margin-top:22px}
   #track .crest{display:none}
   .touch #instruction{left:54%;max-width:39%;font-size:11px}
   .touch #cargo .fine{font-size:10.5px}
-  #touch{--pad:82px;--small:36px}
+  body.touch{--pad:82px;--small:36px}
   .picture{width:44px;height:44px}
   .offer .entry strong{font-size:15px}
   .offer .entry small{font-size:12px}
@@ -425,7 +433,10 @@ p+.list,.stats+.list,.switches{margin-top:22px}
   .touch #quick button{width:38px;height:38px}
   #instruction,.touch #instruction{font-size:12px}
   #resources{font-size:12px}
-  #touch{--small:42px;--main:62px}
+  body.touch{--small:42px;--main:62px}
+  .touch #jet{width:86px;bottom:23%}
+  .touch #resources{font-size:11px;padding-inline:7px}
+  .touch #cargo .fine span{display:none}
   #title{padding-top:max(27vh,157px)}
   .title-bg{height:52vh}
   .title-bg::after{background:linear-gradient(#03091ca8,transparent 23%,transparent 37%,#050e22be 62%,var(--bg) 96%)}
@@ -458,6 +469,11 @@ body.contrast #instruction,body.contrast #quick button{background:#030b1a}
 #tool{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #fps{position:absolute;right:var(--right);top:calc(var(--top) + var(--key) + 12px);font:700 13px/1.2 monospace;padding:5px 10px;border-radius:7px;background:#05101bcc;color:#ccffed}
 #radar{position:absolute;width:clamp(116px,14vmin,192px);bottom:calc(var(--bottom) + 9.8em);left:var(--left);filter:drop-shadow(0 6px 16px #0310226e);border-radius:50%}
+.touch #radar{bottom:calc(var(--assist) + var(--small) + 12px);top:auto;left:var(--left);right:auto}
+.touch.mirror #radar{left:auto;right:var(--right)}
+@media(max-width:800px){
+  .touch #fps{top:calc(var(--top) + 70px)}
+}
 #milestone{position:absolute;display:flex;gap:.89em;align-items:center;left:50%;transform:translateX(-50%);top:calc(var(--top) + var(--key) + 1em);padding:.83em 1.27em;width:max-content;max-width:min(84%,455px);border:1px solid #ffcf5e87;box-shadow:0 8px 22px #17243336}
 #milestone b,#milestone span,#milestone strong{display:block;line-height:1.18}
 #milestone b{font-size:.8em;color:var(--sun);text-transform:uppercase;letter-spacing:.094em}
@@ -647,6 +663,9 @@ kbd.cross span{color:var(--mint)}
   #reward-art{width:4.8em}
   #fps{top:calc(var(--top) + 214px);font-size:11px}
   #radar{width:105px;left:auto;right:var(--right);top:calc(var(--top) + 158px);bottom:auto}
+  .touch #radar{width:clamp(76px,calc(34vh - 116px),105px)}
+  .touch #fps{top:auto;bottom:calc(var(--bottom) + var(--small)*4.9)}
+  .touch.mirror #fps{left:var(--left);right:auto}
   #action-row{font-size:12px}
   .touch #toast{top:44%}
   .tune .symbol{display:none}
@@ -661,8 +680,13 @@ kbd.cross span{color:var(--mint)}
   #quick{left:51%}
   .touch #quick{left:52%}
   .touch #cargo{top:calc(var(--top) + 7.1em)}
-  .touch #radar{left:calc(var(--left) + 12.7em);bottom:var(--bottom);width:88px}
-  .touch.mirror #radar{left:auto;right:calc(var(--right) + 12.7em)}
+  body.touch{
+    --scanner-size:88px;
+    --scanner-start:calc(var(--stick-side) + var(--pad)*1.22 + 8px);
+    --scanner-edge:calc(var(--scanner-start) + var(--scanner-size))
+  }
+  .touch #radar{left:var(--scanner-start);bottom:var(--bottom);width:var(--scanner-size)}
+  .touch.mirror #radar{left:auto;right:var(--scanner-start)}
   #milestone{font-size:12px;max-width:48%;padding:10px 14px}
   .chart{grid-template-columns:32% minmax(0,1fr)}
   .chart canvas{width:min(85%,33vh)}
@@ -698,8 +722,8 @@ kbd.cross span{color:var(--mint)}
   #track,.touch #track,.touch #cargo{width:135px}
   #quick,.touch #quick{left:52%}
   #resources{padding-inline:8px}
-  .touch #radar{left:calc(var(--left) + 9.8em);width:74px}
-  .touch.mirror #radar{right:calc(var(--right) + 9.8em)}
+  body.touch{--scanner-size:74px}
+  .touch #toast{font-size:12px;padding-inline:.95em}
 }
 @media(max-width:400px){
   .workbar .switches button{font-size:13px;padding:9px}

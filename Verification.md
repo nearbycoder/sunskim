@@ -1,6 +1,6 @@
-# SUNSKIM 2.1.2 verification
+# SUNSKIM 2.1.3 verification
 
-[Real-time campaigns](#real-time-campaigns) · [Camera](QA/Evidence/CameraCoverage.csv) · [Scanner comparison](QA/Evidence/ScannerRoutes.csv) · [Offline tests](QA/Evidence/BrowserOffline212.csv) · [Unreal 2.1.0](QA/Evidence/Workshop.json) · [Unreal checkpoints](QA/Evidence/WorkshopUnrealGrades.csv) · [Browser checkpoints](QA/Evidence/BrowserGrades.csv) · [2.0 baseline](QA/Evidence/Results.json) · [Release files](https://nearbycoder.github.io/sunskim/#download)
+[Real-time campaigns](#real-time-campaigns) · [Touch controls](QA/Evidence/TouchLayout213.csv) · [Camera](QA/Evidence/CameraCoverage.csv) · [Scanner comparison](QA/Evidence/ScannerRoutes.csv) · [Offline tests](QA/Evidence/BrowserOffline213.csv) · [Unreal 2.1.0](QA/Evidence/Workshop.json) · [Unreal checkpoints](QA/Evidence/WorkshopUnrealGrades.csv) · [Browser checkpoints](QA/Evidence/BrowserGrades.csv) · [2.0 baseline](QA/Evidence/Results.json) · [Release files](https://nearbycoder.github.io/sunskim/#download)
 
 These are automated checks. The pilot runs estimate the timing of consistent play. A person learning the controls, designing a route, exploring or choosing upgrades may take longer. The checks do not measure enjoyment.
 
@@ -31,6 +31,10 @@ The [Unreal samples](QA/Evidence/WallClockUnrealSamples.csv) show two five-minut
 A manual workshop run stalled at grade 70 with a partial tank. The automated pilot had called a shuttle because it stopped finding dust, but its idle timer reset during the flight. It drove away from the relay before selling and called the shuttle again. This incomplete run is excluded from the table. The [Development pilot](Sunskim/Source/Sunskim/Endurance.cpp) now finishes the handoff before moving. In a [separate regression test](QA/Evidence/PartialHandoff.json), it sold 2,504 of a possible 6,200, spent 1,537 on a tuning rank, [continued sweeping](QA/Evidence/PartialHandoff.webp) and reopened its save. The Shipping game excludes the test pilot.
 
 The [replay](QA/Evidence/ReplayedHandoff.json) started from a copy of the stalled grade 70 save. On trip 299 the pilot unloaded all 58,641 dust from the Aurora. It collected another 51,117, sent 20,877 on trip 300 and [retained 30,240](QA/Evidence/ReplayedHandoff.webp). After 72.6 seconds the new slot reopened with the same totals. The original slot was unchanged. A [second replay from the rebuilt package](QA/Evidence/PackagedHandoff.json) used a copy taken 48 seconds earlier. It sold the same load, swept another 60,214 dust and saved all 60,214 aboard.
+
+### Earlier controller trials
+
+Two development builds ran offline using a virtual Xbox pad as their only input. Each pilot used all 14 loadouts, exported 72 saves, reloaded six times and finished with 2,304 ranks. In the [first trial](QA/Evidence/WallClockControllerPreview.json), the [67th blueprint](QA/Evidence/WallClockControllerPreviewGrades.csv) took 600.493 seconds. In the [camera trial](QA/Evidence/WallClockControllerCamera.json), the [42nd](QA/Evidence/WallClockControllerCameraGrades.csv) took 603.625 seconds. The other 71 intervals in each trial were within five to ten minutes. These 9 h 47 min and 9 h 51 min runs predate the 2.1.1 release and are excluded from the published-build timing comparison.
 
 ## Workshop and progression in 2.1.0
 
@@ -85,6 +89,20 @@ The [campaign rules](Campaign/rules.js) set a progressively higher dust target a
 The geometric surface is 30 times that of the original 54 m radius moon. Each engine uses six 1,760 × 1,760 charts. After masking rocks and structures, Unreal has 18,312,665 dusty cells and the browser has 18,368,263. Remote delivery failed one grain before the 97% threshold, worked at the first eligible cell and paid 80% of that load. The orbital array finished the last 1% after the player reached 99%. The tests check conservation across cleaned cells, cargo tanks, queued freight, settlements and the final sweep.
 
 ## Input, routes and visuals
+
+### Touch controls in 2.1.3
+
+At 1024 × 620 and 140 DPI in the Android guest, the scanner covered the shuttle and sprint buttons. The layout now reserves space using the movement pad and button sizes. The scanner follows the side chosen in Settings. Smaller landscape screens place it beside the pad.
+
+The [layout test](Web/test/touch-layout.html) uses the game’s markup, styles and fonts with scripts disabled in the game frame. It shows all 14 buttons, a full set of instruments and late-game values at the same time. On 2.1.2 Chromium reported 15 kinds of conflict, including the scanner crossing the movement pad and a mirrored pad entering a simulated screen cutout. On 2.1.3 [each of three engines](QA/Evidence/TouchLayout213.csv) passed all 264 layouts, including 132 mirrored cases and 3,696 button-center hit tests. The dimensions cover 36 phone and tablet sizes in both orientations, plus selected safe-area insets. These measurements cover stationary controls. The floating pad follows the player’s finger during a drag.
+
+### Offline updates and input in 2.1.3
+
+The [offline tests](QA/Evidence/BrowserOffline213.csv) use Chromium, Firefox and WebKitGTK. Each engine keeps the running 2.1.2 game usable through a damaged update, retries a missing model, installs 86 files and continues the campaign with the server offline. The controller route reaches all 72 worksites and buys three ranks. A separate import recovers 39 conveyors, 13,234,392 cleared cells and 3,737,568 credits. Reset and import each finish writing before the game reloads.
+
+In [nine checkpoint runs](QA/Evidence/CheckpointRoutes213.csv), each control scheme played from three saves. At grade 60, the pilot swept fresh dust with the Aurora and collected sun cores. Near 97%, the game rejected a shipment, then paid for one after the threshold. Near 99%, the orbital array completed the moon. All nine runs reloaded once without a network request for missing game files. All three finales restored 18,368,263 cells and fitted 2,304 ranks.
+
+The [controller and download checks](QA/Evidence/ControllerCheck213.csv) include button selection, focus, drift calibration and 154 download targets per run across 14 window sizes. The synthetic sticks had a 10% offset at rest and the suggested dead zone was 12%.
 
 ### Scanner, controls and offline play in 2.1.2
 
@@ -201,6 +219,12 @@ The 2.0.0 Unreal 5.9 Development build rendered offscreen under DirectX 12 on Wi
 
 No frame in these two runs exceeded 16.67 ms. Other GPUs, mobile devices and software WebGL renderers will give different results.
 
+### First encounters and travel in 2.1.3
+
+The [graphics test](Web/test/frame-graphics.html) tracks WebGL program links after Play becomes available. It visits four worksites, starts a circuit, sweeps, loads a freight save, changes paint and switches equipment. Across [eight fresh profiles](QA/Evidence/BrowserStartup.csv), 2.1.2 linked seven more programs during play at 390 × 844 and four at 1920 × 1080. The 2.1.3 build linked zero on these routes. Both versions used the same RTX 4080 and Direct3D 11. The order alternated within each window size.
+
+The [map test](QA/Evidence/BrowserMap.csv) timed 1,344 changes of focus within the six sectors. Median time per change ranged from 14.4 to 19.5 ms in 2.1.2 and was 0.5 ms in each 2.1.3 run. Switching sectors still draws fresh terrain. All 156 terrain and worksite images matched in each pair. Repeated circuit overlays differed by at most one colour level along antialiased edges. These timings cover the focus handler only.
+
 ### Sweep response in the public 2.1.2 game
 
 In [four runs](QA/Evidence/SweepResponse.csv), a moving pilot started or stopped continuous sweeping **384 times**, including 64 starts immediately after resuming from pause. All took effect. The [test](Web/test/frame-input.html) used W and right click or a virtual left stick and LT at 1920 × 1080. It also pressed the brush while dragging the touch pad at 390 × 844 and 844 × 390. The tank gained dust after each start and stopped changing after each stop. In a separate focus check per run, the game paused on blur and cleared the active sweep before resuming.
@@ -213,7 +237,7 @@ At the default Display setting all 192 changes appeared on the next animation ca
 
 A disposable Chrome Headless Shell profile loaded a grade 60 save with 39 conveyors and 16 field relays. It then moved and swept for six seconds with each of the 14 tools and vehicles. Each [test](Web/test/frame-pacing.html) loaded the minified game and measured animation callbacks after the import. All runs used ANGLE Direct3D 11 on the RTX 4080. The first 15 runs used a 1920 × 1080 viewport. The renderer automatically adjusts the drawing buffer. The tables include buffer dimensions at the end of each pass and overall GPU use where sampled. They cannot establish display or input latency.
 
-The public **2.1.2** game ran alongside the endurance tests in runs 35?38. Keyboard and virtual Xbox at 1920 ? 1080, and touch at 844 ? 390, all averaged 60 callbacks per second. Portrait touch at 390 ? 844 averaged 59.98. All four recorded a 16.8 ms 99th percentile. One portrait gap lasted 50.1 ms when a survey tower came into view during the Split broom pass. A separate WebGL trace reproduced that gap and identified a new tower program. The [30 FPS checks](QA/Evidence/BrowserFrameLimits.csv) at three widths kept the full buffer. The meter showed 30 FPS and the tank display updated 30 times per second.
+The public **2.1.2** game ran alongside the endurance tests in runs 35–38. Keyboard and virtual Xbox at 1920 × 1080, and touch at 844 × 390, all averaged 60 callbacks per second. Portrait touch at 390 × 844 averaged 59.98. All four recorded a 16.8 ms 99th percentile. One portrait gap lasted 50.1 ms when a survey tower came into view during the Split broom pass. A separate WebGL trace reproduced that gap and identified a new tower program. The [30 FPS checks](QA/Evidence/BrowserFrameLimits.csv) at three widths kept the full buffer. The meter showed 30 FPS and the tank display updated 30 times per second.
 
 Four **2.1.1** runs (31–34) shared a desktop with the endurance tests. Over 84.23 seconds each, the 1080p keyboard and virtual gamepad runs both averaged 60 callbacks per second with a 1789 × 1006 buffer. The 844 × 390 touch run averaged 60 and the 390 × 844 touch run averaged 59.99. All four had a 16.8 ms 99th percentile. One portrait interval lasted 33.3 ms. Both touch runs used the full viewport and logged three simultaneous contacts.
 
@@ -248,7 +272,9 @@ Version 2.0.2 prepares the instanced conveyor shader during startup. Three local
 
 ## Shipping packages
 
-The browser and five portable downloads use version 2.1.2. The Windows Unreal ZIP remains at 2.1.0. The gameplay video shows version 2.0.0. The [inventory](Platforms/Pages/downloads.json) records exact sizes and SHA-256 hashes. The [public audit](Platforms/Pages/verify_public.py) downloads the site and packages without sign-in.
+The browser and five portable downloads use version 2.1.3. The Windows Unreal ZIP remains at 2.1.0. The gameplay video shows version 2.0.0. The [inventory](Platforms/Pages/downloads.json) records exact sizes and SHA-256 hashes. The [public audit](Platforms/Pages/verify_public.py) downloads the site and packages without sign-in.
+
+Independent builds of each of the five 2.1.3 portable apps produced identical bytes. Both Apple packages contained the same 82 campaign files. The separate [Xcode project](Platforms/Apple/README.md#run-the-included-project) passed checks for 65 project objects, the two shared schemes, four build configurations, icons and resources. Its ZIP is 17,491,134 bytes. No Apple SDK or signing team was available for an on-device test.
 
 For [2.1.2](https://github.com/nearbycoder/sunskim/tree/v2.1.2), an anonymous client downloaded all six game packages, the video and the checksum file. All **534,982,630 bytes** matched the inventory. It separately verified the 17,489,719-byte Xcode ZIP and its checksum, the 127 website files, the 86 offline URLs and 24 older download URLs. Rebuilding the tagged source in a clean folder reproduced all 127 web files and the 82 campaign files in each portable download.
 
@@ -269,8 +295,8 @@ The [Windows downloader](Platforms/Pages/download.js) verifies eight pieces befo
 | Download | Checks performed |
 | --- | --- |
 | Windows Unreal | All 27 files matched their counterparts in the staging folder. Verified the ZIP and extracted the PAK with UnrealPak. All 105 MediaData assets matched the source. The [Shipping launcher](QA/Evidence/WorkshopShipping.webp) ran from the extracted ZIP in DirectX 12 at 1920 × 1080 and [900 × 1600](QA/Evidence/WorkshopPortraitTitle.webp) and DirectX 11 at 1600 × 900. Each [check](QA/Evidence/WorkshopShipping.json) covered title, sweep, sale and travel with a separate user directory and no player save. All three cases passed again after extracting to a path containing spaces. |
-| Windows and Linux portable | Both release executables verified their own embedded assets and routing. Separate diagnostic builds in WebView2 and WebKitGTK 2.52.6 recovered 330 and 329 credits respectively. They also checked an empty moon after a reset and recovered the exported terrain and balance after import. The unmodified Linux release also used its [native file dialogs](Platforms/Desktop/README.md#linux-release-file-dialogs) to exchange saves with the browser, recover [440 dust after a restart](QA/Evidence/Linux212LoadAgain.webp) and reopen a completed Android campaign. [Ten save records](QA/Evidence/Linux212Transfer.csv) cover cancellations, deliveries and progress through grade 72. |
-| Android | The APK uses v2 and v3 signatures and requests no Android permissions. Updating 2.1.1 with 733 dust on a conveyor paid once. The guest kept 2,687 dust through a density change, rotation and cold start. A virtual pad tested both triggers while moving. At 97.00%, remote shipping paid 106,273 for 132,842 dust. A completed campaign returned from the offline browser after a reset and a forced Android restart. [Signed release](QA/Evidence/Android212.csv) · [Controller](QA/Evidence/Android212Pad27.webp) · [Final import](QA/Evidence/Android212ReturnCold.webp) · [Earlier display test](QA/Evidence/Android211Display.csv) · [Methods and limits](Platforms/Android/VALIDATION.md) |
+| Windows and Linux portable | Both release executables verified their embedded assets and routing. WebView2 and WebKitGTK 2.52.6 diagnostic builds recovered 333 and 326 credits respectively. They verified an empty moon after a reset and restored the original terrain and balance after import. The unchanged Linux download used the [native file dialogs](Platforms/Desktop/README.md#linux-release-file-dialogs) to exchange saves with the browser, recover [433 dust after a restart](QA/Evidence/Linux213LoadAgain.webp) and open the completed Android campaign. [Ten records](QA/Evidence/Linux213Transfer.csv) cover cancelled transfers, deliveries and progress through grade 72. |
+| Android | The APK uses v2 and v3 signatures and requests no Android permissions. Updating from 2.1.2 with 1,049 dust in transit paid once. A virtual Xbox pad tested both triggers. The guest switched to a [mirrored fixed pad](QA/Evidence/Android213TallMirror.webp) and kept 3,903 dust through rotation and a cold start. At 97.00% remote shipment paid 106,299 for 132,874 dust. [Ten records](QA/Evidence/Android213.csv) cover two browser round trips, including a [restored campaign after a reset and restart](QA/Evidence/Android213ReturnCold.webp). See [methods and limits](Platforms/Android/VALIDATION.md). |
 | macOS and iOS | Cross-built on Windows. Checked Mach-O slices, deployment targets, local resources, signatures or unsigned status, controller mapping, URL handling, signing-profile constraints and rejection of modified archives. The Mac app is ad hoc signed and unnotarized. The unsigned iOS IPA requires personal signing. No Apple runtime or device test was performed. See [Apple instructions](Platforms/Apple/README.md). |
 
 All five portable downloads contain the same 82 campaign files as the staged game. The two desktop launchers add a local-only content security policy. The [release audit](Platforms/release.py) reconstructs both payloads, compares embedded bytes, checks the Unreal media, inspects both gameplay videos and verifies the sizes, links and SHA-256 manifest.

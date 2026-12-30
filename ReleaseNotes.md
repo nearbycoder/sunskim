@@ -2,6 +2,22 @@
 
 **[Play in your browser](https://nearbycoder.github.io/sunskim/play/)** · **[Download SUNSKIM](https://nearbycoder.github.io/sunskim/#download)** · [Watch the gameplay trailer](https://nearbycoder.github.io/sunskim/assets/sunskim-trailer.mp4)
 
+## 2.1.3 for browsers and portable apps
+
+### Smoother starts and travel
+
+Turn toward a survey tower, start your broom or apply a new finish. The game prepares the graphics for these first encounters while the moon loads. The change fixes a brief pause that appeared on a portrait test route.
+
+In the travel map, move between worksites with the D-pad or keyboard. The markers now move over a shared image of the terrain. Clearing dust, receiving a crew update or loading a campaign refreshes that image.
+
+### More room for your thumbs
+
+The scanner now sits clear of the shuttle and sprint buttons on tablets. On a phone, turn the screen or move the pad to the right in **Settings**. The scanner follows the movement controls, leaving the other side free to aim. The jet meter and frame counter also have more room on small screens.
+
+Your existing save, upgrades, controls and crew rules carry over. The Windows Unreal edition stays at 2.1.0 and uses its own save folder. In the browser, close any other SUNSKIM game tabs and reopen the game to finish an offline update.
+
+[Downloads](https://nearbycoder.github.io/sunskim/#download) · [Game checksums](https://nearbycoder.github.io/sunskim/downloads/2.1.3/SHA256SUMS.txt) · [Xcode project](https://nearbycoder.github.io/sunskim/apple/2.1.3/Sunskim-2.1.3-Xcode.zip) · [Project checksum](https://nearbycoder.github.io/sunskim/apple/2.1.3/Sunskim-2.1.3-Xcode.zip.sha256) · [Verification](Verification.md)
+
 ## 2.1.2 for browsers and portable apps
 
 ### Find a clear strip

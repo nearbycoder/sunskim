@@ -3,7 +3,7 @@
 After publishing, check both downloads and the site, or select one with --only.
 All files go into an empty directory under BuildLogs. No account or token
 is needed. A complete check transfers about 610 MB. The separate --only archive
-check needs the gh-pages Git history and transfers about 330 MB.
+check needs the gh-pages Git history and transfers about 430 MB.
 """
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
@@ -136,7 +136,7 @@ def downloads(folder):
 
 def archive(folder):
     """Compare historical URLs with the exact checksum files pinned by tree.py."""
-    from Pages.tree import ARCHIVE, PORTABLE_ARCHIVE
+    from Pages.tree import ARCHIVE, PORTABLE_ARCHIVE, PROJECT_ARCHIVE
 
     def git(*args):
         return subprocess.check_output(['git', *args], cwd=ROOT)
@@ -158,6 +158,18 @@ def archive(folder):
             names.add(name)
             items.append((prefix+name, int(size), checksums[name]))
         require(len(names) == 6 and SUMS in names, 'Expected five archived apps and checksums')
+
+    for prefix, tree in PROJECT_ARCHIVE.items():
+        version = prefix.split('/')[1]
+        name = f'Sunskim-{version}-Xcode.zip'
+        names = {name, name+'.sha256'}
+        require(set(git('ls-tree','--name-only',tree).decode().splitlines()) == names, 'Unexpected Xcode files')
+        raw = git('show', tree+':'+name+'.sha256')
+        checksum = raw.decode('ascii').split('  ',1)[0]
+        require(raw == (checksum+'  '+name+'\n').encode('ascii') and re.fullmatch(r'[a-f0-9]{64}', checksum),
+                'Bad archived Xcode checksum')
+        items.append((prefix+name+'.sha256', len(raw), sha256(raw).hexdigest()))
+        items.append((prefix+name, int(git('cat-file','-s',tree+':'+name)), checksum))
 
     def download(item):
         path, size, expected = item

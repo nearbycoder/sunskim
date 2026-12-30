@@ -1,0 +1,168 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>SUNSKIM graphics startup and map previews</title>
+<style>html,body,iframe {width:100%;height:100%;margin:0;border:0;display:block;overflow:hidden}</style>
+<iframe allow="gamepad" id="player" src="/sunskim/play/"></iframe>
+<script>
+'use strict';
+// Drive only public controls. Gather program identities during play and read
+// shader text once at the end so diagnostics don't force a graphics sync.
+const player=document.getElementById('player');
+const win=()=>player.contentWindow,doc=()=>player.contentDocument;
+const q=sel=>doc()?.querySelector(sel);
+const check=(ok,why)=>{if(!ok) throw Error(why);};
+const tick=()=>new Promise(done=>requestAnimationFrame(done));
+const screenIs=name=>doc()?.body?.dataset.screen===name;
+const now=()=>win().performance.now();
+const cargo=()=>parseInt(q('#load').textContent.replaceAll(',',''));
+async function until(fn,why) {
+  const stop=performance.now()+30000;
+  while(!fn()) {check(performance.now()<stop,why);await tick();}
+}
+function click(name) {
+  const scope=screenIs('title')?'#title':screenIs('game')?'#hud':'#panel';
+  const btn=q(scope+' [data-act="'+name+'"]');
+  check(btn&&!btn.disabled,'Missing button '+name);
+  btn.click();
+}
+function key(code,down) {
+  const target=doc().activeElement||doc().body;
+  target.dispatchEvent(new (win().KeyboardEvent)(down?'keydown':'keyup',{code,bubbles:true,cancelable:true}));
+}
+function tap(code) {key(code,true);key(code,false);}
+
+async function review() {
+  tap('KeyP');click('files');
+  const bytes=await (await fetch('/test-save')).text();
+  const {data}=JSON.parse(bytes);
+  check(data.grade===60&&data.load===0&&data.lines.length>=25,'Expected a freight campaign');
+  const transfer=new (win().DataTransfer)(),file=q('#import-save');
+  transfer.items.add(new (win().File)([bytes],'Replay.sunskim',{type:'application/json'}));
+  file.files=transfer.files;
+  file.dispatchEvent(new (win().Event)('change',{bubbles:true}));
+  await until(()=>screenIs('accept'),'No save review');
+  return async()=>{
+    click('accept');
+    await until(()=>screenIs('game')&&parseInt(q('#credits').textContent.replaceAll(',',''))===data.credits,'Wrong profile');
+  };
+}
+
+async function shaders(ready) {
+  const canvas=q('#world'),gl=canvas.getContext('webgl2');
+  const ext=gl.getExtension('WEBGL_debug_renderer_info');
+  const renderer=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'unknown';
+  const links=new Map(),used=new Map(),phases=[];
+  let phase='title';
+  const link=gl.linkProgram.bind(gl),use=gl.useProgram.bind(gl);
+  gl.linkProgram=p=>{links.set(p,phase);return link(p);};
+  gl.useProgram=p=>{if(p&&!used.has(p)) used.set(p,phase);return use(p);};
+  async function step(name,action) {
+    phase=name;
+    const start=now();
+    await action();
+    await tick();await tick();
+    check(screenIs('game')&&!gl.isContextLost()&&q('#compat').hidden,'Stopped at '+name);
+    phases.push({name,micros:Math.round((now()-start)*1000),load:cargo()});
+  }
+  await step('begin',()=>click('begin'));
+  for(const i of [0,3,6,9]) {
+    await step('site-'+i,()=>{
+      tap('KeyM');click('region:0');click('travel:'+i);
+    });
+  }
+  await step('gates',()=>{tap('KeyM');click('circuit:0');});
+  await step('sweep',async()=>{
+    tap('KeyF');key('KeyW',true);key('KeyZ',true);
+    await until(()=>cargo()>0,'No initial cargo');
+    key('KeyZ',false);key('KeyW',false);
+  });
+  await step('freight',await review());
+  for(const id of [1,2,0]) {
+    await step('paint-'+id,()=>{tap('KeyR');click('paint');click('finish:'+id);});
+  }
+  await step('beam',async()=>{
+    tap('KeyR');click('gear:2');key('KeyZ',true);
+    await until(()=>cargo()>0,'No freight cargo');
+    key('KeyZ',false);
+  });
+  await step('rover',()=>{tap('KeyR');click('gear:8');});
+  const programs=[];
+  for(const [program,firstUse] of used) {
+    const src=gl.getAttachedShaders(program).map(s=>gl.getShaderSource(s)).join('\n');
+    const type=src.match(/#define SHADER_TYPE (\w+)/)?.[1]||'unknown';
+    const flags=['pilotWidth','vFinish','enamelSwatches','USE_INSTANCING','USE_COLOR','USE_BUMPMAP']
+      .filter(f=>f.startsWith('USE_')?src.includes('#define '+f+'\n'):src.includes(f));
+    programs.push({type,flags,firstUse,linked:links.get(program)||''});
+  }
+  return {renderer,ready,phases,programs,links:links.size};
+}
+
+// Measure synchronous focus handlers before copying any pixels. Copy into a
+// separate canvas to keep readback from changing the renderer under test.
+async function charts() {
+  click('begin');
+  const results=[];
+  let lastPixels=null;
+  async function digest(canvas) {
+    const copy=document.createElement('canvas');
+    copy.width=canvas.width;copy.height=canvas.height;
+    const g=copy.getContext('2d',{willReadFrequently:true});
+    g.drawImage(canvas,0,0);
+    const pixels=g.getImageData(0,0,copy.width,copy.height).data;
+    lastPixels=pixels;
+    const sum=new Uint8Array(await crypto.subtle.digest('SHA-256',pixels));
+    return Array.from(sum,n=>n.toString(16).padStart(2,'0')).join('');
+  }
+  async function survey(save) {
+    tap('KeyM');check(screenIs('map'),'Travel map');
+    for(let sector=0;sector<6;sector++) {
+      const opened=now();
+      click('region:'+sector);
+      const elapsed=Math.round((now()-opened)*1000);
+      const canvas=q('#globe');
+      const base=await digest(canvas);
+      const indexes=Array.from({length:12},(_,i)=>i+sector*12);
+      const entries=[];let first;
+      for(const id of ['circuit:'+sector,...indexes.map(n=>'travel:'+n),'circuit:'+sector]) {
+        const b=q('[data-act="'+id+'"]');
+        check(b&&doc().activeElement!==b,'Missing preview '+id);
+        await tick();
+        const start=now();
+        b.focus({preventScroll:true});
+        const micros=Math.round((now()-start)*1000);
+        check(doc().activeElement===b&&q('#globe')===canvas,'Focus failed '+id);
+        entries.push({id,micros,hash:await digest(canvas)});if(!first)first=lastPixels;
+      }
+      // GPU edge coverage may round a few anti-aliased channels differently.
+      let changed=0,maxDelta=0;
+      for(let k=0;k<first.length;k++) if(first[k]!==lastPixels[k]) {
+        changed++;
+        maxDelta=Math.max(maxDelta,Math.abs(first[k]-lastPixels[k]));
+      }
+      check(changed<=32&&maxDelta<=1,'Overlay left on chart');
+      check(new Set([base,...entries.slice(0,-1).map(r=>r.hash)]).size===14,'Missing preview');
+      results.push({save,sector,base,elapsed,entries,changed,maxDelta});
+    }
+    tap('KeyM');check(screenIs('game'),'Close travel map');
+  }
+  await survey('new');
+  const accept=await review();
+  await accept();
+  await survey('freight');
+  for(let i=0;i<6;i++) check(results[i].base!==results[i+6].base,'Old terrain after import');
+  return {results};
+}
+
+async function exercise() {
+  await until(()=>q('.start')&&!q('.start').disabled,'Title did not become ready');
+  const ready=Math.round(now()*1000);
+  check(!win().__testedShift&&screenIs('title'),'Expected production game');
+  const controls=new URLSearchParams(location.search).get('controls');
+  const measurements=controls==='shaders'?await shaders(ready):await charts();
+  const canvas=q('#world');
+  const result={controls,width:canvas.clientWidth,height:canvas.clientHeight,...measurements};
+  check((await fetch('/samples',{method:'POST',body:JSON.stringify(result)})).ok,'No samples');
+  console.log('SUNTEST PASS '+controls);
+}
+exercise().catch(e=>console.log('SUNTEST FAIL '+e.message));
+</script>

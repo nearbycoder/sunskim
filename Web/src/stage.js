@@ -47,12 +47,18 @@ export class Stage {
     this.rise=0;
     this.resize();
   }
-  async prepareFreight() {
-    // Belt segments use the fleet finish on an instanced mesh. The regular
-    // fleet shader cannot cover that draw when a remote line first appears.
+  async prepareShaders(s) {
+    // Include hidden towers, cores and sweep effects. The conveyor uses
+    // instancing, and every earned paint finish uses the same shader.
+    this.ground.stream(s.up,s.lift);
     const deck=this.base.yard.deck(1);
+    const paint=new T.Mesh(this.rig.parts[0].geometry,this.mesh.finish(1));
+    const samples=new T.Group().add(deck,paint);
     try {
-      await this.renderer.compileAsync(deck,this.camera,this.scene);
+      await Promise.all([
+        this.renderer.compileAsync(this.scene,this.camera),
+        this.renderer.compileAsync(samples,this.camera,this.scene)
+      ]);
     } finally {
       deck.dispose();
     }

@@ -39,12 +39,18 @@ def guide_fixtures(label, cached_cargo):
             '/fixture':(HERE/'field-guide.html').read_bytes()}
 
 
-def check(shell, docs, label, engine='chromium', cached_cargo=False, controller=False, simulate_focus=False):
-    fixtures = ({'/fixture':(HERE/'controller-check.html').read_bytes()} if controller
-                else guide_fixtures(label,cached_cargo))
+def check(shell, docs, label, engine='chromium', cached_cargo=False, controller=False, simulate_focus=False,
+          touch_layout=False):
+    if touch_layout:
+        fixtures = {'/fixture':(HERE/'touch-layout.html').read_bytes()}
+        print('SUNTEST touch layout', engine, sha256((docs/'play/game.css').read_bytes()).hexdigest(), flush=True)
+    elif controller:
+        fixtures = {'/fixture':(HERE/'controller-check.html').read_bytes()}
+    else:
+        fixtures = guide_fixtures(label,cached_cargo)
     if simulate_focus:
         fixtures['/fixture'] = fixtures['/fixture'].replace(b'const simulatedFocus=false;', b'const simulatedFocus=true;')
-    if not controller:
+    if not controller and not touch_layout:
         print('SUNTEST guide', engine, sha256((docs/'guide/guide.js').read_bytes()).hexdigest(), flush=True)
     unexpected = []
 
@@ -132,7 +138,9 @@ if __name__=='__main__':
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('shell',type=Path,nargs='?')
     parser.add_argument('--engine',choices=['chromium','firefox','webkitgtk'],default='chromium')
-    parser.add_argument('--controller-check',action='store_true',help='Test the optional controller preview with no saves')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--controller-check',action='store_true',help='Test the optional controller preview with no saves')
+    mode.add_argument('--touch-layout',action='store_true',help='Check the touch HUD and mirrored controls at phone and tablet sizes')
     parser.add_argument('--simulate-focus',action='store_true',
                         help='Simulate focus only in the controller fixture on an inactive display')
     parser.add_argument('--cached-cargo',action='store_true',help='Use BuildLogs/GuideCargo.sunskim from guide-cargo.mjs')
@@ -146,4 +154,4 @@ if __name__=='__main__':
     if args.engine!='chromium' and not (sys.platform.startswith('linux') and os.getenv('DISPLAY')):
         parser.error('Run this test on a private Linux display such as Xvfb')
     check(args.shell.resolve(strict=True) if args.shell else None,args.docs.resolve(strict=True),
-          args.native_run,args.engine,args.cached_cargo,args.controller_check,args.simulate_focus)
+          args.native_run,args.engine,args.cached_cargo,args.controller_check,args.simulate_focus,args.touch_layout)

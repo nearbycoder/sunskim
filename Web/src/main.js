@@ -462,9 +462,10 @@ async function init() {
   if(!window.WebGL2RenderingContext) throw Error('WebGL 2 unavailable');
   const [art]=await Promise.all([loadArt(),profile.open(game)]);
   updateFinish();
-  stage=new Stage(canvas,art,prefs);
-  stage.draw(game,.001);
-  await stage.prepareFreight();
+  const next=new Stage(canvas,art,prefs);
+  await next.prepareShaders(game);
+  next.draw(game,.001);
+  stage=next;
   $('.start').disabled=false;
   updateTitle();
   if(device==='pad'&&screen==='title') focusItem($('.start'));

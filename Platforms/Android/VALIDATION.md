@@ -2,6 +2,27 @@
 
 Tests use a disposable Android 13 guest with no external network. The launch build and later APKs use the application ID `com.nearbycoder.sunskim`. The launch build was 2.0.0, code 20000. Each edition packages the same 82 gameplay files as the corresponding desktop and Apple downloads.
 
+## Version 2.1.3
+
+Two independent builds of the [signed APK](https://nearbycoder.github.io/sunskim/downloads/2.1.3/Sunskim-2.1.3-Android.apk) produced SHA-256 `cc767c0d5d5d0e3f89e9ff2f296929b86a905f39400b2ea8ae9b94580900a078`. The guest verified both APKs and installed 2.1.3 over 2.1.2. Package Manager reported version code 20103.
+
+### Touch controls and the first upgrades
+
+1. Place a [40.2 m belt](../../QA/Evidence/Android213Quote.webp) on 2.1.2. Load [1,049 dust](../../QA/Evidence/Android213Pending.webp), pause and stop the app. After the update the [tank is empty](../../QA/Evidence/Android213Travelling.webp) and the relay [pays once](../../QA/Evidence/Android213Settled.webp). The first export shows a single trip, a single conveyor and 1,049 credits.
+2. On the initial build the [scanner covered two controls](../../QA/Evidence/Android213RadarBefore.webp) at 1024 × 620 and 140 DPI. The [updated layout](../../QA/Evidence/Android213RadarReady.webp) keeps both buttons clear. A virtual controller releases RT and continues walking. The tank stays at 1,032 from the [first](../../QA/Evidence/Android213Pad14.webp) to the [second](../../QA/Evidence/Android213Pad19.webp) sample. A short LT press [starts continuous sweeping](../../QA/Evidence/Android213Pad27.webp). A second press [stops it](../../QA/Evidence/Android213Pad32.webp).
+3. Rotate to portrait at 240 DPI and [scan with the pad on the left](../../QA/Evidence/Android213TallRadar.webp). Set the [pad to the right](../../QA/Evidence/Android213TallMirror.webp) and keep it fixed. The next [touch sweep](../../QA/Evidence/Android213TallMirroredRun.webp) raises the load from 3,377 to 3,903. Restore the original settings, rotate and [relaunch](../../QA/Evidence/Android213Cold.webp).
+4. Export through Android Files and sweep another 114 dust in the offline browser. [Import the return file](../../QA/Evidence/Android213RestoredWeb.webp) and [relaunch](../../QA/Evidence/Android213ImportCold.webp) with 4,017 aboard. Use a virtual keyboard to shuttle home and [send the load](../../QA/Evidence/Android213Dispatched.webp). The [Long hauls quote](../../QA/Evidence/Android213RankQuote.webp) and [purchase](../../QA/Evidence/Android213Rank.webp) agree. One tank rank and one belt rank cost 3,084 credits, leaving 1,982 and [capacity for 6,510 dust](../../QA/Evidence/Android213Tank.webp).
+
+### Endgame checkpoints
+
+The [pilot saves](../../Web/test/endgame.mjs) supply the first nine hours for these checks. The guest plays only the final steps of each route.
+
+- At [96.98%](../../QA/Evidence/Android213Refused97.webp) the keyboard shortcut leaves all 130,078 dust aboard. At [97.00%](../../QA/Evidence/Android213Cross97.webp) the [keyboard](../../QA/Evidence/Android213Keys97.webp) and [touch](../../QA/Evidence/Android213Touch97.webp) prompts agree. [Shipping 132,874](../../QA/Evidence/Android213Ship97.webp) pays 106,299 credits. A [restart](../../QA/Evidence/Android213RemoteCold.webp) retains 4,774,398 credits.
+- At 98.98%, the [workshop](../../QA/Evidence/Android213Workshop99.webp) shows 1,858 dust to the orbital array. Completing the sweep [fits rank 2,304](../../QA/Evidence/Android213Victory.webp). A [restart](../../QA/Evidence/Android213ColdVictory.webp) retains 60,482 dust. The pilot ships that load, visits Foam Pool and Tidal Lock and [collects the last two cores](../../QA/Evidence/Android213Core72.webp).
+- Travel to a new sector in the offline browser and export again. On the same isolated Android installation [reset the shift](../../QA/Evidence/Android213NewShiftSeen.webp) and [verify an empty save after relaunch](../../QA/Evidence/Android213NewShiftCold.webp). [Import the browser export](../../QA/Evidence/Android213ReturnSeen.webp) and [restart a final time](../../QA/Evidence/Android213ReturnCold.webp). Night Garden reopens with 5,195,484 credits, 55 conveyors, 18 relays and all ranks and cores.
+
+The [ten records](../../QA/Evidence/Android213.csv) include two pilot saves, six Android exports and two browser exports. The [collector](../../QA/Evidence/collect.py) checks byte hashes, terrain, cargo conservation, rank costs, travel and the final balances. The Android crash log was empty. See the [guest setup](#environment) and [limits](#limits).
+
 ## Version 2.1.2
 
 The Android 13 guest verified the [2.1.1](#version-211) and [2.1.2](https://nearbycoder.github.io/sunskim/downloads/2.1.2/Sunskim-2.1.2-Android.apk) APKs before installing the update in place. The new build reported version code 20102 and SHA-256 `e4743206cc97370a5977e73e4ff27ebe0843041ce311c00c7ca002da1021a65f`. Both builds of the new APK produced identical bytes. The crash log was empty at shutdown.

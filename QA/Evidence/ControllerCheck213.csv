@@ -1,0 +1,4 @@
+engine,focus,runs,tabs,actions,tabWidths,sizesPerRun,hitTestsPerRun,buttons,phoneLayouts,curves,restOffsetPercent,suggestedPercent,closedPolls,sha256,downloadHitTestsPerRun
+Chrome Headless Shell,native,1,3,16,7,14,70,16,14,3,10,12,0,5b5002dbef71b4d09208c6189b29ce524aa208df41e8b409cd13d881c08cd5e7,154
+WebKitGTK,native,2,3,16,7,14,70,16,14,3,10,12,0,5b5002dbef71b4d09208c6189b29ce524aa208df41e8b409cd13d881c08cd5e7,154
+Firefox,simulated,1,3,16,7,14,70,16,14,3,10,12,0,5b5002dbef71b4d09208c6189b29ce524aa208df41e8b409cd13d881c08cd5e7,154

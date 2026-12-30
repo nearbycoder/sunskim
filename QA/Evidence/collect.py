@@ -659,11 +659,12 @@ def peer_row(record, initial=0):
     return row
 
 
-def peer_sessions(paths):
-    """Reduce short WebRTC routes and, if supplied, the full three-player session."""
-    sources = [ROOT/'Web/test/crew-shift.fixture.js', ROOT/'Web/test/peers.js',ROOT/'Web/bun.lock',
-               *(ROOT/'Web/src').glob('*.js'),*(ROOT/'Campaign').glob('*.js')]
-    expected = {f.relative_to(ROOT).as_posix():sha256(f.read_bytes()).hexdigest() for f in sources}
+def peer_sessions(paths, source=ROOT):
+    """Check every input against the checkout that ran the campaign."""
+    source = source.resolve(strict=True)
+    sources = [source/'Web/test/crew-shift.fixture.js',source/'Web/test/peers.js',source/'Web/bun.lock',
+               *(source/'Web/src').glob('*.js'),*(source/'Campaign').glob('*.js')]
+    expected = {f.relative_to(source).as_posix():sha256(f.read_bytes()).hexdigest() for f in sources}
     names = ['first','late','remote','finale','campaign']
     fixtures = dict(late='FleetTest',remote='Approach97',finale='Approach99')
     data = [json.loads(read(p)) for p in paths]
@@ -893,11 +894,12 @@ def handset_endurance(path):
 def linux_transfers(release='2.1.1'):
     """Reconcile files saved through GTK, including the return trip from a browser."""
     import tarfile
-    check(release in ('2.1.1','2.1.2'),'Unknown Linux build')
+    check(release in ('2.1.1','2.1.2','2.1.3'),'Unknown Linux build')
     version = release.replace('.','')
     box = LOGS/'DesktopV2'/('LinuxFinal'+version)
     archive = ROOT/'Release'/release/'Downloads'/('Sunskim-'+release+'-Linux-x86_64.tar.gz')
-    mobile = LOGS/('Phone212/Play212Max.sunskim' if release=='2.1.2' else 'AndroidV2/Signed211SignedMax.sunskim')
+    mobile = LOGS/('AndroidV2/Signed211SignedMax.sunskim' if release=='2.1.1'
+                   else f'Phone{version}/Play{version}Max.sunskim')
     with tarfile.open(archive, 'r:gz') as tar:
         game, = [p for p in tar if p.isfile() and Path(p.name).name=='Sunskim']
         check(game.mode & 0o111 and tar.extractfile(game).read()==(box/'Sunskim').read_bytes(),
@@ -1077,7 +1079,7 @@ def signed_receipts(guest, stem, serial):
     check(pad['grade']==0 and pad['sent']==pad['credits']>0 and pad['trips']==1 and
           len(pad['lines'])==1 and pad['load']>0 and web['load']>pad['load']+100 and
           web['travel']>pad['travel'],'Missing conveyor sale or browser sweep')
-    # Both runs selected Long hauls. The first two ranks are tank and belt.
+    # All runs selected Long hauls. The first two ranks are tank and belt.
     # At this stage the earned rank limit binds before the available cash.
     earned = web['cleaned']*32//cuts[1]
     check(earned in (1,2) and paid['trips']==2 and paid['sent']==web['sent']+web['load'] and not paid['load'] and
@@ -1104,9 +1106,11 @@ def signed_receipts(guest, stem, serial):
 
 def android_signed(release='2.1.1'):
     """Require both APK digests and reconcile the two browser round trips."""
-    if release=='2.1.2':
-        guest, filename, stem, prefix = LOGS/'Phone212', 'Signed212Guest.txt', 'Play212', 'V212Signed'
-        previous, code, art, result = '2.1.1', 20102, '', 'Android212'
+    if release in ('2.1.2','2.1.3'):
+        v = release.replace('.','')
+        guest, filename = LOGS/('Phone'+v), 'Signed'+v+'Guest.txt'
+        stem, prefix, art, result = 'Play'+v, 'V'+v+'Signed', '', 'Android'+v
+        previous, code = {'2.1.2':('2.1.1',20102),'2.1.3':('2.1.2',20103)}[release]
         images = ('Quote','Pending','Travelling','Settled','RadarReady','Pad14','Pad19','Pad27','Pad32',
                   'Pad41','Tall','Cold','RestoredWeb','ImportCold','Dispatched','RankQuote','Rank','Tank',
                   'Refused97','Cross97','Keys97','Touch97','Ship97','RemoteCold','Workshop99','Victory',
@@ -1126,7 +1130,9 @@ def android_signed(release='2.1.1'):
     check(expected==actual and serial.count('\nSuccess\n')==2 and
           f'versionCode={code} ' in serial and 'Crash records 0' in serial,'Wrong guest update')
     rows = signed_receipts(guest,stem,serial)
-    check(rows[2]['ranks']==(1 if release=='2.1.2' else 2),'Unexpected workshop checkpoint')
+    # Preserve the observed purchases as well as checking their exact price.
+    expected_ranks = {'2.1.1':2,'2.1.2':1,'2.1.3':2}
+    check(rows[2]['ranks']==expected_ranks[release],'Unexpected workshop checkpoint')
     for trial,index in [('Back',0),('Postgame',7)]:
         report = read(LOGS/(prefix+trial+'.run.txt'))
         before = rows[index]
@@ -1136,8 +1142,12 @@ def android_signed(release='2.1.1'):
         if trial=='Postgame':
             check('72 clean worksites, 72 cores, 2304 ranks, offline reload' in report,'Missing postgame')
     table(result+'.csv',rows)
+    if release=='2.1.3':
+        images+=('TallRadar','TallMirror','TallMirroredRun')
+        picture(guest/'BeforeLayout/RadarReady.png',result+'RadarBefore')
     for name in images:
-        picture(guest/'Guest'/(art+name+'.png'),result+name)
+        frame = 'QuoteReady' if release=='2.1.3' and name=='Quote' else name
+        picture(guest/'Guest'/(art+frame+'.png'),result+name)
     print('PASS',release,'signed update, exports, rank costs, remote fees, orbital finish and final browser reload')
 
 
@@ -1243,11 +1253,32 @@ CAMPAIGN_BUNDLES = {
     '2.1.1-hud':'3f19e0a3948614c79ccb8417b0cbe7e9a20cbd9f3f3f048e4328896131b61d17',
     '2.1.1':'9601195c79380715759bfa8f49b5fa976e74d6e7e0c01adab8c0757f34b76d48',
     '2.1.2':'130c1869796e2d6dcfbabbc0f3987c5a3b1f2eee7b2460554e405a4ca3ea6aff',
+    '2.1.3':'80c298a6b298feafc6de32ca70e65b29851d006b243f19b5f5a55837621f1e70',
 }
 OFFLINE_IDS = {'2.0.2':'ca18cf4def6da387dd45', '2.1.0':'4ef69928abf8dd2e704c',
                '2.1.1-preview':'72c78660599b0b9da2fe', '2.1.1-camera':'b5912c46ce8c03f0f766',
                '2.1.1-hud':'14dd9d735f022dd74d40', '2.1.1':'ba31e7eab571e67c94e6',
-               '2.1.2':'e732a9b7e58db72a00d6'}
+               '2.1.2':'e732a9b7e58db72a00d6', '2.1.3-layout':'eb8680d24705a6836bf2',
+               '2.1.3':'f2b4458d7172a29ee3e7'}
+
+
+def touch_layout(prefix, site):
+    """Check the stylesheet, engines and full mirrored layout matrix."""
+    digest = sha256((site/'play/game.css').read_bytes()).hexdigest()
+    chrome = log(prefix, '.run.txt')
+    other = log(prefix+'Multi', '.run.txt')
+    check('SUNTEST FAIL' not in chrome+other and 'SUNTEST conflict' not in chrome+other and
+          'SUNTEST CHECKPOINT WebKitGTK 2.52.6' in other, 'Incomplete touch layout tests')
+    webkit, firefox = re.split('(?=SUNTEST touch layout firefox )',other)
+    rows = []
+    for engine,text in [('chromium',chrome),('webkitgtk',webkit),('firefox',firefox)]:
+        check(text.count('SUNTEST touch layout '+engine+' '+digest)==1 and
+              text.count('SUNTEST PASS touch HUD | 264 layouts, 3696 button centers, 76824 checks')==1,
+              'Wrong layout on '+engine)
+        rows.append(dict(engine=engine,layouts=264,normal=132,mirrored=132,buttons=14,
+                         centers=3696,checks=76824,cssSha256=digest))
+    table('TouchLayout213.csv',rows)
+    print('PASS 264 touch layouts on each of three browser engines')
 
 
 def stick_preview(prefix, site):
@@ -1262,7 +1293,8 @@ def stick_preview(prefix, site):
     webkit, firefox = others.split('SUNTEST CHECKPOINT simulated focus in the controller fixture')
     check(webkit.count('SUNTEST CHECKPOINT WebKitGTK 2.52.6')==2 and
           'Launching isolated Firefox test' in others,'Unrecognised browser logs')
-    updated = 'apple/2.1.2/' in read(site/'index.html')
+    page = read(site/'index.html')
+    updated = next((v.replace('.','') for v in ('2.1.3','2.1.2') if 'apple/'+v+'/' in page), '')
     reports = []
     for engine, text, runs, focus in [('Chrome Headless Shell',chrome,1,'native'),
                                        ('WebKitGTK',webkit,2,'native'),('Firefox',firefox,1,'simulated')]:
@@ -1278,7 +1310,7 @@ def stick_preview(prefix, site):
             marker = 'SUNTEST CHECKPOINT downloads | 154 targets, play, six packages, both Xcode links and checksums'
             check(text.count(marker)==runs,'Missing website download tests for '+engine)
             reports[-1]['downloadHitTestsPerRun'] = 154
-    table('ControllerCheck212.csv' if updated else 'ControllerCheck.csv',reports)
+    table('ControllerCheck'+updated+'.csv',reports)
     if updated:
         print('PASS website controls, phone setup and 154 link targets per run across three engines')
         return
@@ -1404,6 +1436,9 @@ def hud_sources(d, site, drivers_root, pad, touch):
         hashes['radar-route.js'] = sha256(src.removesuffix(b'\n')+b'\r\n').hexdigest()
     check(hashes==d['hashes'],'Changed production bundle or pilot')
     version = next((v for v,h in CAMPAIGN_BUNDLES.items() if h==hashes['game.js']),None)
+    # The controller preview used the final JS but predates the touch CSS fix.
+    if version=='2.1.3' and hashes['game.css']=='5c14638d4747839c22e9c34ff801528aad3b137f05a4d5548e400155ec841525':
+        version='2.1.3-layout'
     check(version and d['worker']=='sunskim-vesper-'+OFFLINE_IDS[version],'Wrong service worker')
     return version
 
@@ -1421,7 +1456,7 @@ def checkpoint_routes(prefix, site, drivers_root):
             d = json.loads(read(path))
             version = hud_sources(d,site,drivers_root,pad,touch)
             release = release or version
-            check(version==release and version in ('2.1.1','2.1.2') and not d['networkMisses'] and d['files']==86 and
+            check(version==release and version in ('2.1.1','2.1.2','2.1.3') and not d['networkMisses'] and d['files']==86 and
                   d['case']==scenario and d['saves']==d['reloads']==1 and not d.get('otherInputs'),
                   'Wrong game, controller or reload')
             raw = (path.parent/(filename+'.sunskim')).read_bytes()
@@ -1459,7 +1494,8 @@ def checkpoint_routes(prefix, site, drivers_root):
                                reloads=d['reloads'],imported=before['cleaned'],initialCargo=before['load'],
                                restored=after['cleaned'],cargo=after['load'],remote=d['remote'],feesPaid=fees,
                                credits=after['credits'],grade=after['grade'],ranks=after['ranks'],cores=after['cores']))
-    table('CheckpointRoutes212.csv' if release=='2.1.2' else 'CheckpointRoutes.csv',routes)
+    suffix = '' if release=='2.1.1' else release.replace('.','')
+    table('CheckpointRoutes'+suffix+'.csv',routes)
     print('PASS',len(routes),'offline import, movement, shipment and reload checks')
 
 
@@ -1510,7 +1546,7 @@ def hud_campaign(path, site, drivers_root, pad=False, touch=False):
     bonus_cores = first.get('cores', 0)
     check(type(bonus_cores) is int and 0<=bonus_cores<=rows[0]['cores'],'Unexpected first core count')
     gross = parcel+6200+12500*bonus_cores
-    if pad or touch or version in ('2.1.1-hud','2.1.1','2.1.2'):
+    if pad or touch or version in ('2.1.1-hud','2.1.1','2.1.2','2.1.3'):
         check(first['balance']==gross,'Unexpected first balance')
     check(first['earned']==6200 and first['credits']==gross-4626,'Incorrect workshop purchase')
     remote = [e for e in d['events'] if e['kind']=='remote']
@@ -1544,8 +1580,10 @@ def hud_campaign(path, site, drivers_root, pad=False, touch=False):
         name+='Camera'
     elif version.endswith('-hud'):
         name+='HUDPreview'
-    elif version=='2.1.2':
-        name+='212'
+    elif version=='2.1.3-layout':
+        name+='213LayoutPreview'
+    elif version in ('2.1.2','2.1.3'):
+        name+=version.replace('.','')
     table(name+'Grades.csv',rows)
     emit(name+'.json',json.dumps(result,indent=2))
     print('PASS',name,last['wall'],min(gaps),max(gaps),last['trips'],last['credits'])
@@ -1573,6 +1611,46 @@ def camera_coverage(label):
         rows.append(dict(case=case,**counts,worstPercent=worst))
     table('CameraCoverage.csv',rows)
     print('PASS',sum(cases.values()),'WebGL views and',sum(r['pixels'] for r in rows),'subject pixels')
+
+
+def graphics_tests(paths):
+    """Compare adjacent cold runs, alternating release order to reduce drift."""
+    from runpy import run_path
+    tests = ROOT/'Web/test'
+    measure = run_path(str(tests/'frame-pacing.py'))['graphics_metrics']
+    fixture = sha256((tests/'frame-graphics.html').read_bytes()).hexdigest()
+    save = sha256((LOGS/'FleetTest.sunskim').read_bytes()).hexdigest()
+    check(len(paths)%2==0 and len(set(p.resolve() for p in paths))==len(paths),'Expected separate pairs')
+    startup,focus = [],[]
+    for index in range(0,len(paths),2):
+        pair = [json.loads(read(path)) for path in paths[index:index+2]]
+        versions = [next((v for v,h in CAMPAIGN_BUNDLES.items() if h==d['gameSha256']),None) for d in pair]
+        check(set(versions)=={'2.1.2','2.1.3'},'Compare 2.1.2 with 2.1.3')
+        mode = pair[0]['controls']
+        check(mode in ('shaders','charts') and all(pair[0][k]==pair[1][k] for k in
+              ('controls','width','height')),'Different viewports or tests')
+        if mode=='charts':
+            def pixels(d):
+                return [h for r in d['results'] for h in [r['base'],*(e['hash'] for e in r['entries'][1:-1])]]
+            # Compare the twelve site markers and underlying image in every
+            # sector. Check anti-aliased route overlays on each run separately.
+            check(pixels(pair[0])==pixels(pair[1]) and len(pixels(pair[0]))==156,'Map pixels changed')
+        for order,(data,version) in enumerate(zip(pair,versions),1):
+            check(data['fixtureSha256']==fixture and data['saveSha256']==save,'Unexpected driver or save')
+            metrics = measure(data)
+            check(metrics==data['summary'],'Altered graphics summary')
+            row = dict(pair=index//2+1,order=order,version=version,width=data['width'],height=data['height'],**metrics)
+            if mode=='charts':
+                focus.append(dict(**row,matchingImages=156,
+                                  maxChannelDelta=max(r['maxDelta'] for r in data['results'])))
+            else:
+                check('RTX 4080' in data['renderer'] and 'Direct3D11' in data['renderer'],'Unexpected renderer')
+                check(version=='2.1.2' or metrics['links']==0,'Program linked during play')
+                startup.append(row)
+    check(startup and focus,'Supply both graphics probes')
+    table('BrowserStartup.csv',startup)
+    table('BrowserMap.csv',focus)
+    print('PASS',len(startup),'cold starts,',sum(r['previews'] for r in focus),'map previews')
 
 
 def sweep_response(paths):
@@ -1641,7 +1719,7 @@ def browser_offline(prefix, version):
     """Read only game checkpoints from console logs for this upgrade path."""
     rows=[]
     worker='sunskim-vesper-'+OFFLINE_IDS[version]
-    previous={'2.1.0':'2.0.2','2.1.2':'2.1.1'}.get(version,'2.1.0')
+    previous={'2.1.0':'2.0.2','2.1.2':'2.1.1','2.1.3':'2.1.2'}.get(version,'2.1.0')
     old='sunskim-vesper-'+OFFLINE_IDS[previous]
     for key,engine in [('Chrome','Chromium'),('Gecko','Firefox'),('Gtk','WebKitGTK')]:
         def run(case):
@@ -1684,12 +1762,12 @@ def browser_offline(prefix, version):
         carried,=extract(r'return export \| 3737568 credits, (\d+) aboard',late)
         check(int(carried)>100,engine+' stopped sweeping after import')
         held = {}
-        if version=='2.1.2':
+        if version in ('2.1.2','2.1.3'):
             for result in (late,update):
                 check(result.count('resume | first drag, swipe and jump survived a queued frame')==1,
                       engine+' failed first input after resume')
             held['resumeChecks']=2
-        if version in ('2.1.1','2.1.2'):
+        if version in ('2.1.1','2.1.2','2.1.3'):
             for operation in ('restart','accept'):
                 reads,=extract(operation+r' committed before reload after (\d+) held reads',late)
                 check(int(reads)>0,engine+' did not block the '+operation+' transaction')
@@ -1701,7 +1779,7 @@ def browser_offline(prefix, version):
                          retainedCredits=3737568,exportedLoad=int(carried),**held))
     target={'2.1.0':'BrowserOffline','2.1.1-preview':'BrowserOfflinePreview',
             '2.1.1-camera':'BrowserOfflineCamera','2.1.1-hud':'BrowserOfflineHUD',
-            '2.1.1':'BrowserOffline211','2.1.2':'BrowserOffline212'}
+            '2.1.1':'BrowserOffline211','2.1.2':'BrowserOffline212','2.1.3':'BrowserOffline213'}
     table(target[version]+'.csv',rows)
     print('PASS',len(rows),'offline upgrades, pad routes and late-game exports')
 
@@ -1781,10 +1859,12 @@ def main():
     parser.add_argument('--freight',type=Path)
     parser.add_argument('--linux-transfer',action='store_true',help='Check exports from the 2.1.1 Linux file dialogs')
     parser.add_argument('--linux-212',action='store_true',help='Check exports from the 2.1.2 Linux file dialogs')
+    parser.add_argument('--linux-213',action='store_true',help='Check exports from the 2.1.3 Linux file dialogs')
     parser.add_argument('--android-update', action='store_true', help='Compare the grade 60 mobile exports')
     parser.add_argument('--android-workshop', action='store_true', help='Check 2.1 Android and browser transfers')
     parser.add_argument('--android-signed', action='store_true', help='Check the signed 2.1.1 app and exported saves')
     parser.add_argument('--android-212', action='store_true', help='Check the signed 2.1.2 app and exported saves')
+    parser.add_argument('--android-213', action='store_true', help='Check the signed 2.1.3 app and exported saves')
     parser.add_argument('--android-camera', action='store_true', help='Check 2.1.1 Android transfers and panel views')
     parser.add_argument('--native',help='Completed SolarEndurance label')
     parser.add_argument('--replay-handoff',help='Check a Development -LongSmoke -RetryHandoff run')
@@ -1802,10 +1882,13 @@ def main():
     parser.add_argument('--controller',type=Path,help='Complete offline HUD route using a virtual gamepad')
     parser.add_argument('--shift-guide',help='Website shift plan checks for early and completed saves')
     parser.add_argument('--sticks',help='Website controller check log prefix for the three browser engines')
+    parser.add_argument('--touch-layout',help='Touch HUD log prefix for the three browser engines')
     parser.add_argument('--touch-hud',type=Path,help='Complete offline HUD route using synthetic touch contacts')
     parser.add_argument('--play-site',type=Path,default=ROOT/'docs',help='Matching production site for offline HUD runs')
     parser.add_argument('--pilot-dir',type=Path,default=ROOT/'Web/test',help='Pilot sources used to drive the offline site')
+    parser.add_argument('--peer-source',type=Path,default=ROOT,help='Source used for the WebRTC run')
     parser.add_argument('--peer-sessions',nargs='+',type=Path,help='WebRTC first, late, remote, finale and optional campaign')
+    parser.add_argument('--graphics',nargs='+',type=Path,help='Paired shaders and charts reports')
     parser.add_argument('--teams',nargs='+',type=Path,help='Team runs at 2, 4, 8, 16 pilots and optional live 16')
     parser.add_argument('--touch-cases',nargs=16,type=Path,help='Four short touch reports for each pad and orientation')
     parser.add_argument('--frames',nargs='+',type=Path,help='Browser performance data in run order')
@@ -1831,6 +1914,8 @@ def main():
         linux_transfers()
     if args.linux_212:
         linux_transfers('2.1.2')
+    if args.linux_213:
+        linux_transfers('2.1.3')
     if args.android_update:
         android_update()
     if args.android_workshop:
@@ -1841,6 +1926,8 @@ def main():
         android_signed()
     if args.android_212:
         android_signed('2.1.2')
+    if args.android_213:
+        android_signed('2.1.3')
     if args.native:
         unreal_endurance(args.native)
     if args.replay_handoff:
@@ -1875,10 +1962,12 @@ def main():
         shift_guide(args.shift_guide,args.play_site)
     if args.sticks:
         stick_preview(args.sticks,args.play_site)
+    if args.touch_layout:
+        touch_layout(args.touch_layout,args.play_site)
     if args.touch_hud:
         hud_campaign(args.touch_hud,args.play_site,args.pilot_dir,touch=True)
     if args.peer_sessions:
-        peer_sessions(args.peer_sessions)
+        peer_sessions(args.peer_sessions,args.peer_source)
     if args.teams:
         crew_campaigns(args.teams)
     if args.touch_cases:
@@ -1889,6 +1978,8 @@ def main():
         camera_coverage(args.camera)
     if args.responses:
         sweep_response(args.responses)
+    if args.graphics:
+        graphics_tests(args.graphics)
     if args.frame_limits:
         frame_limits(args.frame_limits)
     if args.frames:

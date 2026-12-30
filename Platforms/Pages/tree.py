@@ -22,7 +22,9 @@ from Apple import xcode
 # Pin published subtrees so existing download links keep working.
 ARCHIVE = {'downloads/2.0.1/': 'f052fb506a5beb28637203cf50272ebbaf95136b',
            'downloads/2.0.2/': 'd6bfe34fb5f21e58e34c1be423d5165c7f099836',
-           'downloads/2.1.1/': '4eb92616298a7a0d213ad71722f77786258c5009'}
+           'downloads/2.1.1/': '4eb92616298a7a0d213ad71722f77786258c5009',
+           'downloads/2.1.2/': 'f6f14d11ada595d0550d63029b6a1d7a566e5d9a'}
+PROJECT_ARCHIVE = {'apple/2.1.2/': 'b33ad0a21dcc385a85c479214b066ebd73e68fe0'}
 # These versions share the current Unreal installer. Restore only their
 # portable packages and checksum list, leaving windows/ to the audit below.
 PORTABLE_ARCHIVE = {'downloads/2.1.0/': 'ec6c12b3d14934b31c7ba4f3c2e52db115d0c2eb'}
@@ -59,7 +61,7 @@ def tree(downloads, reuse=False):
             blob = git('hash-object', '-w', '--stdin', data=data).decode('ascii').strip()
             git('update-index', '--add', '--cacheinfo', '100644,'+blob+','+dest)
 
-        for prefix, subtree in ARCHIVE.items():
+        for prefix, subtree in {**ARCHIVE, **PROJECT_ARCHIVE}.items():
             git('read-tree', '--prefix='+prefix, subtree)
             allowed.update(prefix+n for n in git('ls-tree','-r','--name-only',subtree).decode().splitlines())
         for prefix, subtree in PORTABLE_ARCHIVE.items():

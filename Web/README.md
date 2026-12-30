@@ -18,7 +18,7 @@ On a standard Xbox controller, move with the left stick, aim with the right and 
 
 Open [Controls](https://nearbycoder.github.io/sunskim/#controls) and choose **Test your controller**. Press a pad button to connect. The white ring shows the input and the mint dot shows the response. Try Soft, Fine and Linear while turning the right stick. **Check drift** records the largest movement during a three-second rest. Apply the suggested dead zone in the game’s **Settings**. The page stops reading the pad on blur or close. The test also supports a drag on each dial and keyboard arrows.
 
-With no gamepad, the brush toggles continuous sweeping on touch. Flip the move pad to the right in **Settings** if you prefer to aim with your left thumb. **Pad position** keeps it fixed or lets it follow your first touch.
+With no gamepad, the brush toggles continuous sweeping on touch. Flip the move pad to the right in **Settings** if you prefer to aim with your left thumb. **Pad position** keeps it fixed or lets it follow your first touch. The scanner stays on the pad side when you switch hands or rotate your device.
 
 ## Saves and offline play
 
@@ -34,6 +34,8 @@ Use current WebRTC-capable browsers on a trusted local network. The host chooses
 Keep the host tab visible. The host owns the shift and validates orders. Guests retain their solo campaigns. This direct connection has no account server, STUN or TURN relay. Networks that isolate wireless clients may block it. Browser co-op is available on the official site and loopback during development. Portable apps play solo. Windows Unreal has its own LAN sessions.
 
 ## Build and verify
+
+Run `python Web/test/field-guide.py /path/to/chrome-headless-shell --touch-layout` to check the [touch HUD](test/touch-layout.html). The test loads the game’s HTML, fonts and styles with scripts disabled inside the game frame. It shows the scanner, jet meter, late-game shipment button, a large balance and active prompts together. It checks button hits, bounds and spacing at 36 screen sizes in both orientations, with both control layouts and selected camera cutouts. Use `--engine webkitgtk` without an executable or `--engine firefox /path/to/firefox` on a private Linux display for the other engines. Pass `--docs` to test a downloaded site.
 
 Install Bun 1.4+ and run from the repository root.
 
@@ -79,7 +81,7 @@ python Web/test/crew-shift.py /path/to/chrome-headless-shell BuildLogs/PeerFinis
 python QA/Evidence/collect.py --supplement-only --peer-sessions BuildLogs/PeerStart.json BuildLogs/PeerFleet.json BuildLogs/PeerRemote.json BuildLogs/PeerFinish.json
 ~~~
 
-For a fresh campaign at normal speed, run `python Web/test/crew-shift.py /path/to/chrome-headless-shell BuildLogs/PeerCampaign.json --case campaign` and append that report to the four collector inputs. Allow at least 8 h 24 min. This test checks each grade, compares replicas at six-grade intervals, validates the host’s save after a sync, and tests leave and rejoin at grades 24 and 48. Private session codes stay inside the fixture.
+For a fresh campaign at normal speed, run `python Web/test/crew-shift.py /path/to/chrome-headless-shell BuildLogs/PeerCampaign.json --case campaign` and append that report to the four collector inputs. Allow at least 8 h 24 min. This test checks each grade, compares replicas at six-grade intervals, validates the host’s save after a sync, and tests leave and rejoin at grades 24 and 48. Private session codes stay inside the fixture. To check reports from an older checkout, pass its root as `--peer-source` to the collector. The scripts, lockfile and source files must match the recorded hashes.
 
 The following optional checks use Python 3.12 and a standalone Chrome Headless Shell executable. Each check creates a disposable profile. The offline test boots the minified release, installs the service worker and cuts off access to the game origin during reload.
 
@@ -109,15 +111,15 @@ python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs --con
 python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs --inputs --mouse --transfer BuildLogs/FleetTest.sunskim
 ~~~
 
-For the [three-engine comparison](../QA/Evidence/BrowserOffline212.csv), save each command's output as `BuildLogs/V212Check<engine><case>.run.txt`. Use `Chrome`, `Gecko` and `Gtk` for the engines. Use the corresponding options below. The controller run uses the default 800 × 450 viewport. The update requires a mirror of the old site and the mouse test uses the grade 60 save.
+For the [three-engine comparison](../QA/Evidence/BrowserOffline213.csv), save each command's output as `BuildLogs/V213Check<engine><case>.run.txt`. Use `Chrome`, `Gecko` and `Gtk` for the engines. Use the corresponding options below. The controller run uses the default 800 × 450 viewport. The update requires a mirror of the old site and the mouse test uses the grade 60 save.
 
 | Case | Options |
 | --- | --- |
-| Update | `--transient --inputs --mouse --plans --previous /path/to/2.1.1` |
+| Update | `--transient --inputs --mouse --plans --previous /path/to/2.1.2` |
 | Pad | `--controller` |
 | Late | `--replacement --inputs --mouse --transfer BuildLogs/FleetTest.sunskim` |
 
-Run `python QA/Evidence/collect.py --supplement-only --offline-suite V212Check --offline-version 2.1.2` to check all nine reports and write the table. This comparison expects the 2.1.1 and 2.1.2 worker identifiers.
+Run `python QA/Evidence/collect.py --supplement-only --offline-suite V213Check --offline-version 2.1.3` to check all nine reports and write the table. This comparison expects the 2.1.2 and 2.1.3 worker identifiers.
 
 With `--plans`, the offline test makes a full first delivery, reloads the save and checks each plan at 11 viewport sizes. It fits Wide passes, then checks the exported balance and ranks. Add `--previous /path/to/older/site` to test a failed download and successful cache migration. The offline test also verifies cancellation and invalid imports. Use `--replacement` to test an immediate reload after starting over and after importing. A second IndexedDB connection holds each write for at least 300 ms while the test tries Back and a second confirmation. It compares every terrain band and the exported balances after the reload. For a device round trip pass `--transfer example.sunskim --returned updated.sunskim` to [offline-play.py](test/offline-play.py). Use a disposable test save on foot, with room for more than 100 dust, no active shipments and fresh dust to the right. The harness loads that file, sweeps another strip and writes the return file to a new path.
 
@@ -244,6 +246,25 @@ python QA/Evidence/collect.py --supplement-only --responses BuildLogs/KeyRespons
 ~~~
 
 Use `--docs` to supply a copy of the downloaded site for each run. The collector checks the bundle, fixture and touch helper hashes and the recorded GPU before writing [SweepResponse.csv](../QA/Evidence/SweepResponse.csv).
+
+### Graphics startup and map navigation
+
+After preparing the grade 60 save, run the [graphics probes](test/frame-graphics.html) in fresh Chrome Headless Shell profiles. Supply a separate directory for each version with `--docs`. The first example compares the original and improved game in portrait. Repeat in reverse order and at 1920 × 1080 to check for drift.
+
+~~~sh
+python Web/test/frame-pacing.py /path/to/chrome-headless-shell --controls shaders --viewport 390x844 --docs /path/to/2.1.2 --output BuildLogs/StartOld.json
+python Web/test/frame-pacing.py /path/to/chrome-headless-shell --controls shaders --viewport 390x844 --docs docs --output BuildLogs/StartNew.json
+python Web/test/frame-pacing.py /path/to/chrome-headless-shell --controls charts --viewport 390x844 --docs /path/to/2.1.2 --output BuildLogs/MapOld.json
+python Web/test/frame-pacing.py /path/to/chrome-headless-shell --controls charts --viewport 390x844 --docs docs --output BuildLogs/MapNew.json
+~~~
+
+The startup probe records the first animation callback with Play enabled, then counts WebGL program links while visiting worksites, starting a circuit, sweeping and applying paint. The map test times synchronous focus handlers on a fresh moon and the imported campaign. It copies the pixels after timing. Route lines use anti-aliasing, so a repeated route can differ by one level in up to 32 color channels.
+
+To reproduce the [startup](../QA/Evidence/BrowserStartup.csv) and [map](../QA/Evidence/BrowserMap.csv) tables on the test hardware, pass each pair of matching viewports together. The collector compares the two game hashes, driver and save, then checks every base image and worksite marker. It also verifies that the newer build linked no additional programs on this route.
+
+~~~sh
+python QA/Evidence/collect.py --supplement-only --graphics BuildLogs/StartOld.json BuildLogs/StartNew.json BuildLogs/MapOld.json BuildLogs/MapNew.json
+~~~
 
 ### Assets and downloads
 

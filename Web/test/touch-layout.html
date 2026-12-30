@@ -1,0 +1,97 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>SUNSKIM touch layout</title>
+<link rel="icon" href="data:,">
+<!-- Use the published DOM, fonts and CSS. The sandbox keeps gameplay and
+     storage off while the test resizes the same HUD across breakpoints. -->
+<iframe sandbox="allow-same-origin" src="/sunskim/play/" width="390" height="844"></iframe>
+<script>
+const frame=document.querySelector('iframe');
+const screens=[
+  [320,568],[360,640],[375,667],[375,812],[390,844],[393,852],[412,915],[414,896],[430,932],
+  [360,720],[360,800],[390,780],[412,732],[480,800],[512,768],[540,720],[568,750],
+  [600,960],[620,1024],[640,1136],[660,900],[670,940],
+  [671,941],[709,1170],[710,1024],[711,1024],[720,1280],[744,1133],[768,1024],[800,1280],
+  [820,1180],[834,1194],[900,1440],[1024,1366],[1080,1920],[1440,2560]
+];
+function bounds(el) {
+  const {left,top,right,bottom,width,height}=el.getBoundingClientRect();
+  const circle=el.matches('#radar,#stick,button');
+  return {name:el.id||el.dataset.press||el.dataset.act,x:(left+right)/2,y:(top+bottom)/2,
+          rx:width/2,ry:height/2,circle};
+}
+function clearance(a,b) {
+  const dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y);
+  if(a.circle&&b.circle) return Math.hypot(dx,dy)-a.rx-b.rx;
+  if(!a.circle&&b.circle) return clearance(b,a);
+  if(!a.circle) return Math.max(dx-a.rx-b.rx,dy-a.ry-b.ry);
+  return Math.hypot(Math.max(0,dx-b.rx),Math.max(0,dy-b.ry))-a.rx;
+}
+async function run() {
+  const d=frame.contentDocument;
+  const get=id=>d.getElementById(id);
+  d.body.classList.add('touch');
+  d.body.dataset.device='touch';
+  d.body.dataset.screen='game';
+  get('title').hidden=true;
+  for(const id of ['hud','radar','toast','toggle','jet','fps']) get(id).hidden=false;
+  // Include the late-game remote icon, a large balance and the messages
+  // that can stay up while the pilot scans for the last traces of dust.
+  const values={credits:'12,345,678',cores:'71/72',percent:'98.99%',grade:'99%',
+    'unlock-title':'Orbital array',load:'105,480 / 156,250',tool:'Kestrel',fps:'120 fps',
+    instruction:'Send for 84,384 credits (80%)',toast:'Tracking dust and sun cores'};
+  for(const [id,value] of Object.entries(values)) get(id).textContent=value;
+  await d.fonts.ready;
+  const targets=[...d.querySelectorAll('#quick button,#touch button')];
+  if(targets.length!==14) throw Error('Missing touch controls');
+  const controls=[...targets,get('stick'),get('radar')];
+  const labels=['track','cargo','resources','instruction','toast','jet','fps'].map(get);
+  const problems=new Map();
+  let checks=0,layouts=0,taps=0;
+  function check(condition,reason,view) {
+    checks++;
+    if(condition) return;
+    if(!problems.has(reason)) problems.set(reason,[]);
+    problems.get(reason).push(view);
+  }
+  for(const [short,long] of screens) for(const [w,h] of [[short,long],[long,short]]) {
+    frame.width=w;
+    frame.height=h;
+    // Flush the parent layout before reading the nested viewport.
+    frame.getBoundingClientRect();
+    // Reproduce the side with the camera cutout on either end of the device.
+    const insets=[[0,0,0,0]];
+    if(long>=720&&short>=360&&short<=430) {
+      if(w>h) insets.push([47,0,0,21],[0,0,47,21],[59,0,59,21]);
+      else insets.push([0,59,0,34]);
+    }
+    if(short>=720) insets.push([0,24,0,20]);
+    for(const [left,top,right,bottom] of insets) for(const mirror of [false,true]) {
+      for(const [side,n] of Object.entries({left,top,right,bottom})) {
+        if(n) d.documentElement.style.setProperty('--'+side,n+'px');
+        else d.documentElement.style.removeProperty('--'+side);
+      }
+      d.body.classList.toggle('mirror',mirror);
+      const view=w+'x'+h+(bottom?' inset '+[left,top,right,bottom].join('/'):'')+(mirror?' mirrored':'');
+      layouts++;
+      const items=[...controls,...labels].map(bounds);
+      check(d.documentElement.clientWidth===w&&d.documentElement.clientHeight===h,'viewport',view);
+      for(const [i,a] of items.entries()) {
+        check(a.rx>0&&a.ry>0&&a.x-a.rx>=left-.5&&a.y-a.ry>=top-.5&&a.x+a.rx<=w-right+.5&&a.y+a.ry<=h-bottom+.5,
+              'bounds '+a.name,view);
+        if(i<targets.length) {
+          check(d.elementFromPoint(a.x,a.y)?.closest('button')===targets[i],'hit '+a.name,view);
+          taps++;
+        }
+        for(const b of items.slice(i+1)) {
+          check(clearance(a,b)>=-.5,a.name+' / '+b.name,view);
+        }
+      }
+    }
+  }
+  for(const [reason,views] of problems) console.log('SUNTEST conflict '+reason+' ('+views.length+') '+views.slice(0,4).join(', '));
+  if(problems.size) throw Error(problems.size+' touch conflicts');
+  console.log('SUNTEST PASS touch HUD | '+layouts+' layouts, '+taps+' button centers, '+checks+' checks');
+}
+window.addEventListener('load',()=>run().catch(e=>console.log('SUNTEST FAIL '+e.message)));
+</script>

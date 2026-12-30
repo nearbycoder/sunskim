@@ -33,7 +33,8 @@ def exercise(shell, docs, size, seconds, controls='keys'):
         site = temp/'public'
         shutil.copytree(docs, site/'sunskim')
         response = controls.startswith('response-')
-        fixture = 'frame-input.html' if response else 'frame-cap.html' if controls=='caps' else 'frame-pacing.html'
+        fixtures = {'caps':'frame-cap.html','shaders':'frame-graphics.html','charts':'frame-graphics.html'}
+        fixture = 'frame-input.html' if response else fixtures.get(controls,'frame-pacing.html')
         shutil.copyfile(HERE/fixture, site/'frame-pacing.html')
         if controls in ('touch','response-touch'):
             # Run the contact helper in the test iframe's realm. Its document
@@ -189,7 +190,49 @@ def response_metrics(report):
         raise ValueError('Unexpected end of focus test')
 
 
+def graphics_metrics(report):
+    """Read the first-use and map navigation probes without changing the game."""
+    if report['controls']=='shaders':
+        phases = report['phases']
+        order = ['begin','site-0','site-3','site-6','site-9','gates','sweep','freight',
+                 'paint-1','paint-2','paint-0','beam','rover']
+        if ([p['name'] for p in phases]!=order or not report['ready']>0 or
+            not all(p['micros']>0 for p in phases) or not phases[6]['load']>0 or
+            phases[7]['load'] or not phases[-1]['load']>0):
+            raise ValueError('Incomplete startup, travel or first sweep')
+        programs = report['programs']
+        def used(material, required, excluded=()):
+            return any(p['type']==material and set(required)<=set(p['flags']) and
+                       not set(excluded).intersection(p['flags']) for p in programs)
+        if (not used('MeshPhongMaterial',['pilotWidth','USE_COLOR'],['vFinish','USE_BUMPMAP']) or
+                not used('MeshBasicMaterial',['USE_INSTANCING','USE_COLOR']) or
+                not used('MeshPhongMaterial',['enamelSwatches','vFinish']) or
+                report['links']<sum(bool(p['linked']) for p in programs)):
+            raise ValueError('Missing survey tower, sweep effects or paint shader')
+        return dict(readyMs=report['ready']/1000,links=report['links'],used=len(programs),
+                    travelMs=phases[1]['micros']/1000,paintMs=phases[8]['micros']/1000)
+    results = report['results']
+    if [(r['save'],r['sector']) for r in results]!=[(save,i) for save in ('new','freight') for i in range(6)]:
+        raise ValueError('Missing map sector')
+    times = []
+    for row in results:
+        sector,entries = row['sector'],row['entries']
+        route = 'circuit:'+str(sector)
+        sites = ['travel:'+str(i+12*sector) for i in range(12)]
+        if ([e['id'] for e in entries]!=[route,*sites,route] or row['changed']>32 or row['maxDelta']>1 or
+                len({row['base'],*(e['hash'] for e in entries[:-1])})!=14):
+            raise ValueError('Incomplete preview or stale overlay')
+        times.extend(e['micros'] for e in entries)
+    if min(times)<0 or any(a['base']==b['base'] for a,b in zip(results[:6],results[6:])):
+        raise ValueError('Invalid focus duration or stale terrain after import')
+    return dict(previews=len(times),p50ms=median(times)/1000,p95ms=sorted(times)[int(len(times)*.95)]/1000,
+                maxMs=max(times)/1000,sectorMs=median(row['elapsed'] for row in results)/1000)
+
+
 def summarize(report):
+    if report['controls'] in ('shaders','charts'):
+        report['summary'] = graphics_metrics(report)
+        return
     if report['controls'].startswith('response-'):
         return response_metrics(report)
     if report['controls']=='caps':
@@ -220,8 +263,10 @@ if __name__ == '__main__':
     parser.add_argument('--docs', type=Path, default=ROOT/'docs')
     parser.add_argument('--viewport', default='1920x1080')
     parser.add_argument('--seconds', default=6, type=int, help='Measured time per tool or vehicle')
-    parser.add_argument('--controls', choices=['keys','pad','touch','caps','response-keys','response-pad','response-touch'], default='keys',
-                        help='Input for 14 loadouts, caps for frame limits, or response-* for sweep input')
+    parser.add_argument('--controls', choices=['keys','pad','touch','caps','response-keys','response-pad',
+                        'response-touch','shaders','charts'], default='keys',
+                        help='Input for 14 loadouts, caps for frame limits, response-* for sweep input, '
+                             'shaders for cold starts or charts for map navigation')
     parser.add_argument('--output', type=Path, default=LOGS/'FramePacing.json')
     parser.add_argument('--sample-gpu', action='store_true', help='Sample overall load on NVIDIA device 0')
     args = parser.parse_args()
@@ -240,7 +285,7 @@ if __name__ == '__main__':
         print('Overall GPU usage, first and mean %', samples[0]['percent'],
               round(sum(s['percent'] for s in samples)/len(samples), 1))
     summarize(report)
-    print(report['renderer'], report['width'], report['height'], report.get('summary',''))
+    print(report.get('renderer','Canvas 2D'), report['width'], report['height'], report.get('summary',''))
     if args.controls.startswith('response-'):
         for phase in report['phases']:
             print(phase['cap'] or 'display', phase['metrics'])

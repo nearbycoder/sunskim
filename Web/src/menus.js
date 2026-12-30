@@ -89,10 +89,14 @@ export function panel(name,s,prefs,device,available,tab,ui={}) {
   throw Error('Unknown menu');
 }
 
-export function globe(s,face,plot=-1,preview=false) {
-  const canvas=$('#globe');
-  if (!canvas) return;
-  const g=canvas.getContext('2d'), W=canvas.width, C=W/2, R=C-20;
+// Keep one hemisphere per surface and redraw the markers on top. Sweeps,
+// crew updates and imports change the revision even within the same sector.
+const globeLayers=new WeakMap();
+export function globeLayer(g,surface,face) {
+  const W=g.canvas.width;
+  const last=globeLayers.get(surface);
+  if(last?.face===face&&last.revision===surface.revision&&last.image.width===W) return last;
+  const C=W/2,R=C-20;
   const image=g.createImageData(W,W), pixels=image.data;
   const n=axes[face].clone().addScaledVector(forward(axes[face]),-.12).normalize();
   const up=forward(axes[face]).projectOnPlane(n).normalize(), right=up.clone().cross(n);
@@ -104,13 +108,23 @@ export function globe(s,face,plot=-1,preview=false) {
     d.copy(n).multiplyScalar(h).addScaledVector(right,a).addScaledVector(up,b);
     const i=cellAt(d),j=(x+W*y)*4;
     const light=Math.min(1.12,.32+h*.61+b*.29-a*.12+.09*Math.sin(i*3.4));
-    const dust=s.surface.mask[i];
+    const dust=surface.mask[i];
     const rim=(1-h)**3;
     pixels[j]=(dust?230:20)*light+rim*85;
     pixels[j+1]=(dust?181:138)*light+rim*135;
     pixels[j+2]=(dust?205:175)*light+rim*172;
     pixels[j+3]=255;
   }
+  const layer={face,revision:surface.revision,image,n,up,right,C,R};
+  globeLayers.set(surface,layer);
+  return layer;
+}
+
+export function globe(s,face,plot=-1,preview=false) {
+  const canvas=$('#globe');
+  if (!canvas) return;
+  const g=canvas.getContext('2d');
+  const {image,n,up,right,C,R}=globeLayer(g,s.surface,face);
   g.putImageData(image,0,0);
   function dot(v,r,c) {
     if (v.dot(n)<0) return;

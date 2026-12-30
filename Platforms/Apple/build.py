@@ -24,8 +24,8 @@ from toolchain import HERE, MIN_OS, REPO, compile_game, sign_mac
 from verify import verify_archive
 
 GAME_ID = "com.nearbycoder.sunskim"
-VERSION = "2.1.2"
-ARCHIVES = {"macos": "Sunskim-2.1.2-macOS-universal.zip", "ios": "Sunskim-2.1.2-iOS-unsigned.ipa"}
+VERSION = "2.1.3"
+ARCHIVES = {"macos": "Sunskim-2.1.3-macOS-universal.zip", "ios": "Sunskim-2.1.3-iOS-unsigned.ipa"}
 MIME = {
     ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
     ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
@@ -153,7 +153,7 @@ def metadata(platform: str, identifier: str, resources: Path):
         "CFBundleDevelopmentRegion": "en", "CFBundleDisplayName": "SUNSKIM",
         "CFBundleName": "SUNSKIM", "CFBundleExecutable": "Sunskim", "CFBundleIdentifier": identifier,
         "CFBundleInfoDictionaryVersion": "6.0", "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": VERSION, "CFBundleVersion": "212",
+        "CFBundleShortVersionString": VERSION, "CFBundleVersion": "213",
         "GCSupportedGameControllers": [{"ProfileName": "ExtendedGamepad"}],
         "UTExportedTypeDeclarations": [{
             "UTTypeIdentifier": GAME_ID + ".save", "UTTypeDescription": "SUNSKIM save",
@@ -232,7 +232,7 @@ def build(args):
                 status = "ad-hoc" if args.mac_identity == "-" else "identity"
             elif args.profile:
                 sign_development_ipa(work, app, args.profile, args.ios_identity, ident)
-                name = "Sunskim-2.1.2-iOS-development.ipa"
+                name = "Sunskim-2.1.3-iOS-development.ipa"
                 status = "development"
             output = work / name
             archive(output, tree, binary)

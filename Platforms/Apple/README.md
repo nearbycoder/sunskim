@@ -1,22 +1,22 @@
 # SUNSKIM 2.1 for Apple devices
 
-Both apps run the portable solo campaign in the system WKWebView. The game, models, fonts, textures, audio and license notices travel with the app. The bundle ID is `com.nearbycoder.sunskim`, the version is `2.1.2` and the build number is `212`.
+Both apps run the portable solo campaign in the system WKWebView. The game, models, fonts, textures, audio and license notices travel with the app. The bundle ID is `com.nearbycoder.sunskim`, the version is `2.1.3` and the build number is `213`.
 
 | Download | Target | Signing and installation |
 | --- | --- | --- |
-| `Sunskim-2.1.2-macOS-universal.zip` | macOS 14 or newer, Intel and Apple silicon | Contains `SUNSKIM.app`. The local build has an ad-hoc signature and a resource seal. It lacks Developer ID signing and notarization. Gatekeeper can block a downloaded copy. A local Xcode build is available below. |
-| `Sunskim-2.1.2-iOS-unsigned.ipa` | iOS or iPadOS 17 or newer, arm64 devices | Contains `Payload/SUNSKIM.app`. It has no code signature or provisioning profile. Each player needs personal development signing and a registered device. A website download alone cannot install it. |
-| [Xcode project ZIP](https://nearbycoder.github.io/sunskim/apple/2.1.2/Sunskim-2.1.2-Xcode.zip) | Xcode 16 or later on a Mac | Includes both app targets and all offline resources. Choose your own team for an iOS device. |
+| `Sunskim-2.1.3-macOS-universal.zip` | macOS 14 or newer, Intel and Apple silicon | Contains `SUNSKIM.app`. The local build has an ad-hoc signature and a resource seal. It lacks Developer ID signing and notarization. Gatekeeper can block a downloaded copy. A local Xcode build is available below. |
+| `Sunskim-2.1.3-iOS-unsigned.ipa` | iOS or iPadOS 17 or newer, arm64 devices | Contains `Payload/SUNSKIM.app`. It has no code signature or provisioning profile. Each player needs personal development signing and a registered device. A website download alone cannot install it. |
+| [Xcode project ZIP](https://nearbycoder.github.io/sunskim/apple/2.1.3/Sunskim-2.1.3-Xcode.zip) | Xcode 16 or later on a Mac | Includes both app targets and all offline resources. Choose your own team for an iOS device. |
 
 ## Run the included project
 
-1. Download the [project](https://nearbycoder.github.io/sunskim/apple/2.1.2/Sunskim-2.1.2-Xcode.zip) and [SHA-256 file](https://nearbycoder.github.io/sunskim/apple/2.1.2/Sunskim-2.1.2-Xcode.zip.sha256) into the same directory. On a Mac you can check the ZIP with `shasum -a 256 -c Sunskim-2.1.2-Xcode.zip.sha256`.
+1. Download the [project](https://nearbycoder.github.io/sunskim/apple/2.1.3/Sunskim-2.1.3-Xcode.zip) and [SHA-256 file](https://nearbycoder.github.io/sunskim/apple/2.1.3/Sunskim-2.1.3-Xcode.zip.sha256) into the same directory. On a Mac you can check the ZIP with `shasum -a 256 -c Sunskim-2.1.3-Xcode.zip.sha256`.
 2. Extract the ZIP. Open `SUNSKIM.xcodeproj` in Xcode. Keep the extracted folder together so the game can load its assets.
 3. For a local Mac build, pick **SUNSKIM Mac** and **My Mac**, then press Command-R. For a simulator, choose **SUNSKIM iOS** and an installed iPhone or iPad simulator.
 4. For a real device, sign in to Xcode with your Apple Account. Select the **SUNSKIM iOS** target, then **Signing & Capabilities**. Leave automatic signing enabled, select your team and set a unique bundle identifier. A Personal Team works for development. Connect and unlock the device, follow Apple's trust and Developer Mode prompts and run the iOS scheme on that device.
 5. Development signing expires. Use the same team and bundle identifier when refreshing your build. Choose **Campaign saves → Export campaign** to back up progress before removing the app or changing its identifier.
 
-The [project builder](xcode.py) verifies the Mac and iOS downloads against the [published inventory](../Pages/downloads.json). It copies the shared resources once, adds the Objective-C source, app icons, configuration and two shared schemes. It includes no executables, developer certificates, provisioning profiles, shell scripts or package dependencies. Recreate the project with `python Platforms/Apple/xcode.py BuildLogs/PersonalBuild` after staging the two downloads in `Release/2.1.2/Downloads`.
+The [project builder](xcode.py) verifies the Mac and iOS downloads against the [published inventory](../Pages/downloads.json). It copies the shared resources once, adds the Objective-C source, app icons, configuration and two shared schemes. It includes no executables, developer certificates, provisioning profiles, shell scripts or package dependencies. Recreate the project with `python Platforms/Apple/xcode.py BuildLogs/PersonalBuild` after staging the two downloads in `Release/2.1.3/Downloads`.
 
 ## Refresh both downloads on Windows
 
@@ -54,16 +54,16 @@ Use `--platform macos` or `--platform ios` for a single target. An existing Mac 
 
 On a Mac, use your own Apple development team and a device registered to that team. An Apple Development identity with its private key must already be in your Keychain. Use a valid iOS development provisioning profile for that identity and device. A personal team may need its own unique bundle ID. Use the ID covered by your profile consistently to retain the same app container across updates.
 
-The standalone `sign_ios.py` script uses Python 3.9 or newer and Apple's local tools. It does not need the game source or Pillow. Verify the download against the [published SHA-256](https://nearbycoder.github.io/sunskim/downloads/2.1.2/SHA256SUMS.txt). You can pass the expected digest with `--sha256`.
+The standalone `sign_ios.py` script uses Python 3.9 or newer and Apple's local tools. It does not need the game source or Pillow. Verify the download against the [published SHA-256](https://nearbycoder.github.io/sunskim/downloads/2.1.3/SHA256SUMS.txt). You can pass the expected digest with `--sha256`.
 
 ~~~sh
-python3 sign_ios.py Sunskim-2.1.2-iOS-unsigned.ipa \
+python3 sign_ios.py Sunskim-2.1.3-iOS-unsigned.ipa \
   --profile /path/to/your-development.mobileprovision \
   --ios-identity "Apple Development: Your Name (XXXXXXXXXX)" \
   --ios-id com.example.your-sunskim
 ~~~
 
-The script checks the unsigned archive layout, profile expiration, device registration list, bundle ID and signing certificate. It creates a separate `Sunskim-2.1.2-iOS-development.ipa`. To rebuild and sign in one step, pass the same three options to `build.py /path/to/portable-root --xcode --platform ios`. Install the development build with Xcode's Devices and Simulators window on a device covered by your profile. Follow Apple's prompts for device trust and Developer Mode. Development profiles expire and may require a new build. This flow does not provide public distribution, TestFlight or over-the-air installation.
+The script checks the unsigned archive layout, profile expiration, device registration list, bundle ID and signing certificate. It creates a separate `Sunskim-2.1.3-iOS-development.ipa`. To rebuild and sign in one step, pass the same three options to `build.py /path/to/portable-root --xcode --platform ios`. Install the development build with Xcode's Devices and Simulators window on a device covered by your profile. Follow Apple's prompts for device trust and Developer Mode. Development profiles expire and may require a new build. This flow does not provide public distribution, TestFlight or over-the-air installation.
 
 ## Runtime behavior
 
