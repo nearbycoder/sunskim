@@ -131,7 +131,7 @@ def check_launcher(dex):
 
 def inspect_apk(tools, apk, expected):
     badging = tools.run(tools.aapt, "dump", "badging", apk, capture=True)
-    for value in (f"package: name='{APP}' versionCode='20101' versionName='2.1.1'",
+    for value in (f"package: name='{APP}' versionCode='20102' versionName='2.1.2'",
                   f"launchable-activity: name='{LAUNCHER}'", "application-label:'SUNSKIM'",
                   "minSdkVersion:'26'", "targetSdkVersion:'37'", "uses-gl-es: '0x30000'",
                   "uses-feature: name='android.software.webview'"):
@@ -170,7 +170,7 @@ def inspect_apk(tools, apk, expected):
                     require(hashlib.file_digest(data, "sha256").hexdigest() == sha256(original),
                             f"Packaged file differs from {original}")
     tools.java(tools.host_cp, APP + ".WebPolicyTest", apk)
-    print(f"Checked {APP} 2.1.1 (20101), {LAUNCHER}, package contents, alignment and no permissions.",
+    print(f"Checked {APP} 2.1.2 (20102), {LAUNCHER}, package contents, alignment and no permissions.",
           flush=True)
 
 

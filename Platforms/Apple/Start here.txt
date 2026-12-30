@@ -1,0 +1,44 @@
+SUNSKIM   /   Personal build for iPhone, iPad and Mac
+
+Open SUNSKIM.xcodeproj in Xcode 16 or newer on a Mac. Keep the files in
+this folder together. All game resources are here. The project uses the
+Apple SDKs in Xcode. You do not need Unreal Engine, Bun or a local server.
+
+PLAY ON YOUR MAC
+
+Choose the SUNSKIM Mac scheme, select My Mac and press Command-R. This
+build uses local signing and the app sandbox. It needs macOS 14 or newer.
+
+PLAY ON AN IPHONE OR IPAD
+
+1. In Xcode > Settings > Accounts, add your Apple Account if needed.
+2. Select the blue SUNSKIM project in the navigator. Under Targets, choose
+   SUNSKIM iOS and then Signing & Capabilities.
+3. Leave automatic signing on. Select your development team. A Personal
+   Team works for testing on your own devices. Change the bundle identifier
+   to a unique one, such as com.example.yourname.sunskim. Keep it the same
+   for future builds so the app can reopen its local save.
+4. Connect and unlock your iPhone or iPad running iOS or iPadOS 17 or newer.
+   Follow Apple's prompts for trust, pairing and Developer Mode. Select the
+   SUNSKIM iOS scheme and your device as the destination. Press Command-R.
+5. If Xcode asks for device registration or a signing certificate, complete
+   the prompt in Xcode. A development build can expire. Rebuild with the
+   same account and bundle identifier to refresh it.
+
+You can also pick an installed iOS simulator instead of a device. That
+uses the simulator SDK and does not require physical-device provisioning.
+Rendering performance and controller support can differ in the simulator.
+
+SAVE YOUR CAMPAIGN
+
+Open Campaign saves on the title or pause menu. Choose Export campaign
+and keep the .sunskim file outside the app before changing your identifier
+or deleting the app. Choose Import campaign to move your progress. The
+browser and portable apps share this format. Unreal has its own saves.
+
+This project is for local development. It contains no developer identity
+or provisioning profile. For the full game without Xcode, open the link
+below in Safari and choose Share > Add to Home Screen.
+
+https://nearbycoder.github.io/sunskim/play/
+https://github.com/nearbycoder/sunskim

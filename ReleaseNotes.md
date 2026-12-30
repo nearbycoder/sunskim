@@ -2,6 +2,24 @@
 
 **[Play in your browser](https://nearbycoder.github.io/sunskim/play/)** · **[Download SUNSKIM](https://nearbycoder.github.io/sunskim/#download)** · [Watch the gameplay trailer](https://nearbycoder.github.io/sunskim/assets/sunskim-trailer.mp4)
 
+## 2.1.2 for browsers and portable apps
+
+### Find a clear strip
+
+Open the scanner and follow the mint ring. It looks for fresh dust beyond nearby obstacles, allowing extra room for larger vehicles. It also reacts when you build an intake or change vehicles. On a fast run the ring moves ahead before you drive past it. You still choose your line and steer.
+
+### Pick up where you paused
+
+A drag or a quick jump just as you resume a shift could disappear. The game now holds that input until the next playable frame. Your 2.x saves, tuning ranks, conveyors and shipments carry forward. Remote shipping still opens at 97% and pays 80% of the load.
+
+### Run on Apple devices
+
+The [Xcode project](https://nearbycoder.github.io/sunskim/apple/2.1.2/Sunskim-2.1.2-Xcode.zip) includes the game, both native app targets and the offline resources. [Open the project on a Mac](Platforms/Apple/README.md#run-the-included-project) to build locally or choose a team to sign for an iPhone or iPad. The separate IPA needs signing and the Mac download is ad hoc signed and unnotarized. Safari’s **Share → Add to Home Screen** also lets you play without Xcode. Wait for **Offline ready** before disconnecting.
+
+The Windows Unreal download remains at 2.1.0. Keep using its separate save folder for that edition.
+
+[Downloads](https://nearbycoder.github.io/sunskim/#download) · [Checksums](https://nearbycoder.github.io/sunskim/downloads/2.1.2/SHA256SUMS.txt) · [Project checksum](https://nearbycoder.github.io/sunskim/apple/2.1.2/Sunskim-2.1.2-Xcode.zip.sha256) · [Scanner comparison](QA/Evidence/ScannerRoutes.csv) · [Verification](Verification.md)
+
 ## 2.1.1 for browsers and portable apps
 
 ### Stay in view

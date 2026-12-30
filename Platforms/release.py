@@ -19,7 +19,7 @@ from Pages import installer
 from prepare import contents, inputs, ROOT, DOCS
 
 
-VERSION = '2.1.1'
+VERSION = '2.1.2'
 NATIVE_VERSION = '2.1.0'
 TRAILER_VERSION = '2.0.0'
 RELEASE_KEYS = {'trailer'}

@@ -2,8 +2,8 @@
 
 After publishing, check both downloads and the site, or select one with --only.
 All files go into an empty directory under BuildLogs. No account or token
-is needed. A complete check transfers about 590 MB. The separate --only archive
-check needs the gh-pages Git history and transfers about 247 MB.
+is needed. A complete check transfers about 610 MB. The separate --only archive
+check needs the gh-pages Git history and transfers about 330 MB.
 """
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
@@ -20,6 +20,7 @@ from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from Pages import installer
+from Apple import xcode
 from release import (DOCS, FILES, ROOT, SUMS, SITE, TRAILER_VERSION, WINDOWS, PAGE_FILES, RELEASE_FILES,
                      asset_url, digest, published_files, require)
 
@@ -125,6 +126,12 @@ def downloads(folder):
     with ThreadPoolExecutor(max_workers=3) as pool:
         total += sum(pool.map(download, sorted(FILES.values())))
     print('PASS', len(expected), 'public downloads,', total, 'bytes, all SHA-256 checks passed')
+    # Recreate the project from the two downloaded bundles and compare its
+    # actual public bytes separately from the signed and unsigned apps.
+    for name, data in xcode.from_folder(folder).items():
+        path = xcode.PREFIX+name
+        fetch(SITE+path, folder.parent/path, len(data), sha256(data).hexdigest(), site=True)
+        print('PASS', name, len(data), 'bytes')
 
 
 def archive(folder):
@@ -193,6 +200,8 @@ def website(folder):
     for name in list(FILES.values())+[SUMS]:
         require('href="'+asset_url(name)+'"' in page, 'Missing public link for '+name)
     require('href="./play/"' in page and 'id="download"' in page, 'Missing player links')
+    for name, count in [(xcode.NAME, 2), (xcode.CHECKSUM, 1)]:
+        require(page.count('href="'+SITE+xcode.PREFIX+name+'"')==count, 'Missing Xcode link '+name)
     # This image encodes the public /play/ URL. Verify the rendered QR again
     # before changing its digest or moving the game to another domain.
     require('id="install"' in page and 'href="#install"' in page

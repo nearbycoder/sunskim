@@ -1,6 +1,6 @@
-# SUNSKIM 2.1.1 verification
+# SUNSKIM 2.1.2 verification
 
-[Real-time campaigns](#real-time-campaigns) · [Camera](QA/Evidence/CameraCoverage.csv) · [Offline tests](QA/Evidence/BrowserOffline211.csv) · [Unreal 2.1.0](QA/Evidence/Workshop.json) · [Unreal checkpoints](QA/Evidence/WorkshopUnrealGrades.csv) · [Browser checkpoints](QA/Evidence/BrowserGrades.csv) · [2.0 baseline](QA/Evidence/Results.json) · [Release files](https://nearbycoder.github.io/sunskim/#download)
+[Real-time campaigns](#real-time-campaigns) · [Camera](QA/Evidence/CameraCoverage.csv) · [Scanner comparison](QA/Evidence/ScannerRoutes.csv) · [Offline tests](QA/Evidence/BrowserOffline212.csv) · [Unreal 2.1.0](QA/Evidence/Workshop.json) · [Unreal checkpoints](QA/Evidence/WorkshopUnrealGrades.csv) · [Browser checkpoints](QA/Evidence/BrowserGrades.csv) · [2.0 baseline](QA/Evidence/Results.json) · [Release files](https://nearbycoder.github.io/sunskim/#download)
 
 These are automated checks. The pilot runs estimate the timing of consistent play. A person learning the controls, designing a route, exploring or choosing upgrades may take longer. The checks do not measure enjoyment.
 
@@ -83,6 +83,25 @@ The [campaign rules](Campaign/rules.js) set a progressively higher dust target a
 The geometric surface is 30 times that of the original 54 m radius moon. Each engine uses six 1,760 × 1,760 charts. After masking rocks and structures, Unreal has 18,312,665 dusty cells and the browser has 18,368,263. Remote delivery failed one grain before the 97% threshold, worked at the first eligible cell and paid 80% of that load. The orbital array finished the last 1% after the player reached 99%. The tests check conservation across cleaned cells, cargo tanks, queued freight, settlements and the final sweep.
 
 ## Input, routes and visuals
+
+### Scanner, controls and offline play in 2.1.2
+
+Some vehicle runs spent several minutes pushing against the same rock. The scanner used to suggest the closest useful patch of dust without checking the space needed to reach it. [Guidance](Web/src/navigation.js) now checks 21 metres ahead for rocks, structures and player-built freight equipment. It considers vehicle width, low stones and the distance needed to turn. It refreshes the target sooner when a fast vehicle approaches it. A player can still steer anywhere or approach the last dusty patch from another angle.
+
+The [scanner test](Web/simulation/scanner.mjs) repeats three steering styles with three seeds under both guidance rules. The same pilot uses the ring, sweeps, unloads, changes vehicles and jumps if stuck. It stops a run if a single blueprint takes more than 1,250 simulated seconds. The test uses the same filtration rate and prices in both versions. The baseline uses the previous scanner logic in the current simulation. These are accelerated runs.
+
+| [Scanner rules](QA/Evidence/ScannerRoutes.csv) | Finished runs | Earned blueprints in 5–10 min | Longest completed interval |
+| --- | ---: | ---: | ---: |
+| 2.1.1 | 8 of 9 | 583 of 593 | 845.52 s |
+| 2.1.2 | 9 of 9 | 648 of 648 | 558.95 s |
+
+The earlier keyboard run with seed 11 stopped at grade 17. With the update all nine finished between 33,645.03 and 33,753.22 seconds. The shortest interval was 432.25 seconds. The [navigation tests](Web/test/navigation.test.js) also check the actual travel arc from 72 worksites on foot and in six vehicles. All seven modes had fewer blocked suggestions. Separate cases cover a new relay, a change of vehicle and the last remaining tile.
+
+The [mouse regression test](Web/test/mouse-route.js) resumes just before a queued animation frame. On the downloaded 2.1.1 game that frame consumed the drag with zero movement. The new build waits until a frame can advance the simulation. Exports now record 0.432 radians of turn and 0.168 of pitch. The same test checks a short touch swipe and a jump on the first frame after resuming. Each sequence passed twice in Chromium, Firefox and WebKitGTK.
+
+The [nine offline checks](QA/Evidence/BrowserOffline212.csv) cover an update from 2.1.1, a corrupt download, a retry, 86 cached files, 44 workshop previews per engine, controller access to all 72 worksites and a late save with 39 conveyors. Reloads after confirmed resets and imports kept the new data. In [nine separate checkpoint runs](QA/Evidence/CheckpointRoutes212.csv), keyboard and mouse, Xbox-style input and touch each played the grade 60 fleet, the 97% shipment and the last approach to the orbital array. All three finales restored 18,368,263 cells and fitted 2,304 ranks.
+
+The [web test suite](Web/test) passed all 67 tests with over 37,000 assertions. The [Android update](Platforms/Android/VALIDATION.md#version-212) and [Linux release](Platforms/Desktop/README.md#linux-release-file-dialogs) also exchanged early and completed saves with the offline game.
 
 ### Browser and portable checks in 2.1.1
 
@@ -213,7 +232,9 @@ Version 2.0.2 prepares the instanced conveyor shader during startup. Three local
 
 ## Shipping packages
 
-The browser and five portable downloads use version 2.1.1. The Windows Unreal ZIP remains at 2.1.0. The gameplay video shows version 2.0.0. The [inventory](Platforms/Pages/downloads.json) records exact sizes and SHA-256 hashes. The [public audit](Platforms/Pages/verify_public.py) downloads the site and packages without sign-in.
+The browser and five portable downloads use version 2.1.2. The Windows Unreal ZIP remains at 2.1.0. The gameplay video shows version 2.0.0. The [inventory](Platforms/Pages/downloads.json) records exact sizes and SHA-256 hashes. The [public audit](Platforms/Pages/verify_public.py) downloads the site and packages without sign-in.
+
+The five 2.1.2 portable builds were each built twice with identical hashes. The [Xcode project](Platforms/Apple/README.md#run-the-included-project) is a separate ZIP. Its [tests](Platforms/Apple/tests/project.py) check the project graph, build settings, shared schemes, icons and all 82 offline resources against both Apple downloads. The Python OpenStep and JavaScript Xcode project parsers accepted both targets. These checks ran without an Apple SDK. The project still needs a build and runtime test on a Mac.
 
 For [2.1.1](https://github.com/nearbycoder/sunskim/tree/v2.1.1), an anonymous client downloaded all six game packages, the trailer and the checksum file, totalling 534,980,969 bytes. All eight matched the inventory. It also fetched 127 site files and 86 offline installer URLs. A separate rebuild of the tagged source reproduced all 127 files, and all 82 portable inputs matched each downloaded app. All 18 earlier app and checksum links under 2.0.1, 2.0.2 and 2.1.0 still served the original bytes.
 
@@ -228,8 +249,8 @@ The [Windows downloader](Platforms/Pages/download.js) verifies eight pieces befo
 | Download | Checks performed |
 | --- | --- |
 | Windows Unreal | All 27 files matched their counterparts in the staging folder. Verified the ZIP and extracted the PAK with UnrealPak. All 105 MediaData assets matched the source. The [Shipping launcher](QA/Evidence/WorkshopShipping.webp) ran from the extracted ZIP in DirectX 12 at 1920 × 1080 and [900 × 1600](QA/Evidence/WorkshopPortraitTitle.webp) and DirectX 11 at 1600 × 900. Each [check](QA/Evidence/WorkshopShipping.json) covered title, sweep, sale and travel with a separate user directory and no player save. All three cases passed again after extracting to a path containing spaces. |
-| Windows and Linux portable | Both release executables verified their own embedded assets and routing. Separate diagnostic builds in WebView2 and WebKitGTK 2.52.6 recovered 328 and 327 credits respectively. They also checked an empty moon after a reset and recovered the exported terrain and balance after import. The unmodified Linux release also used its [native file dialogs](Platforms/Desktop/README.md#linux-release-file-dialogs) to exchange saves with the browser, recover [490 dust after a restart](QA/Evidence/Linux211LoadAgain.webp) and reopen a completed Android campaign. [Ten save records](QA/Evidence/Linux211Transfer.csv) cover cancellations, deliveries and progress through grade 72. |
-| Android | The APK uses v2 and v3 signatures and requests no Android permissions. Updating 2.1.0 with 1,034 dust on a conveyor paid once. The guest kept 2,825 dust through a density change, rotation and cold start. A virtual pad tested both triggers while moving. At 97.01%, remote shipping paid 107,708 for 134,635 dust. A completed campaign returned from the offline browser after a reset and a forced Android restart. [Signed release](QA/Evidence/Android211Signed.csv) · [Controller](QA/Evidence/Android211SignedFree27.webp) · [Final import](QA/Evidence/Android211SignedReturnCold.webp) · [Earlier display test](QA/Evidence/Android211Display.csv) · [Methods and limits](Platforms/Android/VALIDATION.md) |
+| Windows and Linux portable | Both release executables verified their own embedded assets and routing. Separate diagnostic builds in WebView2 and WebKitGTK 2.52.6 recovered 330 and 329 credits respectively. They also checked an empty moon after a reset and recovered the exported terrain and balance after import. The unmodified Linux release also used its [native file dialogs](Platforms/Desktop/README.md#linux-release-file-dialogs) to exchange saves with the browser, recover [440 dust after a restart](QA/Evidence/Linux212LoadAgain.webp) and reopen a completed Android campaign. [Ten save records](QA/Evidence/Linux212Transfer.csv) cover cancellations, deliveries and progress through grade 72. |
+| Android | The APK uses v2 and v3 signatures and requests no Android permissions. Updating 2.1.1 with 733 dust on a conveyor paid once. The guest kept 2,687 dust through a density change, rotation and cold start. A virtual pad tested both triggers while moving. At 97.00%, remote shipping paid 106,273 for 132,842 dust. A completed campaign returned from the offline browser after a reset and a forced Android restart. [Signed release](QA/Evidence/Android212.csv) · [Controller](QA/Evidence/Android212Pad27.webp) · [Final import](QA/Evidence/Android212ReturnCold.webp) · [Earlier display test](QA/Evidence/Android211Display.csv) · [Methods and limits](Platforms/Android/VALIDATION.md) |
 | macOS and iOS | Cross-built on Windows. Checked Mach-O slices, deployment targets, local resources, signatures or unsigned status, controller mapping, URL handling, signing-profile constraints and rejection of modified archives. The Mac app is ad hoc signed and unnotarized. The unsigned iOS IPA requires personal signing. No Apple runtime or device test was performed. See [Apple instructions](Platforms/Apple/README.md). |
 
 All five portable downloads contain the same 82 campaign files as the staged game. The two desktop launchers add a local-only content security policy. The [release audit](Platforms/release.py) reconstructs both payloads, compares embedded bytes, checks the Unreal media, inspects both gameplay videos and verifies the sizes, links and SHA-256 manifest.

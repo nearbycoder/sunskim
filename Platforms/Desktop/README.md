@@ -1,4 +1,4 @@
-# SUNSKIM 2.1.1 desktop campaign
+# SUNSKIM 2.1.2 desktop campaign
 
 These two portable builds run the supplied solo web campaign in a native window. The Windows Unreal edition has a separate build and a separate save. The player instructions are in [Linux.txt](Linux.txt) and [Windows.txt](Windows.txt). Each archive includes its instructions and third-party notices.
 
@@ -8,7 +8,7 @@ Use a Windows x64 checkout. The command takes the portable HTML root and the des
 
 ~~~powershell
 & .\.venv\Scripts\python.exe -B Platforms\prepare.py
-& .\.venv\Scripts\python.exe -B Platforms\Desktop\build.py .\BuildLogs\PortableSite .\Release\2.1.1\Downloads
+& .\.venv\Scripts\python.exe -B Platforms\Desktop\build.py .\BuildLogs\PortableSite .\Release\2.1.2\Downloads
 ~~~
 
 The folder passed as the first argument must have this structure.
@@ -40,8 +40,8 @@ The script regenerates the payload and both executables on each run. It keeps pr
 
 | Download | Entry point | Runtime |
 | --- | --- | --- |
-| Sunskim-2.1.1-Linux-x86_64.tar.gz | ./Sunskim | GTK 3 and WebKitGTK 4.1 or an updated 4.0 |
-| Sunskim-2.1.1-Windows-x64.zip | Sunskim.exe | Microsoft Edge WebView2 Evergreen |
+| Sunskim-2.1.2-Linux-x86_64.tar.gz | ./Sunskim | GTK 3 and WebKitGTK 4.1 or an updated 4.0 |
+| Sunskim-2.1.2-Windows-x64.zip | Sunskim.exe | Microsoft Edge WebView2 Evergreen |
 
 Outputs are unsigned. Fixed archive metadata, sorted asset paths and deterministic compiler options make repeated builds with the same inputs and toolchain reproducible. The script prints sizes and SHA-256 digests and rejects downloads of 95 MiB or more.
 
@@ -75,10 +75,11 @@ For a graphical test, [playtest.py](playtest.py) compiles separate launchers wit
 & .\.venv\Scripts\python.exe -B Platforms\Desktop\playtest.py .\BuildLogs\PortableSite
 ~~~
 
-The Windows WebView2 and Linux WebKitGTK 2.52.6 probes each entered a shift, collected and delivered dust, opened the garage, marked a survey route and reloaded the save. The recovered balances matched each initial delivery. In 2.1.1 both probes then captured the exported Blob in memory, restarted the moon and reloaded after each save confirmation. They checked that the new moon had no progress, imported the original shift through the file input and compared all terrain bands, deliveries, credits, ranks, cores and freight after reloading. These probes leave the native dialogs closed. The Linux tests used an isolated Ubuntu 26.04 environment, Xvfb and llvmpipe.
+The Windows WebView2 and Linux WebKitGTK 2.52.6 probes each entered a shift, collected and delivered dust, opened the garage, marked a survey route and reloaded the save. The recovered balances matched each initial delivery. In 2.1.1 and 2.1.2 both probes then captured the exported Blob in memory, restarted the moon and reloaded after each save confirmation. They checked that the new moon had no progress, imported the original shift through the file input and compared all terrain bands, deliveries, credits, ranks, cores and freight after reloading. These probes leave the native dialogs closed. The Linux tests used an isolated Ubuntu 26.04 environment, Xvfb and llvmpipe.
 
 | Campaign | Windows credits | Linux credits |
 | --- | ---: | ---: |
+| 2.1.2 | 330 | 329 |
 | 2.1.1 | 328 | 327 |
 | 2.1.0 | 330 | 332 |
 | 2.0.2 | 329 | 332 |
@@ -86,6 +87,14 @@ The Windows WebView2 and Linux WebKitGTK 2.52.6 probes each entered a shift, col
 | 2.0.0 | 327 | 330 |
 
 ### Linux release file dialogs
+
+The [2.1.2 test](../../QA/Evidence/Linux212Transfer.csv) used the executable extracted from the release archive in an isolated Ubuntu 26.04 environment. It ran offline on a private Xvfb display with llvmpipe and WebKitGTK 2.52.6. XTest sent keyboard and pointer events to the game and its GTK dialogs.
+
+- Exporting a [312-dust load](../../QA/Evidence/Linux212Swept.webp) a second time gave identical bytes after cancelling an export and declining [a replacement](../../QA/Evidence/Linux212ReviewLate.webp). The browser swept another 128. After importing and relaunching, [440 dust remained aboard](../../QA/Evidence/Linux212LoadAgain.webp). [Selling at the relay](../../QA/Evidence/Linux212Deliver.webp) earned 440 credits.
+- The [grade 60 garage](../../QA/Evidence/Linux212LateGarage.webp) showed all 14 loadouts. Its export retained 1,920 ranks, 39 conveyors, 16 field relays and 3,737,568 credits.
+- The completed [Android campaign](../Android/VALIDATION.md#final-shipments-and-restoring-the-moon) survived [a restart](../../QA/Evidence/Linux212FinaleCold.webp) and a resize from 921 × 518 to [420 × 574](../../QA/Evidence/Linux212WorkshopCompact.webp) and back. The offline browser reopened the export, travelled to another worksite and preserved all 72 cores, 2,304 ranks, 5,195,484 credits and the original finish time.
+
+### Earlier Linux dialog tests
 
 The extracted **2.1.1** Linux executable ran separately in a disposable Ubuntu 26.04 environment with no network, WebKitGTK 2.52.6, llvmpipe and a private Xvfb display. The test used XTest keyboard and pointer events and the normal GTK file dialogs. The campaign and launcher contained no test code. The [ten save records](../../QA/Evidence/Linux211Transfer.csv) include two imports generated by earlier pilots.
 

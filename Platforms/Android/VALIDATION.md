@@ -2,6 +2,27 @@
 
 Tests use a disposable Android 13 guest with no external network. The launch build and later APKs use the application ID `com.nearbycoder.sunskim`. The launch build was 2.0.0, code 20000. Each edition packages the same 82 gameplay files as the corresponding desktop and Apple downloads.
 
+## Version 2.1.2
+
+The Android 13 guest verified the [2.1.1](#version-211) and [2.1.2](https://nearbycoder.github.io/sunskim/downloads/2.1.2/Sunskim-2.1.2-Android.apk) APKs before installing the update in place. The new build reported version code 20102 and SHA-256 `e4743206cc97370a5977e73e4ff27ebe0843041ce311c00c7ca002da1021a65f`. Both builds of the new APK produced identical bytes. The crash log was empty at shutdown.
+
+### Moving a load between versions and devices
+
+1. On 2.1.1, place a [29.7 m conveyor](../../QA/Evidence/Android212Quote.webp), hand over [733 dust](../../QA/Evidence/Android212Pending.webp), pause and stop the app before payment. After the update the [moving load](../../QA/Evidence/Android212Travelling.webp) reaches the relay and [pays 733](../../QA/Evidence/Android212Settled.webp). The first exported save holds one trip and one conveyor.
+2. Turn on [the scanner](../../QA/Evidence/Android212RadarReady.webp) and switch to a virtual Xbox controller. Release RT and leave it slightly depressed. While walking from [37 m](../../QA/Evidence/Android212Pad14.webp) to [55 m](../../QA/Evidence/Android212Pad19.webp) from a relay, the tank stays at 984. LT [starts continuous sweeping](../../QA/Evidence/Android212Pad27.webp). The next tap stops it. Walking from [100 m](../../QA/Evidence/Android212Pad32.webp) to [126 m](../../QA/Evidence/Android212Pad41.webp) leaves the load at 1,902.
+3. Continue sweeping by touch. At 240 DPI in [portrait](../../QA/Evidence/Android212Tall.webp) the tank holds 2,687. Return to landscape and [relaunch](../../QA/Evidence/Android212Cold.webp). Export through Android Files, import in the offline browser and sweep another 102. Android [accepts the return file](../../QA/Evidence/Android212RestoredWeb.webp). A [cold launch](../../QA/Evidence/Android212ImportCold.webp) keeps all 2,789 aboard.
+4. A virtual USB keyboard calls the shuttle and [launches the courier](../../QA/Evidence/Android212Dispatched.webp). The [Long hauls quote](../../QA/Evidence/Android212RankQuote.webp) offers one earned tank rank for 1,542, even with enough credits to pay for two. [Fitting the rank](../../QA/Evidence/Android212Rank.webp) leaves 1,980 credits and raises [tank capacity to 6,510](../../QA/Evidence/Android212Tank.webp).
+
+### Final shipments and restoring the moon
+
+The [pilot checkpoints](../../Web/test/endgame.mjs) supply the first nine hours of play. The following checks cover only the last stages on Android.
+
+- Pressing V at [96.98%](../../QA/Evidence/Android212Refused97.webp) leaves the 130,078 dust aboard. At [97.00%](../../QA/Evidence/Android212Cross97.webp) the [keyboard](../../QA/Evidence/Android212Keys97.webp) and [touch](../../QA/Evidence/Android212Touch97.webp) quotes agree. The pilot [sells 132,842 for 106,273](../../QA/Evidence/Android212Ship97.webp), retaining 4,774,372 credits after a [restart](../../QA/Evidence/Android212RemoteCold.webp).
+- At 98.98%, the [workshop](../../QA/Evidence/Android212Workshop99.webp) shows 1,858 dust to the orbital array. Sweeping by touch [finishes the moon](../../QA/Evidence/Android212Victory.webp) and fits rank 2,304. A [cold launch](../../QA/Evidence/Android212ColdVictory.webp) retains 60,482 dust. Shipping earns another 48,385. Two cores at Foam Pool and Tidal Lock bring the count to [72](../../QA/Evidence/Android212Core72.webp).
+- Export the completed campaign and travel to a different sector in the offline browser. On the disposable Android installation [reset the moon](../../QA/Evidence/Android212NewShiftSeen.webp) and check [the fresh game after a restart](../../QA/Evidence/Android212NewShiftCold.webp). [Import the browser return](../../QA/Evidence/Android212ReturnSeen.webp) and [restart again](../../QA/Evidence/Android212ReturnCold.webp). The last export retains all terrain, ranks, equipment, trips, 55 conveyors, 18 relays and 5,195,484 credits.
+
+The [ten save records](../../QA/Evidence/Android212.csv) include six Android exports, two browser exports and two checkpoints. The [collector](../../QA/Evidence/collect.py) reconciles their contents, SHA-256 values, workshop costs, cargo, core rewards and fees. See the [guest setup](#environment) and [limits](#limits).
+
 ## Version 2.1.1
 
 The [signed APK](https://nearbycoder.github.io/sunskim/downloads/2.1.1/Sunskim-2.1.1-Android.apk) has SHA-256 `2e84e5587c9c3751ed68ee6efa020b8eb90f3eb1c1daaf88ccb491e930faaa5f`. Two independent builds matched byte for byte.

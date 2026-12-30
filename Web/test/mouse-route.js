@@ -18,16 +18,43 @@ async function mouseRoute() {
     assert(screenIs('game'),'Resume after camera check');
     return data;
   }
+  // Schedule the resume immediately before a callback whose timestamp was
+  // assigned while paused. Only the test frame controls the ordering. The
+  // downloaded game still schedules and runs its own animation callbacks.
+  async function onResume(input) {
+    press('KeyP');
+    assert(screenIs('pause'),'Pause for first input');
+    const w=win(),schedule=w.requestAnimationFrame;
+    await new Promise((resolve,reject)=>{
+      w.requestAnimationFrame=fn=>{
+        w.requestAnimationFrame=schedule;
+        return schedule.call(w,now=>{
+          try {
+            press('Escape');
+            assert(screenIs('game'),'Resume on queued frame');
+            input();
+            fn(now);
+            resolve();
+          } catch(error) {reject(error);}
+        });
+      };
+    });
+    // Wait until a frame with a strictly newer timestamp has run.
+    const started=win().performance.now();
+    while(await tick()<=started) {}
+    await tick();
+  }
+  const dot=(a,b)=>a.reduce((sum,x,i)=>sum+x*b[i],0);
   // Let sprint and any previous keyboard movement come to a stop.
   await wait(800);
   const before=await inspect();
-  event('mousedown',0,1);
-  event('mousemove',0,1,192,-80);
-  await tick();await tick();
+  await onResume(()=>{
+    event('mousedown',0,1);
+    event('mousemove',0,1,192,-80);
+  });
   event('mouseup',0,0);
   await tick();
   const drag=await inspect();
-  const dot=(a,b)=>a.reduce((sum,x,i)=>sum+x*b[i],0);
   const turn=Math.acos(Math.min(1,dot(before.front,drag.front)));
   const pitch=drag.pitch-before.pitch;
   assert(Math.abs(turn-.432)<.001&&Math.abs(pitch-.168)<.001,'Unexpected camera motion '+turn+' / '+pitch);
@@ -35,6 +62,30 @@ async function mouseRoute() {
   await tick();await tick();
   const released=await inspect();
   assert(dot(drag.front,released.front)>.999999&&drag.pitch===released.pitch,'Mouse moved the camera after release');
+  // The same lost frame used to swallow a short jump and a complete swipe.
+  // Synthetic fingers have no native pointer capture in a headless browser.
+  await onResume(()=>{
+    const x=Math.floor(win().innerWidth*.64),y=Math.floor(win().innerHeight*.5);
+    const pointer=(type,dx,dy)=>canvas.dispatchEvent(new (win().PointerEvent)(type,{
+      pointerId:63,pointerType:'touch',button:0,bubbles:true,cancelable:true,clientX:x+dx,clientY:y+dy
+    }));
+    const capture=canvas.setPointerCapture;
+    canvas.setPointerCapture=id=>assert(id===63,'Unexpected finger');
+    try {
+      assert(doc().elementFromPoint(x,y)===canvas,'Blocked swipe');
+      pointer('pointerdown',0,0);
+      pointer('pointermove',-64,34);
+      pointer('pointerup',-64,34);
+    } finally {canvas.setPointerCapture=capture;}
+    press('Space');
+  });
+  const swipe=await inspect(),scale=2.28/Math.max(320,Math.min(700,win().innerWidth,win().innerHeight));
+  assert(Math.abs(Math.acos(Math.min(1,dot(released.front,swipe.front)))-64*scale)<.001&&
+    Math.abs(released.pitch-swipe.pitch-34*.84*scale)<.001,'Lost or repeated touch motion');
+  assert(swipe.lift>released.lift,'Lost jump tap');
+  console.log('SUNTEST CHECKPOINT resume | first drag, swipe and jump survived a queued frame');
+  // Land before the next ground-level sweep.
+  await wait(1800);
   key('KeyD','keydown');key('ShiftLeft','keydown');
   event('mousedown',0,1);
   await until(()=>number('load')>released.load+60,'drag sweeping');

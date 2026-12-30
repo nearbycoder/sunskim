@@ -1,5 +1,6 @@
-// Drive a real campaign using public game actions. The coverage suggestion is
-// identical to the map's. No changes to credits, equipment, position or mask.
+// Drive a real campaign using public game actions. This pilot chooses dusty
+// tiles directly and steers around obstacles itself. The rendered pilots read
+// the scanner ring. No changes to credits, equipment, position or mask.
 import {Shift} from '../src/shift.js';
 import {distance,clamp,plotAt,cellAt} from '../src/world.js';
 import {route} from '../src/navigation.js';

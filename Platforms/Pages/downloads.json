@@ -1,7 +1,7 @@
 {
   "SHA256SUMS.txt": {
     "bytes": 680,
-    "sha256": "150e99902dbb1c7a605df8c51259778522c76fac5767e60054b0754d17cc6ad9"
+    "sha256": "d601ada74622a6d56cde81f7b4cef22444f2e795fc9ae08a8be414e5196b14df"
   },
   "Sunskim-2.0.0-Gameplay.mp4": {
     "bytes": 99831619,
@@ -11,24 +11,24 @@
     "bytes": 353185050,
     "sha256": "99d43ab0c4669f7c125f3c9dce35449d8eebac9f121511347e4dc58b6a88bfa8"
   },
-  "Sunskim-2.1.1-Android.apk": {
+  "Sunskim-2.1.2-Android.apk": {
     "bytes": 16629070,
-    "sha256": "2e84e5587c9c3751ed68ee6efa020b8eb90f3eb1c1daaf88ccb491e930faaa5f"
+    "sha256": "e4743206cc97370a5977e73e4ff27ebe0843041ce311c00c7ca002da1021a65f"
   },
-  "Sunskim-2.1.1-Linux-x86_64.tar.gz": {
-    "bytes": 16214004,
-    "sha256": "ebe3104f0326ea47679dbdac132ca31fc12204177e14f9a4397cd4771384ce3f"
+  "Sunskim-2.1.2-Linux-x86_64.tar.gz": {
+    "bytes": 16214440,
+    "sha256": "57f96df94fd99cf49f8ee67dec33c80acf8174bb48b3bf70dfb18cc2716bfc84"
   },
-  "Sunskim-2.1.1-Windows-x64.zip": {
-    "bytes": 16351648,
-    "sha256": "42c33008a45bce4d798cda19b635523f39b24a9450a18b10abb5f2c93a7ce899"
+  "Sunskim-2.1.2-Windows-x64.zip": {
+    "bytes": 16352083,
+    "sha256": "1db4c24fa13ad768279d47aab4212dcdd08cefbab129a68697754b21efb7b82d"
   },
-  "Sunskim-2.1.1-iOS-unsigned.ipa": {
-    "bytes": 16301718,
-    "sha256": "f0631f63768e35f5e8fccde4e4ee27e676d1494288f662e5657e7c75f0936779"
+  "Sunskim-2.1.2-iOS-unsigned.ipa": {
+    "bytes": 16302113,
+    "sha256": "2b7f64c87ca05d056a953bbf98b0157c6c7062a875f8caffcc8429bdbd8cb2f3"
   },
-  "Sunskim-2.1.1-macOS-universal.zip": {
-    "bytes": 16467180,
-    "sha256": "f47cc955ca1a5d68ea82e9b0d24b1f3679d98ebb810f4f617b1f2cd2564ab9aa"
+  "Sunskim-2.1.2-macOS-universal.zip": {
+    "bytes": 16467575,
+    "sha256": "c59a3e5349a5f55511ffeaada15af8b723f4582b08cbbc08b982349c3193b0c3"
   }
 }

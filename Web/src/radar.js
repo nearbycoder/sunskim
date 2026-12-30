@@ -1,5 +1,5 @@
 import {V,cellAt,R,cores} from './world.js';
-import {route} from './navigation.js';
+import {nextStrip} from './navigation.js';
 import {node} from './freight.js';
 
 // The map reads the actual dust mask. Sampling a small local window is
@@ -57,9 +57,7 @@ export class Radar {
     for(let i=0;i<cores.length;i++) if(!s.found[i]) dot(cores[i],7,'#ffd54a');
     for(const p of s.peers.values()) dot(p.up,6,'#6fe4ff');
     if(!s.done) {
-      if(!this.route||s.elapsed-this.at>1||this.at>s.elapsed||!s.surface.tileLeft[this.route.i]) {
-        this.route=route(s);this.at=s.elapsed;
-      }
+      this.route=nextStrip(s,this.route);
       if(this.route) {
         const [x,y]=project(this.route.n,true);
         g.beginPath();g.arc(x,y,10,0,Math.PI*2);

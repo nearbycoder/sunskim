@@ -3,6 +3,10 @@ docs/** -text
 Platforms/Pages/downloads.json text eol=lf
 Platforms/Android/res/raw/shell.js text eol=lf
 Platforms/Apple/Controller.js text eol=lf
+Platforms/Apple/*.py text eol=lf
+Platforms/Apple/*.m text eol=lf
+Platforms/Apple/*.h text eol=lf
+Platforms/Apple/*.txt text eol=lf
 docs/play/game.js linguist-generated=true -whitespace
 docs/showroom.js linguist-generated=true -whitespace
 docs/controller.js linguist-generated=true -whitespace

@@ -774,19 +774,24 @@ def handset_endurance(path):
     print('PASS WebGL touch campaign',data['orders'],'purchases,',data['wall'],'seconds')
 
 
-def linux_transfers():
+def linux_transfers(release='2.1.1'):
     """Reconcile files saved through GTK, including the return trip from a browser."""
     import tarfile
-    box = LOGS/'DesktopV2/LinuxFinal211'
-    archive = ROOT/'Release/2.1.1/Downloads/Sunskim-2.1.1-Linux-x86_64.tar.gz'
+    check(release in ('2.1.1','2.1.2'),'Unknown Linux build')
+    version = release.replace('.','')
+    box = LOGS/'DesktopV2'/('LinuxFinal'+version)
+    archive = ROOT/'Release'/release/'Downloads'/('Sunskim-'+release+'-Linux-x86_64.tar.gz')
+    mobile = LOGS/('Phone212/Play212Max.sunskim' if release=='2.1.2' else 'AndroidV2/Signed211SignedMax.sunskim')
     with tarfile.open(archive, 'r:gz') as tar:
         game, = [p for p in tar if p.isfile() and Path(p.name).name=='Sunskim']
         check(game.mode & 0o111 and tar.extractfile(game).read()==(box/'Sunskim').read_bytes(),
               'Linux executable differs from archive')
-    check('Test stopped ' in read(box/'probe.txt'),'Incomplete Linux run')
+    probe = read(box/'probe.txt')
+    check('Test stopped ' in probe and 'PASS: 82 assets, routing, GIO streams' in probe and
+          'WebKitGTK 2.52.6' in probe, 'Incomplete Linux run')
     for name in ('Back','Postgame'):
-        result = read(LOGS/('V211LinuxStable'+name+'.run.txt'))
-        check('PASS offline production | sunskim-vesper-'+OFFLINE_IDS['2.1.1'] in result and
+        result = read(LOGS/('V'+version+'LinuxStable'+name+'.run.txt'))
+        check('PASS offline production | sunskim-vesper-'+OFFLINE_IDS[release] in result and
               'rejected corrupt and cancelled replacement' in result,'Missing browser return')
         if name=='Postgame':
             check('72 clean worksites, 72 cores, 2304 ranks, offline reload' in result,'Missing postgame')
@@ -799,14 +804,14 @@ def linux_transfers():
         d = obj['data']
         check(d['total']==18368263 and d['cleaned']==d['sent']+d['load'] and
               not d['locker'] and not d['packets'] and not d['flight'],'Lost cargo')
-        source = dict(back='Browser',postgame='Browser',late='Fleet fixture',victory='Android 2.1.1')
+        source = dict(back='Browser',postgame='Browser',late='Fleet fixture',victory='Android '+release)
         rows.append(dict(test=key,source=source.get(key,'Linux'),bytes=len(raw),sha256=sha256(raw).hexdigest(),
                          grade=d['grade'],cleaned=d['cleaned'],sent=d['sent'],aboard=d['load'],
                          trips=d['trips'],credits=d['credits'],fees=d['fees'],conveyors=len(d['lines']),
                          relays=len(d['relays']),ranks=sum(d['ranks']),cores=sum(d['found'])))
     check(rows[0]['sha256']==rows[1]['sha256'],'Cancelled replacement changed the original')
     check(rows[4]['sha256']==sha256((LOGS/'FleetTest.sunskim').read_bytes()).hexdigest() and
-          rows[6]['sha256']==sha256((LOGS/'AndroidV2/Signed211SignedMax.sunskim').read_bytes()).hexdigest(),
+          rows[6]['sha256']==sha256(mobile.read_bytes()).hexdigest(),
           'Unexpected imported campaign')
     for a,b,changed in [('first','back','elapsed cleaned load travel up front'),
                         ('back','paid','elapsed credits sent trips load up front bookmark'),
@@ -832,14 +837,14 @@ def linux_transfers():
           rows[8]['grade']==rows[8]['cores']==72 and rows[8]['ranks']==2304 and
           rows[8]['conveyors']==55 and rows[8]['relays']==18 and
           states['cold']['data']['up']!=states['postgame']['data']['up'],'Missing late-game travel')
-    table('Linux211Transfer.csv',rows)
+    table('Linux'+version+'Transfer.csv',rows)
     for name in ('Swept','ReviewLate','LoadAgain','Deliver','LateGarage','WorkshopCompact','FinaleCold'):
         # Exclude the empty area around the application on the virtual display.
         with Image.open(box/(name+'.png')) as image:
             rgb = image.convert('RGB')
             area = (51,61,471,635) if name=='WorkshopCompact' else (51,61,972,579)
             check(rgb.getbbox()==area,'Wrong Linux viewport')
-            rgb.crop(area).save(OUT/('Linux211'+name+'.webp'), quality=91, method=5)
+            rgb.crop(area).save(OUT/('Linux'+version+name+'.webp'), quality=91, method=5)
     print('PASS Linux file dialogs, cancelled replacement, two restarts and',len(rows),'save records')
 
 
@@ -956,8 +961,11 @@ def signed_receipts(guest, stem, serial):
     check(pad['grade']==0 and pad['sent']==pad['credits']>0 and pad['trips']==1 and
           len(pad['lines'])==1 and pad['load']>0 and web['load']>pad['load']+100 and
           web['travel']>pad['travel'],'Missing conveyor sale or browser sweep')
-    check(paid['trips']==2 and paid['sent']==web['sent']+web['load'] and not paid['load'] and
-          paid['ranks']==[0,0,1,0,0,0,0,0,1,0,0,0] and paid['credits']==paid['sent']-sum(prices[:2]) and
+    # Both runs selected Long hauls. The first two ranks are tank and belt.
+    # At this stage the earned rank limit binds before the available cash.
+    earned = web['cleaned']*32//cuts[1]
+    check(earned in (1,2) and paid['trips']==2 and paid['sent']==web['sent']+web['load'] and not paid['load'] and
+          paid['ranks']==[0,0,1,0,0,0,0,0,earned-1,0,0,0] and paid['credits']==paid['sent']-sum(prices[:earned]) and
           math.dist(paid['bookmark'][0],web['up'])<1e-8,'Wrong workshop order or shuttle return')
     shipment = remote['sent']-start['sent']
     check(start['cleaned']*100<total*97<=remote['cleaned']*100 and not remote['load'] and
@@ -978,31 +986,43 @@ def signed_receipts(guest, stem, serial):
     return rows
 
 
-def android_signed():
+def android_signed(release='2.1.1'):
     """Require both APK digests and reconcile the two browser round trips."""
-    guest = LOGS/'AndroidV2'
-    serial = read(guest/'Signed211Guest.txt').replace('\r','')
+    if release=='2.1.2':
+        guest, filename, stem, prefix = LOGS/'Phone212', 'Signed212Guest.txt', 'Play212', 'V212Signed'
+        previous, code, art, result = '2.1.1', 20102, '', 'Android212'
+        images = ('Quote','Pending','Travelling','Settled','RadarReady','Pad14','Pad19','Pad27','Pad32',
+                  'Pad41','Tall','Cold','RestoredWeb','ImportCold','Dispatched','RankQuote','Rank','Tank',
+                  'Refused97','Cross97','Keys97','Touch97','Ship97','RemoteCold','Workshop99','Victory',
+                  'ColdVictory','Core72','NewShiftSeen','NewShiftCold','ReturnSeen','ReturnCold')
+    else:
+        check(release=='2.1.1','Unknown Android update')
+        guest, filename, stem, prefix = LOGS/'AndroidV2', 'Signed211Guest.txt', 'Signed211Signed', 'V211Signed'
+        previous, code, art, result = '2.1.0', 20101, 'SignedPad', 'Android211Signed'
+        images = ('Quote','Unpaid','Resumed','Paid','Free14','Free19','Free27','Free32','Free41','Tall',
+                  'Cold','Restored','ImportCold','Rank','Tank','Locked','Keys97','Touch97','Ship97',
+                  'RemoteCold','Workshop99','Victory','ColdVictory','LastCore','NewShiftSeen','NewShiftCold',
+                  'ReturnSeen','ReturnCold')
+    serial = read(guest/filename).replace('\r','')
     actual = re.findall(r'^([0-9a-f]{64})  S\.apk$',serial,re.M)
     expected = [sha256((ROOT/'Release'/version/'Downloads'/('Sunskim-'+version+'-Android.apk'))
-                       .read_bytes()).hexdigest() for version in ('2.1.0','2.1.1')]
+                       .read_bytes()).hexdigest() for version in (previous,release)]
     check(expected==actual and serial.count('\nSuccess\n')==2 and
-          'versionCode=20101 ' in serial and 'Crash records 0' in serial,'Wrong guest update')
-    rows = signed_receipts(guest,'Signed211Signed',serial)
+          f'versionCode={code} ' in serial and 'Crash records 0' in serial,'Wrong guest update')
+    rows = signed_receipts(guest,stem,serial)
+    check(rows[2]['ranks']==(1 if release=='2.1.2' else 2),'Unexpected workshop checkpoint')
     for trial,index in [('Back',0),('Postgame',7)]:
-        report = read(LOGS/('V211Signed'+trial+'.run.txt'))
+        report = read(LOGS/(prefix+trial+'.run.txt'))
         before = rows[index]
-        check('PASS offline production | sunskim-vesper-'+OFFLINE_IDS['2.1.1'] in report and
+        check('PASS offline production | sunskim-vesper-'+OFFLINE_IDS[release] in report and
               f"transfer | {before['cleaned']} cleaned, {before['credits']} credits, " in report and
               'rejected corrupt and cancelled replacement' in report,'Wrong browser transfer')
         if trial=='Postgame':
             check('72 clean worksites, 72 cores, 2304 ranks, offline reload' in report,'Missing postgame')
-    table('Android211Signed.csv',rows)
-    for name in ('Quote','Unpaid','Resumed','Paid','Free14','Free19','Free27','Free32','Free41','Tall',
-                 'Cold','Restored','ImportCold','Rank','Tank','Locked','Keys97','Touch97','Ship97',
-                 'RemoteCold','Workshop99','Victory','ColdVictory','LastCore','NewShiftSeen','NewShiftCold',
-                 'ReturnSeen','ReturnCold'):
-        picture(guest/'Guest'/('SignedPad'+name+'.png'),'Android211Signed'+name)
-    print('PASS signed update, exports, rank costs, remote fees, orbital finish and final browser reload')
+    table(result+'.csv',rows)
+    for name in images:
+        picture(guest/'Guest'/(art+name+'.png'),result+name)
+    print('PASS',release,'signed update, exports, rank costs, remote fees, orbital finish and final browser reload')
 
 
 def android_camera():
@@ -1106,10 +1126,12 @@ CAMPAIGN_BUNDLES = {
     '2.1.1-camera':'85597c2545bc79663dddf5078e83339f4cd0cd459ca197b203d26dd889833d69',
     '2.1.1-hud':'3f19e0a3948614c79ccb8417b0cbe7e9a20cbd9f3f3f048e4328896131b61d17',
     '2.1.1':'9601195c79380715759bfa8f49b5fa976e74d6e7e0c01adab8c0757f34b76d48',
+    '2.1.2':'130c1869796e2d6dcfbabbc0f3987c5a3b1f2eee7b2460554e405a4ca3ea6aff',
 }
 OFFLINE_IDS = {'2.0.2':'ca18cf4def6da387dd45', '2.1.0':'4ef69928abf8dd2e704c',
                '2.1.1-preview':'72c78660599b0b9da2fe', '2.1.1-camera':'b5912c46ce8c03f0f766',
-               '2.1.1-hud':'14dd9d735f022dd74d40', '2.1.1':'ba31e7eab571e67c94e6'}
+               '2.1.1-hud':'14dd9d735f022dd74d40', '2.1.1':'ba31e7eab571e67c94e6',
+               '2.1.2':'e732a9b7e58db72a00d6'}
 
 
 def stick_preview(prefix, site):
@@ -1268,12 +1290,14 @@ def checkpoint_routes(prefix, site, drivers_root):
     cuts,prices = campaign_costs(total)
     cases = {'late':('FleetTest',60),'remote':('Approach97',71),'finale':('Approach99',72)}
     routes = []
+    release = None
     for key,pad,touch in [('Radar',False,False),('Controller',True,False),('TouchHUD',False,True)]:
         for scenario,(filename,grade) in cases.items():
             path = prefix.with_name(prefix.name+key+scenario.capitalize()+'.json')
             d = json.loads(read(path))
             version = hud_sources(d,site,drivers_root,pad,touch)
-            check(version=='2.1.1' and not d['networkMisses'] and d['files']==86 and
+            release = release or version
+            check(version==release and version in ('2.1.1','2.1.2') and not d['networkMisses'] and d['files']==86 and
                   d['case']==scenario and d['saves']==d['reloads']==1 and not d.get('otherInputs'),
                   'Wrong game, controller or reload')
             raw = (path.parent/(filename+'.sunskim')).read_bytes()
@@ -1311,7 +1335,7 @@ def checkpoint_routes(prefix, site, drivers_root):
                                reloads=d['reloads'],imported=before['cleaned'],initialCargo=before['load'],
                                restored=after['cleaned'],cargo=after['load'],remote=d['remote'],feesPaid=fees,
                                credits=after['credits'],grade=after['grade'],ranks=after['ranks'],cores=after['cores']))
-    table('CheckpointRoutes.csv',routes)
+    table('CheckpointRoutes212.csv' if release=='2.1.2' else 'CheckpointRoutes.csv',routes)
     print('PASS',len(routes),'offline import, movement, shipment and reload checks')
 
 
@@ -1362,7 +1386,7 @@ def hud_campaign(path, site, drivers_root, pad=False, touch=False):
     bonus_cores = first.get('cores', 0)
     check(type(bonus_cores) is int and 0<=bonus_cores<=rows[0]['cores'],'Unexpected first core count')
     gross = parcel+6200+12500*bonus_cores
-    if pad or touch or version in ('2.1.1-hud','2.1.1'):
+    if pad or touch or version in ('2.1.1-hud','2.1.1','2.1.2'):
         check(first['balance']==gross,'Unexpected first balance')
     check(first['earned']==6200 and first['credits']==gross-4626,'Incorrect workshop purchase')
     remote = [e for e in d['events'] if e['kind']=='remote']
@@ -1396,6 +1420,8 @@ def hud_campaign(path, site, drivers_root, pad=False, touch=False):
         name+='Camera'
     elif version.endswith('-hud'):
         name+='HUDPreview'
+    elif version=='2.1.2':
+        name+='212'
     table(name+'Grades.csv',rows)
     emit(name+'.json',json.dumps(result,indent=2))
     print('PASS',name,last['wall'],min(gaps),max(gaps),last['trips'],last['credits'])
@@ -1461,7 +1487,8 @@ def browser_offline(prefix, version):
     """Read only game checkpoints from console logs for this upgrade path."""
     rows=[]
     worker='sunskim-vesper-'+OFFLINE_IDS[version]
-    old='sunskim-vesper-'+OFFLINE_IDS['2.0.2' if version=='2.1.0' else '2.1.0']
+    previous={'2.1.0':'2.0.2','2.1.2':'2.1.1'}.get(version,'2.1.0')
+    old='sunskim-vesper-'+OFFLINE_IDS[previous]
     for key,engine in [('Chrome','Chromium'),('Gecko','Firefox'),('Gtk','WebKitGTK')]:
         def run(case):
             raw=log(prefix+key+case,'.run.txt')
@@ -1503,7 +1530,12 @@ def browser_offline(prefix, version):
         carried,=extract(r'return export \| 3737568 credits, (\d+) aboard',late)
         check(int(carried)>100,engine+' stopped sweeping after import')
         held = {}
-        if version=='2.1.1':
+        if version=='2.1.2':
+            for result in (late,update):
+                check(result.count('resume | first drag, swipe and jump survived a queued frame')==1,
+                      engine+' failed first input after resume')
+            held['resumeChecks']=2
+        if version in ('2.1.1','2.1.2'):
             for operation in ('restart','accept'):
                 reads,=extract(operation+r' committed before reload after (\d+) held reads',late)
                 check(int(reads)>0,engine+' did not block the '+operation+' transaction')
@@ -1515,7 +1547,7 @@ def browser_offline(prefix, version):
                          retainedCredits=3737568,exportedLoad=int(carried),**held))
     target={'2.1.0':'BrowserOffline','2.1.1-preview':'BrowserOfflinePreview',
             '2.1.1-camera':'BrowserOfflineCamera','2.1.1-hud':'BrowserOfflineHUD',
-            '2.1.1':'BrowserOffline211'}
+            '2.1.1':'BrowserOffline211','2.1.2':'BrowserOffline212'}
     table(target[version]+'.csv',rows)
     print('PASS',len(rows),'offline upgrades, pad routes and late-game exports')
 
@@ -1593,10 +1625,12 @@ def main():
     parser.add_argument('--fast',type=Path,default=LOGS/'V2LiveFast01.json')
     parser.add_argument('--mixed',type=Path)
     parser.add_argument('--freight',type=Path)
-    parser.add_argument('--linux-transfer',action='store_true',help='Check exports from the Linux file dialogs')
+    parser.add_argument('--linux-transfer',action='store_true',help='Check exports from the 2.1.1 Linux file dialogs')
+    parser.add_argument('--linux-212',action='store_true',help='Check exports from the 2.1.2 Linux file dialogs')
     parser.add_argument('--android-update', action='store_true', help='Compare the grade 60 mobile exports')
     parser.add_argument('--android-workshop', action='store_true', help='Check 2.1 Android and browser transfers')
     parser.add_argument('--android-signed', action='store_true', help='Check the signed 2.1.1 app and exported saves')
+    parser.add_argument('--android-212', action='store_true', help='Check the signed 2.1.2 app and exported saves')
     parser.add_argument('--android-camera', action='store_true', help='Check 2.1.1 Android transfers and panel views')
     parser.add_argument('--native',help='Completed SolarEndurance label')
     parser.add_argument('--replay-handoff',help='Check a Development -LongSmoke -RetryHandoff run')
@@ -1639,6 +1673,8 @@ def main():
         endurance(args.freight,'WallClockFreight',True)
     if args.linux_transfer:
         linux_transfers()
+    if args.linux_212:
+        linux_transfers('2.1.2')
     if args.android_update:
         android_update()
     if args.android_workshop:
@@ -1647,6 +1683,8 @@ def main():
         android_camera()
     if args.android_signed:
         android_signed()
+    if args.android_212:
+        android_signed('2.1.2')
     if args.native:
         unreal_endurance(args.native)
     if args.replay_handoff:

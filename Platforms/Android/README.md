@@ -2,7 +2,7 @@
 
 This directory builds the offline solo game as a native Android activity with
 a hardware-accelerated WebView. The APK uses application ID
-`com.nearbycoder.sunskim`, version name `2.1.1` and version code `20101`.
+`com.nearbycoder.sunskim`, version name `2.1.2` and version code `20102`.
 It targets Android 17 (API 37), supports Android 8.0 (API 26) or newer, and
 requires OpenGL ES 3.0 and an up-to-date Android System WebView with WebGL 2.
 WebGL support can still depend on the device's GPU driver and WebView version.
@@ -140,7 +140,7 @@ the tank before and after resuming, reach the outermost buttons and verify
 the load again after a cold restart.
 Physical GPU, controller and audio behavior can differ from emulation.
 See the [Android 13 test report](VALIDATION.md) for the checks performed on
-the 2.1.1 APK, earlier builds and their limitations.
+the 2.1.2 APK, earlier builds and their limitations.
 
 ## Components and notices
 

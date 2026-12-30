@@ -36,7 +36,7 @@ const rows=[];
 for(const file of readdirSync(dir).sort()) {
   // Only compare releases, with an observed grade clock. Mixed and freight
   // pilots have a simulation clock for each grade and no rendered frames.
-  const match=/^WallClock(Unreal|Plans|PlansSolo|Rendered|Touch|Radar|Controller|TouchHUD)Grades\.csv$/.exec(file);
+  const match=/^WallClock(Unreal|Plans|PlansSolo|Rendered|Touch|(?:Radar|Controller|TouchHUD)(?:212)?)Grades\.csv$/.exec(file);
   if(!match) continue;
   const {route,series}=checkpoints(file);
   for(const minutes of [10,20,30,60]) {

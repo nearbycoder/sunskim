@@ -14,6 +14,7 @@ sys.path.insert(0, str(HERE.parent))
 from release import (BASE, DEST, FILES, ROOT, DOCS, SUMS, SITE, PREFIX, WINDOWS, NATIVE_VERSION,
                      asset_url, digest, published_files, render_site, require)
 from Pages import installer
+from Apple import xcode
 
 
 def build(dest, downloads):
@@ -30,11 +31,15 @@ def build(dest, downloads):
     for name, data in installer.resources(pack, NATIVE_VERSION).items():
         require((DOCS/WINDOWS/name).read_bytes() == data, 'Stale installer resource ' + name)
     copytree(DOCS, dest)
+    apple = dest/xcode.PREFIX
+    apple.mkdir(parents=True, exist_ok=False)
+    for name, data in xcode.from_folder(downloads).items():
+        (apple/name).write_bytes(data)
     out = dest/PREFIX
     out.mkdir(parents=True, exist_ok=True)
     require(digest(downloads/SUMS) == inventory[SUMS]['sha256'], 'Checksum list mismatch')
     copyfile(downloads/SUMS, out/SUMS)
-    page = original.replace(asset_url(SUMS), './'+PREFIX+SUMS)
+    page = original.replace(asset_url(SUMS), './'+PREFIX+SUMS).replace(SITE+xcode.PREFIX, './'+xcode.PREFIX)
     for key, path in files.items():
         if key == 'unreal':
             for name, chunk in installer.chunks(path, pack):

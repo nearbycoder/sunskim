@@ -1,4 +1,4 @@
-SUNSKIM 2.1.1
+SUNSKIM 2.1.2
 Offline campaign for Windows x64
 
 Extract the ZIP and open Sunskim.exe. The executable contains the game,

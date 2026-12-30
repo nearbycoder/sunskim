@@ -6,8 +6,8 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 102 RCDATA "campaign.bin"
 
 1 VERSIONINFO
-FILEVERSION 2,1,1,0
-PRODUCTVERSION 2,1,1,0
+FILEVERSION 2,1,2,0
+PRODUCTVERSION 2,1,2,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -16,11 +16,11 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "FileDescription", "SUNSKIM - Offline campaign\0"
-            VALUE "FileVersion", "2.1.1\0"
+            VALUE "FileVersion", "2.1.2\0"
             VALUE "InternalName", "Sunskim\0"
             VALUE "OriginalFilename", "Sunskim.exe\0"
             VALUE "ProductName", "SUNSKIM\0"
-            VALUE "ProductVersion", "2.1.1\0"
+            VALUE "ProductVersion", "2.1.2\0"
         END
     END
     BLOCK "VarFileInfo"

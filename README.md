@@ -20,7 +20,9 @@ SUNSKIM is an original game. The Windows edition uses Unreal Engine 5.9. The ful
 | [Android](Platforms/Android/README.md) | Install the signed APK on Android 8.0+ with OpenGL ES 3.0 and a current WebGL 2 WebView. | Solo |
 | [iPhone and iPad](Platforms/Apple/README.md#sign-the-downloaded-ipa-for-your-own-device) | [Open the phone setup guide](https://nearbycoder.github.io/sunskim/#install) or use Safari’s Share → Add to Home Screen. The separate iOS 17+ IPA is unsigned and needs personal signing on a Mac. | Solo in the IPA |
 
-The [current release](ReleaseNotes.md) is **2.1.1 for the browser and portable apps**. **Windows Unreal remains at 2.1.0**. The camera in 2.1.1 cuts away nearby obstacles when they cover the pilot. The frame limiter keeps the image sharp when the game meets a 30 FPS cap. On Android you can resize the display during a shift and resume with the same cargo.
+In [**2.1.2 for the browser and portable apps**](ReleaseNotes.md), the scanner takes your vehicle’s width into account. Its mint ring guides you around rocks and freight equipment and moves ahead before you pass it. The first drag or jump after a pause carries through to the next frame. **Windows Unreal remains at 2.1.0**.
+
+On a Mac, the [Xcode project](https://nearbycoder.github.io/sunskim/apple/2.1.2/Sunskim-2.1.2-Xcode.zip) includes both Apple targets and all offline resources. [Choose your signing team](Platforms/Apple/README.md#run-the-included-project) to run it on an iPhone or iPad.
 
 All six [downloads and checksums](https://nearbycoder.github.io/sunskim/#download) are free. The browser and portable apps can exchange `.sunskim` files via **Campaign saves**. Export a backup before clearing site data or removing an app. The Unreal edition has its own terrain and saves in `%LOCALAPPDATA%\Sunskim\Saved\SaveGames\Vesper2.sun`. Keep the entire folder when moving to another PC. Version 2 leaves your [original moon](https://github.com/nearbycoder/sunskim/releases/tag/v1.0.0) in its own save slot.
 

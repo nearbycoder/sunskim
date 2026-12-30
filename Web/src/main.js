@@ -428,11 +428,13 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL co
 let lastFrame=performance.now();
 const draws=new DrawClock();
 function frame(now) {
-  const dt=Math.max(0,Math.min((now-lastFrame)*.001,.15));
-  lastFrame=now;
-  if(!document.hidden&&!failed) {
+  // An already queued frame can predate the moment the player resumed.
+  // Keep drags and jump taps queued until the simulation can consume them.
+  const dt=Math.min((now-lastFrame)*.001,.15);
+  if(dt>0&&!document.hidden&&!failed) {
     input.poll(dt);
-    if(live()||crew.connected) {
+    // A controller can also resume during poll(), resetting lastFrame.
+    if(now>lastFrame&&(live()||crew.connected)) {
       crew.advance(live()?input.sample(dt):{},dt);
       if(live()) {
         if(circuit.route) survey(dt);
@@ -450,6 +452,7 @@ function frame(now) {
     if(criticalSave&&!crew.guest) save();
     sound.update(game,live());
   }
+  lastFrame=Math.max(lastFrame,now);
   requestAnimationFrame(frame);
 }
 updateTitle();

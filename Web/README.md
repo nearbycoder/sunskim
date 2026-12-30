@@ -10,7 +10,7 @@ Choose **Start shift**. Move with WASD and hold the left mouse button or Z on ro
 
 Your tank holds 6,200 dust. Press H to shuttle to a relay, E to launch the courier, then H to go back. You can deliver a partial load. Use Q to preview a workshop plan and R for equipment and paint. Fit evenly, Wide passes, Long hauls and Scouting each show which ranks are included and the total cost. Auto-fit spends credits on the lowest tracks as ranks become available. Place a conveyor with G, then unload at its hopper with E. A moving load pays when it reaches a relay. Remote shipping opens at 97% restoration.
 
-Scan with F or open the map with M. Empty your tank before travelling. Mark a survey circuit on the map with T, the Xbox Y button or the route button. Cross the gold arch to start. The remaining gates light up in order. A return through the starting arch completes the lap.
+Scan with F or open the map with M. Follow the mint ring for fresh dust. It checks nearby obstacles and adjusts for your vehicle’s width. Empty your tank before travelling. Mark a survey circuit on the map with T, the Xbox Y button or the route button. Cross the gold arch to start. The remaining gates light up in order. A return through the starting arch completes the lap.
 
 On a standard Xbox controller, move with the left stick, aim with the right and hold RT or tap LT to sweep. B calls the shuttle, X ships the load and Y opens the workshop. On touch, tap the brush, move with the pad and swipe the other side to look. See **How to play** for device-specific controls.
 
@@ -90,26 +90,28 @@ With `--transient`, the test interrupts one model download with an HTTP 503 and 
 
 The [controller route](test/pad-route.js) uses a synthetic standard gamepad as the only input. It discovers the D-pad paths by observing which control gains focus, makes a conveyor shipment and a relay delivery, then buys a workshop plan. After a reload with the origin offline it visits each worksite button, starts a survey and continues sweeping. Use `--size WIDTH HEIGHT` to change the game viewport.
 
-The [mouse test](test/mouse-route.js) measures look angles and travel using campaign exports. It checks that releasing the left button stops sweeping and that a right click toggles continuous sweep. With the disposable grade 60 save from `bun Web/test/late-game.mjs` it also cycles all 14 loadouts. These synthetic events test drag look without requiring the operating system to grant pointer lock.
+The [mouse test](test/mouse-route.js) measures look angles and travel using campaign exports. It checks that releasing the left button stops sweeping and that a right click toggles continuous sweep. With the disposable grade 60 save from `bun Web/test/late-game.mjs` it also cycles all 14 loadouts. The test also resumes during a queued frame and checks the next drag, swipe and jump. These synthetic events test drag look without requiring the operating system to grant pointer lock.
 
 ~~~sh
 python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs --controller --size 390 844 --transient
 python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs --inputs --mouse --transfer BuildLogs/FleetTest.sunskim
 ~~~
 
-For the [three-engine comparison](../QA/Evidence/BrowserOffline211.csv), save each command's output as `BuildLogs/V211Final<engine><case>.run.txt`. Use `Chrome`, `Gecko` and `Gtk` for the engines. Use the corresponding options below. The controller run uses the default 800 × 450 viewport. The update requires a mirror of the old site and the mouse test uses the grade 60 save.
+For the [three-engine comparison](../QA/Evidence/BrowserOffline212.csv), save each command's output as `BuildLogs/V212Check<engine><case>.run.txt`. Use `Chrome`, `Gecko` and `Gtk` for the engines. Use the corresponding options below. The controller run uses the default 800 × 450 viewport. The update requires a mirror of the old site and the mouse test uses the grade 60 save.
 
 | Case | Options |
 | --- | --- |
-| Update | `--transient --inputs --mouse --plans --previous /path/to/2.1.0` |
+| Update | `--transient --inputs --mouse --plans --previous /path/to/2.1.1` |
 | Pad | `--controller` |
 | Late | `--replacement --inputs --mouse --transfer BuildLogs/FleetTest.sunskim` |
 
-Run `python QA/Evidence/collect.py --supplement-only --offline-suite V211Final --offline-version 2.1.1` to check all nine reports and write the table. This comparison expects the 2.1.0 and 2.1.1 worker identifiers.
+Run `python QA/Evidence/collect.py --supplement-only --offline-suite V212Check --offline-version 2.1.2` to check all nine reports and write the table. This comparison expects the 2.1.1 and 2.1.2 worker identifiers.
 
 With `--plans`, the offline test makes a full first delivery, reloads the save and checks each plan at 11 viewport sizes. It fits Wide passes, then checks the exported balance and ranks. Add `--previous /path/to/older/site` to test a failed download and successful cache migration. The offline test also verifies cancellation and invalid imports. Use `--replacement` to test an immediate reload after starting over and after importing. A second IndexedDB connection holds each write for at least 300 ms while the test tries Back and a second confirmation. It compares every terrain band and the exported balances after the reload. For a device round trip pass `--transfer example.sunskim --returned updated.sunskim` to [offline-play.py](test/offline-play.py). Use a disposable test save on foot, with room for more than 100 dust, no active shipments and fresh dust to the right. The harness loads that file, sweeps another strip and writes the return file to a new path.
 
 For a completed campaign, use the same transfer command with an empty tank and no active shipments. The test reopens the journal offline, verifies the final workshop and core markers at all 72 worksites, travels to another sector and exports the result. See the [Android transfer results](../Platforms/Android/VALIDATION.md). To reproduce the two late checkpoints separately, run `bun Web/test/endgame.mjs Recheck` from the repository root. The pilot writes new files in `BuildLogs/Recheck` and leaves existing saves untouched.
+
+Run `bun Web/simulation/scanner.mjs --check` from the repository root to reproduce the [scanner comparison](../QA/Evidence/ScannerRoutes.csv). It uses three input styles and three fixed seeds with the old and new guidance. It stops a run when a single blueprint takes more than 1,250 simulated seconds. The [navigation tests](test/navigation.test.js) cover walking and six vehicles at every worksite, plus new obstacles and the last dusty tile.
 
 The [radar pilot](test/radar-route.js) steers using the mint ring on the visible scanner in the minified, offline release. It holds W and drags the mouse to sweep. It reads the cargo panel, follows the shuttle prompt, visits the garage and uses the map to reach fresh ground. It checks exported campaign summaries at each blueprint, then reloads offline every twelve blueprints. The parent page handles every test action. The game receives no test hooks.
 

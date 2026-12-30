@@ -68,7 +68,7 @@ def unpack(ipa: Path, app: Path):
     seen = set()
     with zipfile.ZipFile(ipa) as archive:
         if sum(item.file_size for item in archive.infolist()) > 128*1024*1024:
-            raise ValueError("The uncompressed IPA exceeds the SUNSKIM 2.0 package size limit")
+            raise ValueError("The uncompressed IPA exceeds the SUNSKIM package size limit")
         for item in archive.infolist():
             rel = item.filename.removeprefix(prefix)
             if (not item.filename.startswith(prefix) or not stat.S_ISREG(item.external_attr >> 16)
@@ -86,10 +86,10 @@ def unpack(ipa: Path, app: Path):
     info = plistlib.loads((app / "Info.plist").read_bytes())
     if (info.get("CFBundleIdentifier") != "com.nearbycoder.sunskim"
             or info.get("CFBundleExecutable") != "Sunskim"
-            or info.get("CFBundleShortVersionString") not in ("2.0.0", "2.0.1", "2.0.2", "2.1.0", "2.1.1")
+            or info.get("CFBundleShortVersionString") not in ("2.0.0", "2.0.1", "2.0.2", "2.1.0", "2.1.1", "2.1.2")
             or info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]
             or not (app / "Site/play/index.html").is_file()):
-        raise ValueError("Expected an unsigned SUNSKIM 2.0 iPhone/iPad package")
+        raise ValueError("Expected an unsigned SUNSKIM iPhone/iPad package")
     return info["CFBundleShortVersionString"]
 
 
