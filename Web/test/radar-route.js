@@ -143,7 +143,10 @@ function recoverCore() {
 }
 async function send(hop) {
   stop();await tick();await tick();
-  if(recoverCore()) {await tick();await tick();}
+  // At speed the ship prompt can disappear as the wheels brake. Let the rig
+  // settle before deciding whether we can deliver without a shuttle.
+  if(!action('interact').hidden) await wait(450);
+  if(recoverCore()) {await tick();await tick();await wait(90);}
   const load=amount(),balance=credits();
   let remote=false,shuttle=false;
   if(load) {
@@ -156,21 +159,34 @@ async function send(hop) {
         assert(text('toast').includes('97%')&&amount()===load,'Early remote accepted');
         controls.denied++;
       }
-      if(action('interact').hidden) {
-        press('KeyH');
-        await until(()=>!action('interact').hidden,'Shuttle landing',43000);
-        controls.flights++;shuttle=true;
+      for(let attempt=0;amount()&&attempt<4;attempt++) {
+        if(attempt) {
+          assert(amount()===load,'Partial delivery at relay');
+          report('event',{kind:'handoff',load,attempt,near:!action('interact').hidden,
+            prompt:action('interact').textContent,notice:text('toast'),kit:text('tool')});
+        }
+        if(recoverCore()) {await tick();await tick();await wait(90);}
+        if(action('interact').hidden) {
+          press('KeyH');
+          await until(()=>!action('interact').hidden,'Shuttle landing',43000);
+          controls.flights++;shuttle=true;
+        }
+        if(recoverCore()) {await tick();await tick();await wait(90);}
+        if(!action('interact').hidden&&action('interact').textContent.includes('Ship')) {
+          press('KeyE');
+          await tick();await tick();
+          if(amount()) await wait(370);
+        }
       }
-      if(recoverCore()) {await tick();await tick();}
-      assert(action('interact').textContent.includes('Ship'),'Expected a physical sale');
-      press('KeyE');controls.local++;
+      assert(!amount(),'Delivery failed after braking: '+[page(),amount(),text('toast'),action('interact').textContent]);
+      controls.local++;
     }
     await until(()=>!amount(),'Handing over cargo');
     if((controls.local===1&&campaign)||scenario==='first') {
       const earned=credits()-balance;
       assert(earned===load,'Unexpected first payment');
       await fit();
-      report('event',{kind:'first',earned,credits:credits()});
+      report('event',{kind:'first',earned,balance:balance+earned,credits:credits(),cores:number('cores')});
     }
   }
   if(hop||scenario==='first'||campaign&&controls.local===1) await mapHop();
@@ -308,4 +324,6 @@ async function radarPilot() {
   if(scenario==='remote') assert(controls.remote===1&&final.fees>initial.fees,'Missing remote payment');
   report('PASS',{wall,final,...stats(),kits:[...equipment],swept:[...sweeping]});
 }
-radarPilot().catch(e=>report('FAIL',{error:e.message,where:e.stack?.slice(0,500)}));
+radarPilot().catch(e=>report('FAIL',{error:e.message,where:e.stack?.slice(0,500),
+  page:doc()?.body?.dataset.screen,load:q('#load')?.textContent,notice:q('#toast')?.textContent,
+  action:action('interact')?.textContent,hidden:action('interact')?.hidden,...stats()}));

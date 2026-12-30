@@ -98,9 +98,10 @@ const instrument=bake(({disc,box,bar,hoop})=>{
     }
   }
 });
-export function tower(parent,index) {
-  model(parent,structure,finish);
-  const unit=model(parent,instrument,finish,0,0,7.33);
+export {finish as towerFinish};
+export function tower(parent,index,material) {
+  model(parent,structure,material);
+  const unit=model(parent,instrument,material,0,0,7.33);
   unit.rotation.x=.14*Math.sin(index);
   return unit;
 }

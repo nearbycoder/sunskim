@@ -1,0 +1,225 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>SUNSKIM controller preview checks</title>
+<link rel="icon" href="data:,">
+<style>body{margin:0;background:#060d20}iframe{border:0;display:block}</style>
+<iframe id="stage" width="1200" height="900" src="/sunskim/#controls" title="Website"></iframe>
+<script>
+const stage=document.querySelector('#stage');
+const win=()=>stage.contentWindow,doc=()=>stage.contentDocument;
+const q=s=>doc()?.querySelector(s),all=s=>Array.from(doc().querySelectorAll(s));
+const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+const check=(value,reason)=>{if(!value) throw Error(reason);};
+// The parent and the embedded page can run at different frame rates.
+const siteTick=()=>new Promise(resolve=>win().requestAnimationFrame(resolve));
+const settle=async()=>{await tick();await siteTick();await siteTick();};
+async function until(fn,label) {
+  const end=performance.now()+18000;
+  while(!fn()) {
+    if(performance.now()>end) throw Error(label);
+    await tick();
+  }
+}
+async function checkSite() {
+  await until(()=>q('#pad-open')&&!q('#pad-open').hidden,'Launcher');
+  await doc().fonts.ready;
+  const pad={connected:true,index:1,mapping:'standard',axes:[0,0,0,0],
+    buttons:Array.from({length:16},()=>({pressed:false,value:0}))};
+  const hold=(i,v)=>Object.assign(pad.buttons[i],{pressed:v>.5,value:v});
+  let pads=[],polls=0;
+  // A first-run browser prompt can keep the entire tab inactive on a private test
+  // display. In that mode, assert the initial guard before simulating focus.
+  const simulatedFocus=false;
+  let focused=false;
+  if(simulatedFocus) {
+    Object.defineProperty(doc(),'hasFocus',{value:()=>focused});
+    console.log('SUNTEST CHECKPOINT simulated focus in the controller fixture');
+  }
+  function focusEvent(next) {
+    focused=next;
+    win().dispatchEvent(new (win().Event)(next?'focus':'blur'));
+  }
+  const install=provider=>Object.defineProperty(win().navigator,'getGamepads',{value:provider,configurable:true});
+  const available=()=>{polls++;return pads;};
+  install(available);
+  const start=q('#pad-open'),panel=q('#controller'),drift=q('#pad-drift');
+  const status=()=>q('#pad-status').textContent,action=()=>q('#pad-action').textContent;
+  const zone=q('#pad-zone'),curve=q('#pad-curve'),advice=()=>q('#pad-advice').textContent;
+  const output=()=>all('.pad-level b').map(n=>n.textContent).join(' ');
+  const key=(el,type,key)=>el.dispatchEvent(new (win().KeyboardEvent)(type,{key,bubbles:true,cancelable:true}));
+  const choose=async(el,v)=>{el.value=v;el.dispatchEvent(new (win().Event)('change'));await settle();};
+  const open=async()=>{
+    const baseline=polls;
+    win().focus();start.focus();start.click();
+    if(simulatedFocus&&!focused) {
+      await until(()=>panel.open&&status().includes('paused'),'Initial pause');
+      await settle();check(polls===0,'Polling an unfocused page');
+      focusEvent(true);
+    }
+    try {await until(()=>panel.open&&polls>baseline&&!status().includes('Loading'),'Controller check');}
+    catch(e) {throw Error(e.message+' '+[panel.open,baseline,polls,doc().hidden,doc().hasFocus(),document.hasFocus(),document.activeElement?.tagName,doc().activeElement?.className,status()]);}
+    await settle();
+  };
+  const close=async()=>{
+    q('#controller .close').click();await settle();
+    check(!panel.open,'Did not close');
+    const end=polls;await settle();
+    check(end===polls,'Polling after close');
+  };
+  const guide=q('#guide[role=tabpanel]');
+  check(guide&&guide.tabIndex===0&&guide.querySelectorAll('dl dt').length===16,'Control list roles');
+  const more=q('#more-controls');
+  check(!more.open,'First view');
+  more.querySelector('summary').click();
+  check(more.open&&more.querySelectorAll('dt').length===6,'Secondary controls');
+  let tab=q('#keys');
+  tab.focus();
+  for(const [name,keyName,sweep] of [['pad','ArrowRight','Hold RT'],['touch','End','Tap brush'],
+                                     ['keys','ArrowRight','Hold left click'],['touch','ArrowLeft','Tap brush'],
+                                     ['keys','Home','Hold left click']]) {
+    key(tab,'keydown',keyName);
+    tab=q('#'+name);
+    check(guide.getAttribute('aria-labelledby')===name&&doc().activeElement===tab&&
+      tab.tabIndex===0&&tab.getAttribute('aria-selected')==='true'&&
+      all('.mapping [role=tab][aria-selected=true]').length===1,'Control tab '+keyName);
+    const values=all('#guide dl dd');
+    const remote={keys:'V',pad:'Click right stick',touch:'Rocket'}[name];
+    check(values.length===16&&values[1].textContent===sweep&&values[14].textContent===remote&&
+      values.every(el=>el.textContent&&!el.textContent.includes('undefined'))&&
+      q('#hud').src.endsWith('hud-'+name+'.webp'),'Control table '+name);
+  }
+  for(const width of [320,390,740,741,900,1024,1440]) {
+    stage.width=width;await settle();
+    for(const id of ['pad','touch','keys']) {
+      q('#'+id).click();
+      check(more.open&&doc().documentElement.scrollWidth<=width+1,'Controls overflow '+id+' '+width);
+      for(const row of all('#guide dl div')) {
+        const [action,value]=row.children;
+        check(row.scrollWidth<=row.clientWidth+1&&
+          action.getBoundingClientRect().right<=value.getBoundingClientRect().left,'Label overlap '+id+' '+width);
+      }
+    }
+  }
+  more.querySelector('summary').click();
+  check(!more.open,'Collapse secondary controls');
+  stage.width=1200;await settle();
+  console.log('SUNTEST CHECKPOINT controls | 3 tabs, 16 actions, 7 widths, keyboard navigation');
+  await settle();check(!polls,'Polling without request');
+  await open();
+  check(!win().__THREE__,'Opening the stick check initialized 3D scenery');
+  check(drift.disabled&&status().includes('connect')&&output()==='0% 0% 0% 0%','Waiting state');
+  const [left,right]=all('.pad-dial');
+  left.focus();key(left,'keydown','ArrowRight');await settle();
+  check(output()==='50% 37% 0% 0%'&&action()==='Moving','Keyboard preview '+output());
+  key(left,'keyup','ArrowRight');await settle();
+  let captured=[];
+  function touch(dial,id,type,x,y) {
+    const box=dial.getBoundingClientRect();
+    dial.setPointerCapture=n=>captured.push(n);
+    dial.dispatchEvent(new (win().PointerEvent)(type,{bubbles:true,pointerType:'touch',pointerId:id,button:0,
+      clientX:box.left+box.width*(.5+.45*x),clientY:box.top+box.height*(.5-.45*y)}));
+  }
+  touch(left,7,'pointerdown',1,0);touch(right,12,'pointerdown',0,1);await settle();
+  check(captured.join(',')==='7,12'&&output()==='100% 100% 100% 100%','Multi-touch '+output());
+  touch(left,7,'pointercancel',0,0);touch(right,12,'pointerup',0,0);await settle();
+  check(output()==='0% 0% 0% 0%','Pointer cancellation');
+  pads=[null,{...pad,mapping:''}];await settle();
+  check(status().includes('mapping')&&drift.disabled,'Unmapped controller');
+  pads=[null,pad];await settle();
+  check(status().includes('connected')&&!drift.disabled&&left.disabled,'Standard pad');
+  pad.axes=[.06,.08,-.5,0];await settle();
+  check(output()==='10% 0% 50% 28%','Soft response '+output());
+  focusEvent(false);
+  const idle=polls;await settle();
+  check(polls===idle&&status().includes('paused')&&output()==='0% 0% 0% 0%','Suspended polling');
+  focusEvent(true);await settle();
+  check(polls>idle&&output()==='10% 0% 50% 28%','Resume input');
+  await choose(curve,'fine');
+  check(output()==='10% 0% 50% 19%','Fine response '+output());
+  await choose(curve,'linear');
+  check(output()==='10% 0% 50% 40%','Linear response '+output());
+  await choose(zone,'8%');
+  check(output()==='10% 2% 50% 46%','Changed dead zone '+output());
+  pad.axes.fill(0);
+  for(let i=0;i<16;i++) {
+    hold(i,1);await settle();
+    check(action()!=='At rest','Button '+i);
+    if(i<4) check(all('.pad-faces b')[i].classList.contains('lit'),'Face '+i);
+    hold(i,0);await settle();check(action()==='At rest','Released '+i);
+  }
+  for(const [level,down] of [[.28,false],[.31,true],[.22,true],[.15,false]]) {
+    hold(7,level);await settle();
+    check(q('.pad-triggers span:last-child').classList.contains('lit')===down,'Trigger '+level);
+  }
+  hold(7,0);pad.axes=[.06,.08,0,0];drift.click();
+  await until(()=>!drift.disabled,'Rest check');
+  check(advice().includes('10%')&&zone.value==='12%','Recommendation '+advice());
+  pad.axes[2]=.7;hold(2,1);hold(7,.78);await settle();
+  const sizes=['320x600','360x780','390x844','428x926','590x360','640x360','720x405','844x390','800x450','960x540','768x1024','980x700','1280x720','1440x900'];
+  let targets=0;
+  for(const dim of sizes) {
+    const [w,h]=dim.split('x');stage.width=w;stage.height=h;
+    panel.scrollTop=0;await settle();
+    check(doc().documentElement.scrollWidth<=+w+1&&panel.scrollWidth<=panel.clientWidth+1,'Side scroll at '+dim);
+    if(+w>=590&&+h<=790) {
+      const shell=panel.getBoundingClientRect();
+      for(const el of [zone,curve,drift,left,right]) {
+        const b=el.getBoundingClientRect();
+        check(b.top>=shell.top&&b.bottom<=shell.bottom,'Scroll needed to adjust sticks at '+dim);
+      }
+    }
+    for(const el of [zone,curve,drift,q('#controller .close'),q('#controller a')]) {
+      el.scrollIntoView({block:'center',behavior:'instant'});await settle();
+      const box=el.getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2;
+      check(el.contains(doc().elementFromPoint(x,y)),'Hidden control '+(el.id||el.tagName)+' '+dim);
+      targets++;
+    }
+  }
+  console.log('SUNTEST CHECKPOINT preview | '+sizes.length+' sizes, '+targets+' targets, keyboard, multi-touch, 16 buttons, 3 curves');
+  drift.click();await settle();
+  const beforeDisconnect=polls;pads=[];await settle();
+  check(polls>beforeDisconnect,'Lost polling '+[status(),doc().hasFocus(),panel.open]);
+  check(drift.disabled&&!left.disabled&&action()==='At rest'&&output()==='0% 0% 0% 0%','Disconnect '+[drift.disabled,left.disabled,action(),output(),status()]);
+  await close();
+  const blockedAt=polls;
+  install(()=>{polls++;throw new DOMException('Denied by browser','SecurityError');});
+  await open();
+  check(status().includes('unavailable')&&polls===blockedAt+1&&!left.disabled,'Access denied '+status()+' '+(polls-blockedAt));
+  await close();
+  install(available);
+  pads=[null,pad];pad.axes=[.06,.08,0,0];
+  await open();
+  const pending=polls;
+  panel.close();start.click();await settle();
+  await until(()=>panel.open&&polls>pending&&status().includes('connected'),'Rapid reopen');
+  check(!drift.disabled&&left.disabled,'Controls lost after reopening');
+  await close();
+  const setup=q('#install');
+  const link=q('#install .open-phone'),image=q('#install img');
+  await image.decode();
+  check(image.naturalWidth===360&&image.naturalHeight===360&&link.href.endsWith('/sunskim/play/'),'Phone setup assets');
+  check(!setup.open,'Installation details opened automatically');
+  for(const source of ['#platform-ios','#offline-guide']) {
+    q(source+' a[href="#install"]').click();
+    await settle();
+    check(setup.open&&win().location.hash==='#install','Setup link from '+source);
+    setup.querySelector('summary').click();
+  }
+  win().location.hash='download';
+  await settle();
+  win().location.hash='install';
+  await until(()=>setup.open,'Install fragment');
+  for(const dim of sizes) {
+    const [w,h]=dim.split('x');stage.width=w;stage.height=h;await settle();
+    const qr=image.getBoundingClientRect();
+    check(doc().documentElement.scrollWidth<=+w+1&&setup.scrollWidth<=setup.clientWidth+1,'Setup width at '+dim);
+    check(+w>740?qr.width===180&&qr.height===180:!qr.width,'Phone code size at '+dim);
+    link.scrollIntoView({block:'center',behavior:'instant'});await settle();
+    const box=link.getClientRects()[0];
+    check(box&&link.contains(doc().elementFromPoint(box.left+box.width/2,box.top+box.height/2)),'Open SUNSKIM '+dim);
+  }
+  console.log('SUNTEST CHECKPOINT phone | 14 sizes, setup links, QR layout, play link');
+  console.log('SUNTEST PASS controller preview | 10% radial offset, 12% suggested, no reads outside dialog');
+}
+checkSite().catch(e=>console.log('SUNTEST FAIL '+e.message));
+</script>

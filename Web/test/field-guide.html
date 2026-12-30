@@ -116,6 +116,47 @@ async function visitMap(edition,widths) {
   }
   console.log('SUNTEST '+edition+' survey | '+seen.size+' sites, '+contacts+' tap points, six grids and arrow navigation');
 }
+async function testSchedule(widths) {
+  const plan=el('plan'),start=el('plan-origin');
+  const buttons=all('#plan-time button');
+  check(!plan.open&&start.value==='46'&&start.options.length===73,'Preview grade in plan');
+  plan.querySelector('summary').click();
+  check(plan.open,'Plan did not open');
+  let hits=0;
+  for(const w of widths) {
+    frame.style.width=w+'px';
+    await new Promise(r=>win().requestAnimationFrame(()=>win().requestAnimationFrame(r)));
+    set('plan-origin',0,'change');
+    for(const b of buttons) {
+      b.click();
+      check(b.getAttribute('aria-pressed')==='true'&&all('#plan-time [aria-pressed=true]').length===1,'Duration');
+      const stops=all('#plan-stops button');
+      check(stops.length===({10:1,20:2,30:3,60:6})[b.value],'First shift '+b.value+' counts '+stops.length);
+      check(stops[0].textContent.includes('Split broom')&&stops[0].textContent.includes('9 min'),'First broom');
+      fit('plan '+w+'/'+b.value);
+    }
+    for(const control of [start,...buttons,el('plan-file'),...all('#plan-stops button')]) {
+      control.scrollIntoView({block:'center',behavior:'instant'});
+      const r=control.getBoundingClientRect();
+      check(r.width>=44&&r.height>=44&&control.contains(doc().elementFromPoint(r.x+r.width/2,r.y+r.height/2)),
+        'Plan hit target '+(control.id||control.textContent)+' '+w);
+      hits++;
+    }
+    set('plan-origin',71,'change');
+    check(el('grade').value==='71','Selected grade did not reach workshop');
+    check(all('#plan-stops li').length===2&&q('#plan-stops div').textContent.includes('97%'),'Remote goal');
+    fit('remote '+w);
+    set('plan-origin',72,'change');
+    check(!q('#plan-stops li')&&el('plan-time').hidden&&!el('plan-survey').hidden,'Postgame');
+    fit('plan end '+w);
+  }
+  set('plan-origin',0,'change');
+  buttons[2].click();
+  check(el('plan-result').textContent.includes('205,839')&&el('plan-result').textContent.includes('96 new'),'30 min');
+  q('[data-stop="3"]').click();
+  check(el('name').textContent==='Relay station'&&start.value==='0'&&doc().activeElement===el('grade'),'Plan link');
+  console.log('SUNTEST plan | '+widths.length+' widths, '+hits+' tap points, 4 durations, remote and finale');
+}
 async function run(){
   await until(()=>q('#interactive')&&!el('interactive').hidden,'guide init');
   await doc().fonts.ready;
@@ -130,6 +171,8 @@ async function run(){
       fit('save '+width);
     }
   };
+  await testSchedule(widths);
+  el('plan').open=false;
   const names=new Set();
   for(const width of widths) {
     frame.style.width=width+'px';
@@ -179,6 +222,17 @@ async function run(){
   const late=await (await fetch('/late')).blob();
   const native=await (await fetch('/early')).blob();
   check(!el('map-open').hidden,'Missing save picker on survey');
+  el('plan').open=true;
+  await load(late,'sunskim','plan-file');
+  check(el('plan-origin').value==='save'&&el('plan-origin').options.length===74&&
+    el('pace-source').textContent.includes('12 simulated')&&doc().activeElement===el('plan-origin')&&
+    q('#plan-stops button').dataset.stop==='61','Plan from save');
+  checkViews();
+  const schedule=el('plan-stops').textContent;
+  await load(late.slice(0,96),'sunskim','plan-file');
+  check(el('plan-stops').textContent===schedule&&doc().activeElement===el('open'),'Corrupt plan import');
+  el('clear').click();
+  el('plan').open=false;
   await load(late,'sunskim','map-open');
   check(el('map-open').hidden&&doc().activeElement===el('sector'),'Survey reader focus');
   check(el('edition').textContent.includes('Browser')&&el('current').textContent.includes('60'),'Portable preview '+el('feedback').textContent);
@@ -195,6 +249,14 @@ async function run(){
   await load(native,'sun');
   check(el('edition').textContent.includes('Windows Unreal')&&el('figures').textContent!==previous,'Unreal preview '+el('feedback').textContent);
   check(el('tracks').textContent.includes('half the span'),'Unreal brush dimensions');
+  check(el('plan-origin').value==='save'&&el('plan-summary').textContent.includes('Your save'),'Unreal plan');
+  if(el('current').textContent.includes('Grade 72')) {
+    check(el('plan-time').hidden&&!q('#plan-stops li'),'Completed plan');
+    const cores=Number(all('#figures dd')[1].textContent.split('/')[0]);
+    check(el('plan-result').textContent.includes('sun core')===(cores<72),'Incorrect postgame goals');
+  }
+  else check(el('pace-source').textContent.includes('3 simulated Unreal'),'Unreal timing');
+  console.log('SUNTEST shift save | Unreal grade '+el('grade').value);
   await visitMap('Unreal',widths);
   checkViews();
   const msg=el('current').textContent;
@@ -220,11 +282,15 @@ async function run(){
   checkViews();
   set('funding',0,'change');
   check(el('estimate').textContent===beforeCost,'Original quote changed');
+  el('plan').open=true;
   const gate=await shipment('/gate');
+  check(all('#plan-stops li').length===2&&q('#plan-stops div').textContent.includes('<1 min'),'Partial grade 71');
   check(el('destination').textContent===digits(Math.ceil(gate.total*97/100)-gate.cleaned)+' dust to Remote shipping'
         &&el('funding').options.length===2,'Premature remote choice');
   checkViews();
   const finale=await shipment('/array');
+  check(all('#plan-stops li').length===1&&q('#plan-stops button').dataset.stop==='72'&&
+    el('plan-result').textContent.includes('1,858'),'Partial grade 72');
   check(el('destination').textContent===digits(Math.round(finale.total*.99)-finale.cleaned)+' dust to Orbital array'
         &&el('funding').options.length===3,'Late delivery options');
   set('funding',2,'change');
@@ -237,6 +303,8 @@ async function run(){
   check(el('accounts').hidden&&!el('funding').options.length&&!el('settlement').textContent,'Old budget remained');
   check(!el('map-open').hidden&&el('chart').hidden&&el('see-map').hidden&&!q('#chart canvas').width&&!q('.areas button')&&
         !el('selected-site').textContent.trim(),'Clearing survey');
+  check(el('plan-origin').value==='46'&&el('plan-origin').options.length===73&&
+    !el('plan').textContent.includes('Your save')&&q('#plan-stops button').dataset.stop==='47','Clearing schedule');
   check(!win().localStorage.length&&!(await win().indexedDB.databases()).length,'Local save database was touched');
   console.log('SUNTEST PASS field guide, both save formats, invalid files, layout, search, tuning, clear');
 }

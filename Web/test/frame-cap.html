@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>SUNSKIM frame limit check</title>
+<style>html,body,iframe{width:100%;height:100%;border:0;margin:0;display:block}</style>
+<iframe id="player" src="/sunskim/play/"></iframe>
+<script>
+'use strict';
+// Observe the unchanged public game. The counter changes once per draw while
+// the broom is over new dust. No hooks inside the renderer or application.
+const frame=document.getElementById('player');
+const win=()=>frame.contentWindow,doc=()=>frame.contentDocument;
+const q=selector=>doc().querySelector(selector);
+const tick=()=>new Promise(resolve=>win().requestAnimationFrame(resolve));
+const check=(test,reason)=>{if(!test) throw Error(reason);};
+function key(code,type) {
+  (doc().activeElement||doc().body).dispatchEvent(new (win().KeyboardEvent)(type,{bubbles:true,cancelable:true,code}));
+}
+function click(id) {
+  const b=q((doc().body.dataset.screen==='title'?'#title':'#panel')+' [data-act="'+id+'"]');
+  check(b&&!b.disabled&&b.getClientRects().length,'No '+id);
+  b.click();
+}
+async function run() {
+  const stop=performance.now()+65000;
+  while(!q('.start')||q('.start').disabled||!win().navigator.serviceWorker.controller) {
+    if(performance.now()>stop) throw Error('Loading');
+    await new Promise(r=>setTimeout(r,75));
+  }
+  const canvas=q('#world'),gl=canvas.getContext('webgl2');
+  const ext=gl.getExtension('WEBGL_debug_renderer_info');
+  const renderer=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2';
+  check(!win().__testedShift,'Unexpected test hooks');
+  const load=()=>parseInt(q('#load').textContent.replaceAll(',',''));
+  const phases=[];
+  for(const limit of [30,60,90,120,0]) {
+    const first=!phases.length;
+    if(!first) {key('KeyP','keydown');key('KeyP','keyup');}
+    click('settings');
+    if(first) click('pref:fps');
+    click('pref:frameCap');
+    const chosen=q('#panel [data-act="pref:frameCap"] b').textContent;
+    check(chosen===String(limit||'Display'),'Wrong limit '+chosen);
+    key('Escape','keydown');key('Escape','keyup');
+    click(first?'begin':'resume');
+    key('KeyW','keydown');key('KeyZ','keydown');
+    const start=await tick(),duration=limit===30?12000:6500;
+    const begin=load(),width=canvas.width;
+    let previous=start,draw=start,lastCargo=begin;
+    const updates=[],callbacks=[],meter=[];
+    for(;;) {
+      const now=await tick(),cargo=load(),elapsed=now-start;
+      if(elapsed>1800) {
+        callbacks.push(Math.round((now-previous)*1000));
+        if(cargo>lastCargo) {
+          updates.push(Math.round((now-draw)*1000));
+          meter.push(parseFloat(q('#fps').textContent));
+        }
+      }
+      if(cargo>lastCargo) draw=now;
+      previous=now;lastCargo=cargo;
+      if(elapsed>=duration) break;
+    }
+    key('KeyW','keyup');key('KeyZ','keyup');
+    check(!gl.isContextLost()&&lastCargo>begin&&!q('#cargo').classList.contains('full'),'Interrupted pass');
+    const phase={limit,width,endWidth:canvas.width,cargo:lastCargo-begin,callbacks,updates,meter};
+    phases.push(phase);
+    const hz=values=>Math.round(1e8*values.length/values.reduce((a,b)=>a+b))/100;
+    console.log('SUNTEST '+chosen+' cap | callbacks '+hz(callbacks)+' cargo '+hz(updates)+
+      ' meter '+meter.slice().sort((a,b)=>a-b)[meter.length>>1]+' width '+width+' to '+canvas.width);
+  }
+  const res=await fetch('/samples',{method:'POST',body:JSON.stringify({
+    controls:'caps',renderer,width:canvas.clientWidth,height:canvas.clientHeight,phases
+  })});
+  check(res.ok,'No report');
+  console.log('SUNTEST PASS cap measurements');
+}
+run().catch(e=>console.log('SUNTEST FAIL '+e.message));
+</script>

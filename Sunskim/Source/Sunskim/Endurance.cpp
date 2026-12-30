@@ -20,6 +20,9 @@ struct FShiftRun
     const FString Slot=TEXT("SunskimTest_")+FGuid::NewGuid().ToString(EGuidFormats::Digits);
     const bool Smoke=FParse::Param(FCommandLine::Get(),TEXT("LongSmoke"));
     const bool UsePlans=FParse::Param(FCommandLine::Get(),TEXT("PlanShift"));
+    const bool Replay=Smoke&&FParse::Param(FCommandLine::Get(),TEXT("RetryHandoff"));
+    double InitialTime=0;
+    int InitialDust=0,InitialSent=0,InitialLoad=0;
     int Plans=0,PlanGrade=INDEX_NONE,PlanMask=0;
     double Opened=0;
     double Start=0,LastProgress=0,LastTurn=-2,LastGrade=0,LastWrite=-1,NextSample=5,Photo=0,Ending=0;
@@ -27,6 +30,8 @@ struct FShiftRun
     int ToolMask=0,RigMask=0;
     double LastTry=-1,Blocked=0;
     bool Finished=false;
+    bool AwaitingSale=false;
+    int PartialSales=0;
 
     void Check(ASunPlayer& C,bool Pass,const TCHAR* What)
     {
@@ -64,8 +69,15 @@ struct FShiftRun
         const auto& O=*C.Orb;
         const auto& G=O.Gear;
         const double Wall=FPlatformTime::Seconds()-Start;
-        Check(C,Wall+.25>=O.Elapsed,TEXT("simulation ahead of real time"));
+        Check(C,Wall+.25>=O.Elapsed-InitialTime,TEXT("simulation ahead of real time"));
         Check(C,Writes>0&&Reads>0&&G.Trips>0&&G.Purchased()>0,TEXT("no deliveries or saves"));
+        if(Smoke) Check(C,PartialSales>0,TEXT("partial tank shuttle handoff"));
+        if(Replay)
+        {
+            Check(C,G.Shipped>=InitialSent+InitialLoad&&O.Cleaned()>InitialDust,TEXT("recovered delivery and resumed sweeping"));
+            UE_LOG(LogTemp,Display,TEXT("SUNTEST RECOVERY prior=%d cargo=%d priorSent=%d collected=%d sent=%d"),
+                InitialDust,InitialLoad,InitialSent,O.Cleaned()-InitialDust,G.Shipped-InitialSent);
+        }
         if(UsePlans) Check(C,Plans>0&&(Smoke||(PlanMask==15&&G.bAuto)),TEXT("workshop plan coverage"));
         if(!Smoke)
         {
@@ -76,7 +88,7 @@ struct FShiftRun
             Check(C,C.bWon&&C.Screen==EScreen::Victory,TEXT("victory screen"));
         }
         UE_LOG(LogTemp,Display,TEXT("SUNTEST END failures=%d endurance=%s frames=%d elapsed=%.3f wall=%.3f active=%.3f cleaned=%d total=%d grades=%d cadence=%d ranks=%d trips=%d local=%d belt=%d remote=%d lines=%d relays=%d saves=%d reopens=%d tools=%d rigs=%d shipped=%d carried=%d transit=%d polished=%d"),
-            C.CheckFailures,Smoke?TEXT("smoke"):TEXT("complete"),Frames,O.Elapsed,Wall,O.ActiveSeconds,O.Cleaned(),O.Total,Grade,OnTime,G.Purchased(),
+            C.CheckFailures,Replay?TEXT("recovery"):Smoke?TEXT("smoke"):TEXT("complete"),Frames,O.Elapsed,Wall,O.ActiveSeconds,O.Cleaned(),O.Total,Grade,OnTime,G.Purchased(),
             G.Trips,Local,Belt,Remote,O.Lines.Num(),O.Depots.Num()-Sectors,Writes,Reads,ToolMask,RigMask,G.Shipped,C.Pilot.Load,O.InTransit(),O.Polished);
         FPlatformMisc::RequestExit(false);
     }
@@ -98,10 +110,23 @@ struct FShiftRun
             // are independent, shorter tests in Stress.cpp.
             GEngine->SetMaxFPS(16.f);
             Start=FPlatformTime::Seconds();
+            if(Replay)
+            {
+                // Read only a copy in the disposable test folder. All new
+                // saves still use the unique slot generated for this run.
+                Check(C,!UsePlans&&O.Load(P,TEXT("SunskimTest_Handoff"))&&!P.Returning()&&!O.CanSell(P)&&
+                    P.Load>=2500&&P.Load<G.Capacity(P.Vehicle)&&!O.RemoteReady()&&!O.InTransit()&&
+                    G.Purchased()>0,TEXT("expected a partial tank away from a relay"));
+                if(C.CheckFailures) {End(C);return;}
+                InitialTime=LastGrade=LastProgress=O.Elapsed;
+                InitialDust=Previous=O.Cleaned();
+                InitialLoad=P.Load;InitialSent=G.Shipped;Grade=G.Grade;
+                NextSample+=InitialTime;
+            }
             C.StartShift();
-            if(!UsePlans) C.Interaction(EOrder::AutoTune);
+            if(!UsePlans&&!Replay) C.Interaction(EOrder::AutoTune);
             UE_LOG(LogTemp,Display,TEXT("SUNTEST LIVE start total=%d cap=16 smoke=%d"),O.Total,int(Smoke));
-            Photo=6.;
+            Photo=InitialTime+6.;
             return;
         }
         ++Frames;
@@ -145,7 +170,7 @@ struct FShiftRun
             for(int I=1;I<ToolCount;++I) if(Campaign::ToolGrade[I]==Grade) C.Interaction(EOrder::SelectTool,I);
             for(int I=1;I<=VehicleCount;++I) if(Campaign::VehicleGrade[I]==Grade) C.Interaction(EOrder::Ride,I);
         }
-        if(!O.Remaining||(Smoke&&T>70&&G.Trips>0))
+        if(!O.Remaining||(Smoke&&T-InitialTime>70&&G.Trips>0))
         {
             K.Release();
             if(!O.Remaining&&!C.bWon) return;
@@ -195,7 +220,7 @@ struct FShiftRun
         if(P.Lift<400&&O.NearestRelic(P.Up,P.Vehicle?450.:320.)>=0) C.Interaction(EOrder::Use);
         // Load a physical conveyor when a legal route is nearby. Use the
         // shuttle otherwise, and try field stations as new kits unlock.
-        if(T-LastTry>.65&&P.Load>=FMath::Min(1600,G.Capacity(P.Vehicle)/2)&&O.Kits(true)>0&&!O.RemoteReady())
+        if(!AwaitingSale&&(!Smoke||Local)&&T-LastTry>.65&&P.Load>=FMath::Min(1600,G.Capacity(P.Vehicle)/2)&&O.Kits(true)>0&&!O.RemoteReady())
         {
             LastTry=T;
             FBelt Plan;
@@ -209,7 +234,10 @@ struct FShiftRun
             }
         }
         const double Idle=T-LastProgress;
-        if(P.Load>=G.Capacity(P.Vehicle)||Idle>3.||(!Remote&&P.Load&&O.RemoteReady()))
+        // The flight resets the idle timer. Keep the delivery intent until
+        // the pilot actually unloads, even if the tank was only partly full.
+        const bool TestHandoff=Smoke&&!Local&&P.Load>=2500&&!O.CanSell(P);
+        if(AwaitingSale||TestHandoff||P.Load>=G.Capacity(P.Vehicle)||Idle>3.||(!Remote&&P.Load&&O.RemoteReady()))
         {
             K.Release();
             if(P.Load)
@@ -217,21 +245,35 @@ struct FShiftRun
                 if(O.RemoteReady()&&!O.CanSell(P))
                 {
                     C.Interaction(EOrder::Remote);
-                    if(!P.Load) ++Remote;
+                    if(!P.Load) {++Remote;AwaitingSale=false;}
                 }
                 else
                 {
                     FVector N;
                     if(!O.CanSell(P)&&O.Kits(false)>0&&O.CanDeploy(P,N)) C.Interaction(EOrder::Build,1);
-                    if(!O.CanSell(P)) {C.Interaction(EOrder::Home);return;}
+                    if(!O.CanSell(P))
+                    {
+                        C.Interaction(EOrder::Home);
+                        AwaitingSale=P.Returning();
+                        return;
+                    }
+                    const int Cargo=P.Load;
                     C.Interaction(EOrder::Use);
                     if(P.Load) return;
+                    if(AwaitingSale&&Cargo<G.Capacity(P.Vehicle))
+                    {
+                        ++PartialSales;
+                        UE_LOG(LogTemp,Display,TEXT("SUNTEST HANDOFF grade=%d load=%d capacity=%d trip=%d"),
+                            G.Grade,Cargo,G.Capacity(P.Vehicle),G.Trips);
+                    }
+                    AwaitingSale=false;
                     ++Local;
                     if(P.bCanResume&&Idle<1.2&&Local%3) {C.Interaction(EOrder::Home);return;}
                 }
             }
             if(!P.Load)
             {
+                AwaitingSale=false;
                 int Next=0;
                 for(int I=1;I<SiteCount;++I) if(O.SiteProgress(I)<O.SiteProgress(Next)) Next=I;
                 C.Interaction(EOrder::Travel,Next);

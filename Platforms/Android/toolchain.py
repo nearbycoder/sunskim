@@ -111,8 +111,10 @@ class Toolchain:
         test_cp = os.pathsep.join((self.host_cp, str(CACHE / "android-all.jar")))
         self.javac("-classpath", test_cp, "-d", self.work / "host", HERE / "build/ReleaseTool.java",
                    HERE / "tests/WebPolicyTest.java", HERE / "src/WebPolicy.java",
-                   HERE / "tests/CampaignTest.java", HERE / "src/Campaign.java")
+                   HERE / "tests/CampaignTest.java", HERE / "src/Campaign.java",
+                   HERE / "tests/PadMotionTest.java", HERE / "src/PadMotion.java")
         self.java(test_cp, "com.nearbycoder.sunskim.CampaignTest")
+        self.java(test_cp, "com.nearbycoder.sunskim.PadMotionTest")
 
     def compile_app(self):
         work = self.work

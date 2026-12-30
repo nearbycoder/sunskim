@@ -3,7 +3,8 @@ import { digits, milestones } from './shift.js';
 import {reward} from './panels.js';
 import {nextGoal,firstRank} from './progress.js';
 import {Radar} from './radar.js';
-import { $, $$, key, pct } from './menus.js';
+import {FrameMeter} from './display.js';
+import { $, $$, key, pct, rankCount } from './menus.js';
 
 const text=(el,v)=>{if (el.textContent!==v) el.textContent=v;};
 const html=(el,v)=>{if (el._html!==v) {el.innerHTML=v;el._html=v;}};
@@ -21,9 +22,9 @@ export class HUD {
     this.buttons=Object.fromEntries($$('[data-press]').map(b=>[b.dataset.press,b]));
     this.radar=new Radar(this.nodes.radar);
     this.zone='';
-    this.lastGrade=-1;
+    this.cargoState={};
     this.unlockTime=0;
-    this.avg=0;
+    this.meter=new FrameMeter();
     this.occlusion=[];
     // The HUD changes with orientation, notches, input method and text metrics.
     // Cache panel bounds when they resize instead of forcing layout per marker.
@@ -62,12 +63,13 @@ export class HUD {
     if(s.done) return s.coreCount<72?p.scan+'  ·  Track the remaining sun cores':'Vesper restored';
     if(s.lift>s.ceiling) return 'Fly lower to collect dust';
     if(!s.trips&&!s.load) {
+      if(s.freight) return 'First load on the belt  ·  Paid on arrival';
       if(this.deviceName==='touch') return input.auto?'Drag the pad to sweep rose dust':'Tap the brush, then drag the pad to move';
       if(this.deviceName==='pad') return 'Move with the left stick and hold RT to sweep';
       return 'Move with WASD and hold left click to sweep';
     }
     if(!s.purchased) {
-      if(s.available>0&&s.credits>=s.price) return p.shop+'  ·  Fit your first tuning ranks';
+      if(s.available>0&&s.credits>=s.price) return p.shop+'  ·  Choose your first upgrade';
       if(s.grade===0&&!s.available&&s.load&&(!s.working||s.elapsed-s.lastGain<1.85))
         return digits(firstRank(s))+' dust to your first rank';
     }
@@ -84,6 +86,25 @@ export class HUD {
       return p.build+'  ·  Build your first conveyor';
     if(s.surface.percent>94) return p.scan+'  ·  Track the last patches';
     return '';
+  }
+  cargo(s) {
+    const previous=this.cargoState,node=this.nodes;
+    const {load,cap,freight,available,purchased,autoFit,remoteReady,done}=s;
+    // A crewmate can earn a rank or unlock shipping without changing this
+    // pilot's tank. A control switch must also refresh the remote shortcut.
+    if(previous.load===load&&previous.cap===cap&&previous.freight===freight&&
+       previous.available===available&&previous.purchased===purchased&&previous.autoFit===autoFit&&
+       previous.remoteReady===remoteReady&&previous.done===done&&previous.device===this.deviceName) return;
+    previous.load=load;previous.cap=cap;previous.freight=freight;
+    previous.available=available;previous.purchased=purchased;previous.autoFit=autoFit;
+    previous.remoteReady=remoteReady;previous.done=done;previous.device=this.deviceName;
+    text(node.load,digits(load)+' / '+digits(cap));
+    width(node.fill,load/cap);
+    node.cargo.classList.toggle('full',s.full);
+    this.action('remote','Remote +'+digits(s.remoteValue));
+    text(node['tank-hint'],done?'100% restored':s.full?'Cargo full':freight?digits(freight)+' dust in transit':
+      autoFit?'Auto-fit  ·  '+rankCount(purchased):available?rankCount(available)+' ready  ·  '+digits(s.price)+' cr':
+      remoteReady?'Remote shipping pays 80%':'Sweep to earn tuning ranks');
   }
   unlock(grade) {
     if(grade>=72) return;
@@ -147,10 +168,10 @@ export class HUD {
     this.unlockTime-=dt;
     node.milestone.hidden=this.unlockTime<=0;
     node.fps.hidden=!stage.prefs.fps;
-    if(frameTime>0&&stage.prefs.fps) {
-      this.avg=this.avg?this.avg+(frameTime-this.avg)*Math.min(1,3*frameTime):frameTime;
-      const fps=Math.min(360,1/this.avg);
-      text(node.fps,(fps<10?fps.toFixed(1):Math.round(fps))+' fps');
+    if(!frameTime) this.meter.reset();
+    if(stage.prefs.fps) {
+      const fps=frameTime>0?this.meter.advance(frameTime):0;
+      text(node.fps,(fps===0?'…':fps<10?fps.toFixed(1):Math.round(fps))+' fps');
     }
     if (s.credits!==this.money) {
       this.money=s.credits;
@@ -162,17 +183,7 @@ export class HUD {
       text(node.tool,s.label);
       node['active-icon'].src='./assets/'+(s.vehicle?s.hover?'hover':'ride':'brush')+'.png';
     }
-    if (this.lastLoad!==s.load || this.lastCap!==s.cap || this.lastCredits!==s.credits || this.lastDone!==s.done || this.lastGrade!==s.grade || this.loadedFreight!==s.freight) {
-      this.lastGrade=s.grade;this.loadedFreight=s.freight;
-      this.lastLoad=s.load;this.lastCap=s.cap;this.lastCredits=s.credits;this.lastDone=s.done;
-      text(node.load,digits(s.load)+' / '+digits(s.cap));
-      width(node.fill,s.load/s.cap);
-      node.cargo.classList.toggle('full',s.full);
-      this.action('remote','Remote +'+digits(s.remoteValue));
-      text(node['tank-hint'],s.done?'100% restored':s.full?'Cargo full':s.freight?digits(s.freight)+' dust in transit':
-        s.autoFit?'Auto tuning  ·  '+digits(s.purchased)+' ranks':s.available?digits(s.available)+' ranks ready  ·  '+digits(s.price)+' cr':
-        s.remoteReady?'Remote shipping pays 80%':'Sweep to earn tuning ranks');
-    }
+    this.cargo(s);
     node.toggle.hidden=!input.auto;
     node.jet.hidden=s.jet>.992&&!s.flying;
     if (!node.jet.hidden) width(node.jet.querySelector('i'),s.jet);

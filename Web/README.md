@@ -14,11 +14,17 @@ Scan with F or open the map with M. Empty your tank before travelling. Mark a su
 
 On a standard Xbox controller, move with the left stick, aim with the right and hold RT or tap LT to sweep. B calls the shuttle, X ships the load and Y opens the workshop. On touch, tap the brush, move with the pad and swipe the other side to look. See **How to play** for device-specific controls.
 
+### Try the stick settings
+
+Open [Controls](https://nearbycoder.github.io/sunskim/#controls) and choose **Test your controller**. Press a pad button to connect. The white ring shows the input and the mint dot shows the response. Try Soft, Fine and Linear while turning the right stick. **Check drift** records the largest movement during a three-second rest. Apply the suggested dead zone in the game’s **Settings**. The page stops reading the pad on blur or close. The test also supports a drag on each dial and keyboard arrows.
+
+With no gamepad, the brush toggles continuous sweeping on touch. Flip the move pad to the right in **Settings** if you prefer to aim with your left thumb. **Pad position** keeps it fixed or lets it follow your first touch.
+
 ## Saves and offline play
 
-- On the website, wait for **Offline ready** on the title screen. The service worker verifies the game, fonts, images, meshes and audio before promoting the cache. Open the installed icon once while online. iPhone and iPad users can install from Safari with Share → Add to Home Screen. Site storage may be evicted.
+- See [phone setup](https://nearbycoder.github.io/sunskim/#install) for the game link, QR code and install steps. On the website, wait for **Offline ready** on the title screen. The service worker verifies the game, fonts, images, meshes and audio before promoting the cache. Open the installed icon once while online. iPhone and iPad users can install from Safari with Share → Add to Home Screen. Site storage may be evicted.
 - The game autosaves roughly every 12 seconds of play and on important events. The save journal stores 330 compressed bands and a manifest. Changed bands can be written individually. The IndexedDB and local storage paths retain a previous generation for recovery. The old demo's slot stays separate.
-- To switch devices, choose **Campaign saves → Export campaign**. Import the `.sunskim` file in a browser or portable edition. The game checks the file size, terrain, equipment, freight, crew and credit totals before replacing the current campaign. Keep a separate backup. Personal settings and best lap times are local.
+- To switch devices, choose **Campaign saves → Export campaign**. Import the `.sunskim` file in a browser or portable edition. The game checks the file size, terrain, equipment, freight, crew and credit totals before replacing the current campaign. Wait for **Campaign imported** before closing the game. Starting over also waits for storage before showing **New shift started**. If storage is unavailable, keep a separate export. Personal settings and best lap times are local.
 - The browser version and portable apps can exchange campaign files. The Windows Unreal build uses a different terrain mask and a separate save format. A backup from one engine cannot be loaded into the other.
 
 ## Browser co-op
@@ -43,7 +49,7 @@ bun Campaign/paint.mjs --check
 bun Campaign/circuits.mjs --check
 ~~~
 
-The build writes [game.js](../docs/play/game.js), the [service worker](../docs/play/sw.js), the [equipment data](../docs/equipment.js), the optional [3D showroom](../docs/showroom.js) and both [field guide](guide) scripts. It copies the Three.js license and disables fixture controls in the release game. Serve the [docs](../docs) directory from a static HTTPS origin or localhost. Direct file URLs can block asset requests and service workers.
+The build writes [game.js](../docs/play/game.js), the [service worker](../docs/play/sw.js), the [equipment data](../docs/equipment.js), the optional [3D showroom](../docs/showroom.js), the [controller check](controller.js) and both [field guide](guide) scripts. It copies the Three.js license and disables fixture controls in the release game. Serve the [docs](../docs) directory from a static HTTPS origin or localhost. Direct file URLs can block asset requests and service workers.
 
 The gameplay driver exercises the actual movement, navigation, cargo and save code. Run this after creating `BuildLogs`. Pass a different seed or replace `mixed` with `boots`, `wheels` or `freight`. Add `--realtime` at the end for a wall-clock run with journal saves.
 
@@ -91,17 +97,17 @@ python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs --con
 python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs --inputs --mouse --transfer BuildLogs/FleetTest.sunskim
 ~~~
 
-For the [three-engine comparison](../QA/Evidence/BrowserOffline.csv), save each command's output as `BuildLogs/V210<engine><case>.run.txt`. Use `Chrome`, `Gecko` and `Gtk` for the engines. Use the corresponding options below. The controller run uses the default 800 × 450 viewport. The update requires a mirror of the old site and the mouse test uses the grade 60 save.
+For the [three-engine comparison](../QA/Evidence/BrowserOffline211.csv), save each command's output as `BuildLogs/V211Final<engine><case>.run.txt`. Use `Chrome`, `Gecko` and `Gtk` for the engines. Use the corresponding options below. The controller run uses the default 800 × 450 viewport. The update requires a mirror of the old site and the mouse test uses the grade 60 save.
 
 | Case | Options |
 | --- | --- |
-| Update | `--transient --inputs --mouse --plans --previous /path/to/2.0.2` |
+| Update | `--transient --inputs --mouse --plans --previous /path/to/2.1.0` |
 | Pad | `--controller` |
-| Late | `--inputs --mouse --transfer BuildLogs/FleetTest.sunskim` |
+| Late | `--replacement --inputs --mouse --transfer BuildLogs/FleetTest.sunskim` |
 
-Run `python QA/Evidence/collect.py --supplement-only --offline-suite V210` to check all nine reports and write the table. This comparison expects the 2.0.2 and 2.1.0 worker identifiers.
+Run `python QA/Evidence/collect.py --supplement-only --offline-suite V211Final --offline-version 2.1.1` to check all nine reports and write the table. This comparison expects the 2.1.0 and 2.1.1 worker identifiers.
 
-With `--plans`, the offline test makes a full first delivery, reloads the save and checks each plan at 11 viewport sizes. It fits Wide passes, then checks the exported balance and ranks. Add `--previous /path/to/older/site` to test a failed download and successful cache migration. The offline test also verifies cancellation and invalid imports. For a device round trip pass `--transfer example.sunskim --returned updated.sunskim` to [offline-play.py](test/offline-play.py). Use a disposable test save on foot, with an empty tank, no active shipments and fresh dust to the right. The harness loads that file, sweeps another strip and writes the return file to a new path.
+With `--plans`, the offline test makes a full first delivery, reloads the save and checks each plan at 11 viewport sizes. It fits Wide passes, then checks the exported balance and ranks. Add `--previous /path/to/older/site` to test a failed download and successful cache migration. The offline test also verifies cancellation and invalid imports. Use `--replacement` to test an immediate reload after starting over and after importing. A second IndexedDB connection holds each write for at least 300 ms while the test tries Back and a second confirmation. It compares every terrain band and the exported balances after the reload. For a device round trip pass `--transfer example.sunskim --returned updated.sunskim` to [offline-play.py](test/offline-play.py). Use a disposable test save on foot, with room for more than 100 dust, no active shipments and fresh dust to the right. The harness loads that file, sweeps another strip and writes the return file to a new path.
 
 For a completed campaign, use the same transfer command with an empty tank and no active shipments. The test reopens the journal offline, verifies the final workshop and core markers at all 72 worksites, travels to another sector and exports the result. See the [Android transfer results](../Platforms/Android/VALIDATION.md). To reproduce the two late checkpoints separately, run `bun Web/test/endgame.mjs Recheck` from the repository root. The pilot writes new files in `BuildLogs/Recheck` and leaves existing saves untouched.
 
@@ -110,9 +116,14 @@ The [radar pilot](test/radar-route.js) steers using the mint ring on the visible
 ~~~sh
 python Web/test/radar.py /path/to/chrome-headless-shell BuildLogs/RadarFirst.json --case first
 python Web/test/radar.py /path/to/chrome-headless-shell BuildLogs/RadarCampaign.json --case campaign
+python Web/test/radar.py /path/to/chrome-headless-shell BuildLogs/ControllerCampaign.json --controller --case campaign
+python Web/test/radar.py /path/to/chrome-headless-shell BuildLogs/TouchHUD.json --touch --case campaign
+python QA/Evidence/collect.py --supplement-only --play-site docs --radar BuildLogs/RadarCampaign.json --controller BuildLogs/ControllerCampaign.json --touch-hud BuildLogs/TouchHUD.json
 ~~~
 
 Run from the repository root. The `first` case checks one relay delivery, three ranks, a map trip and a reload. The `campaign` case runs at normal speed through all 72 blueprints. Allow at least 8 h 24 min for it. The `late`, `remote` and `finale` options accept the same generated saves as the other rendered tests. Use `--docs /path/to/site` to exercise an exact download of the production files.
+
+The [controller-only pilot](test/pad-campaign.js) follows the scanner using the two sticks. It operates menus with D-pad and A, opens the journal through Menu, and checks for Xbox prompts. The [touch-only pilot](test/touch-campaign.js) alternates a floating left pad in portrait with a fixed right pad in landscape. It simulates touch contacts on visible targets and reloads in the other orientation every twelve grades. Both routes place a conveyor before their first full tank. The touch test checks that the rocket stays hidden before 97%. The keyboard and controller pilots try the locked shortcut.
 
 [The rendered campaign test](test/live.py) drives the real game at 960 × 540 with the 30 fps setting. It polls a simulated Xbox controller, uses keyboard events and presses visible menu buttons. The harness reads game state to steer and check outcomes. It never edits the campaign or advances time. Its private test bundle is compiled from the release sources with read access for assertions. Use `--case first` for just the first delivery and workshop visit or `--case campaign` for the full wall-clock run. Both require a fresh report path. The optional `remote` and `finale` cases require the ordinary playthrough checkpoints from `bun Web/test/endgame.mjs`.
 
@@ -135,6 +146,10 @@ The [test contacts](test/touch-pointer.js) begin on visible targets. The harness
 [The IndexedDB endurance test](test/endurance.py) runs the same freight pilot with a real browser database. It reopens the database during conveyor shipments, checks exported saves every six grades and fully reloads the page after completion. Omit `--fast` for a wall-clock run of about 9½ hours. Supply a new filename each time. This fixture exercises the simulation and persistence without rendering frames.
 
 ### Field guide
+
+[Plan a shift](https://nearbycoder.github.io/sunskim/guide/?grade=0#plan) estimates which upgrades you could reach in 10, 20, 30 or 60 minutes. Start at a grade or read a save to count only the remaining part of your current grade. The timeline includes the 97% shipping unlock separately and stops at the orbital sweep.
+
+The compiler reads 12 [browser routes](../QA/Evidence/BrowserGrades.csv) and three [Unreal routes](../QA/Evidence/WorkshopUnrealGrades.csv). Keep those two tables with the source when building the site. The [planner](guide/shift-plan.js) subtracts the starting time from each route, interpolating within a partially cleared grade, then takes the median time to each event. The numbers include time spent delivering and moving in the simulations. They do not predict individual play speed. Changing a time or grade never changes the game.
 
 Open the [guide](https://nearbycoder.github.io/sunskim/guide/) or link directly to a grade, for example [Aurora at grade 60](https://nearbycoder.github.io/sunskim/guide/?grade=60). The planner uses the campaign's tuning rules. Fit evenly follows the game's auto-fit order. The other priorities are suggestions. Previewing a different grade assumes all ranks earned at the start of that grade have been fitted.
 
@@ -169,6 +184,23 @@ xvfb-run -a dbus-run-session -- python3 Web/test/field-guide.py --engine firefox
 xvfb-run -a dbus-run-session -- python3 Web/test/field-guide.py --engine webkitgtk --docs docs --native-run V210MapSurvey
 ~~~
 
+### Controller check, cameras and frame timing
+
+The [controller check](test/controller-check.html) exercises keyboard navigation and all 16 actions under the three control tabs. It supplies a virtual standard pad, dual touch contacts, keyboard arrows and a blocked Gamepad API. It checks input thresholds, rest measurements, disconnects, focus and 14 screen sizes. The same fixture supports the Linux engines above. The optional `--simulate-focus` exercises the focus guard on a private display where a browser prompt prevents the test tab from receiving focus.
+
+~~~sh
+python Web/test/field-guide.py /path/to/chrome-headless-shell --docs docs --controller-check
+python Web/test/loopback.py /path/to/chrome-headless-shell --case camera
+~~~
+
+To check the text over the homepage artwork, install the [art dependencies](../Art/requirements.txt). The [contrast test](test/landing-contrast.py) hides the lettering without changing its layout. It checks each visible text box against the pixels behind it, including the hover color for navigation. Use a new output path.
+
+~~~sh
+python Web/test/landing-contrast.py /path/to/chrome-headless-shell --docs docs --output BuildLogs/LandingContrast.csv
+~~~
+
+The [camera test](test/camera.fixture.js) compares rendered pilot and vehicle pixels with and without nearby scenery. The [terrain check](test/terrain-camera.test.js) runs with the Bun tests and checks the view against ridges at different slopes.
+
 [The frame pacing test](test/frame-pacing.py) takes the minified game and the grade 60 fixture through all 14 tools and vehicles. It records animation callback intervals, collected dust, graphics backend, viewport and buffer size at the end of each pass. The readings exclude startup and file import. They do not measure display latency. Use a new output path under `BuildLogs`. Add `--sample-gpu` to sample overall GPU use with NVIDIA's command-line utility.
 
 ~~~sh
@@ -176,9 +208,10 @@ python Web/test/frame-pacing.py /path/to/chrome-headless-shell --docs docs --out
 python Web/test/frame-pacing.py /path/to/chrome-headless-shell --controls pad --viewport 1920x1080 --output BuildLogs/PadFrames.json
 python Web/test/frame-pacing.py /path/to/chrome-headless-shell --controls touch --viewport 390x844 --output BuildLogs/TouchFrames.json
 python Web/test/frame-pacing.py /path/to/chrome-headless-shell --controls touch --viewport 844x390 --output BuildLogs/WideFrames.json
+python Web/test/frame-pacing.py /path/to/chrome-headless-shell --controls caps --viewport 1280x720 --output BuildLogs/DrawLimits.json
 ~~~
 
-The default is `--controls keys`. The pad test uses ordinary clicks and keys for setup and equipment selection, then steers, jumps and sweeps with a virtual pad during each pass. The touch test attaches the [contact helper](test/touch-pointer.js) only to the temporary game frame. It checks three simultaneous contacts while moving, aiming and jumping. Neither test requires a connected device.
+Use `--controls caps` to exercise all five frame limit options. The fixture compares the frame meter and drawing buffer to changes in the rendered game. The default is `--controls keys`. The pad test uses ordinary clicks and keys for setup and equipment selection, then steers, jumps and sweeps with a virtual pad during each pass. The touch test attaches the [contact helper](test/touch-pointer.js) only to the temporary game frame. It checks three simultaneous contacts while moving, aiming and jumping. Neither test requires a connected device.
 
 ### Assets and downloads
 

@@ -131,7 +131,7 @@ def check_launcher(dex):
 
 def inspect_apk(tools, apk, expected):
     badging = tools.run(tools.aapt, "dump", "badging", apk, capture=True)
-    for value in (f"package: name='{APP}' versionCode='20100' versionName='2.1.0'",
+    for value in (f"package: name='{APP}' versionCode='20101' versionName='2.1.1'",
                   f"launchable-activity: name='{LAUNCHER}'", "application-label:'SUNSKIM'",
                   "minSdkVersion:'26'", "targetSdkVersion:'37'", "uses-gl-es: '0x30000'",
                   "uses-feature: name='android.software.webview'"):
@@ -141,6 +141,9 @@ def inspect_apk(tools, apk, expected):
     for name, value in (("debuggable", "false"), ("allowBackup", "false"), ("usesCleartextTraffic", "false"),
                         ("hardwareAccelerated", "true"), ("exported", "true")):
         require(re.search(rf":{name}\(0x[0-9a-f]+\)={value}\b", tree), f"Unexpected {name}")
+    # Keep the scene, controller and in-flight save writes through display changes.
+    config = re.search(r":configChanges\(0x[0-9a-f]+\)=(0x[0-9a-f]+)\b", tree)
+    require(config and int(config.group(1), 16) == 0x1ff0, "Unexpected display change handling")
     with apk.open("rb") as raw, ZipFile(apk) as package:
         names = set(package.namelist())
         require(len(names) == len(package.infolist()), "Duplicate APK entries")
@@ -167,7 +170,7 @@ def inspect_apk(tools, apk, expected):
                     require(hashlib.file_digest(data, "sha256").hexdigest() == sha256(original),
                             f"Packaged file differs from {original}")
     tools.java(tools.host_cp, APP + ".WebPolicyTest", apk)
-    print(f"Checked {APP} 2.1.0 (20100), {LAUNCHER}, package contents, alignment and no permissions.",
+    print(f"Checked {APP} 2.1.1 (20101), {LAUNCHER}, package contents, alignment and no permissions.",
           flush=True)
 
 

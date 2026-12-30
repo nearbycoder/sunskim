@@ -1,11 +1,11 @@
 import * as T from 'three';
-import { V, R, ground, clamp, height, nearby, ease } from './world.js';
+import {adaptiveScale} from './display.js';
+import { V, R, ground, clamp, height, ease } from './world.js';
 import { meshFactory, skyDome, Moon } from './art.js';
 import { Outpost } from './base.js';
 import { Rig, chassis } from './rig.js';
 import { Arches } from './arches.js';
 import { Effects } from './effects.js';
-import {installationNear,deckHeight} from './freight.js';
 
 export class Stage {
   constructor(canvas,art,prefs) {
@@ -44,7 +44,7 @@ export class Stage {
     this.effects=new Effects(scene);
     this.arches=new Arches(scene);
     this.time=this.frames=this.sample=0;
-    this.arm=4;
+    this.rise=0;
     this.resize();
   }
   async prepareFreight() {
@@ -68,15 +68,18 @@ export class Stage {
     this.size={w,h,ratio};
   }
   benchmark(dt) {
-    if (this.prefs.scale!=='auto' || dt>.18 || dt<=0) return;
+    if (this.cap!==this.prefs.frameCap||this.scale!==this.prefs.scale) {
+      this.frames=this.sample=0;
+      this.cap=this.prefs.frameCap;
+      this.scale=this.prefs.scale;
+    }
+    if (this.scale!=='auto'||dt<=0) return;
     this.frames++;
     this.sample+=dt;
     if (this.sample<2.2) return;
     const fps=this.frames/this.sample;
     const limit=Math.min(devicePixelRatio,this.mobile?1.3:1.55);
-    let next=this.auto;
-    if (fps<44) next=Math.max(.61,this.auto-.14);
-    else if (fps>57) next=Math.min(limit,this.auto+.07);
+    const next=adaptiveScale(this.auto,limit,fps,this.cap);
     if (Math.abs(next-this.auto)>.01) {
       this.auto=next;
       this.resize();
@@ -113,26 +116,21 @@ export class Stage {
       const tilt=clamp((high?1.035:rig?.48:.326)-(s.pitch+.16)*.87,-.16,1.35);
       const shoulder=(!rig&&!high)?.392*(1-.54*portrait):0;
       const toCam=f.clone().multiplyScalar(-Math.cos(tilt)).addScaledVector(n,Math.sin(tilt)).addScaledVector(s.right,shoulder);
-      let arm=reach;
-      // Sweep the boom toward the focus, keeping the eye above the terrain
-      // and in front of solid buildings when the pilot rounds a tight corner.
-      const p=V(), dir=V(), works=installationNear(s,n);
-      for (let j=1;j<=18;j++) {
-        const d=reach*j/18;
-        p.copy(target).addScaledVector(toCam,d);
+      // A ridge partway along the boom needs a larger correction at the
+      // lens. Rise over it and settle gradually, keeping the full distance
+      // behind the cab. Foreground structures use a separate cutaway.
+      let lift=0;
+      const p=V(),dir=V();
+      for(let j=1;j<=18;j++) {
+        const t=j/18;
+        p.copy(target).addScaledVector(toCam,reach*t);
         dir.copy(p).normalize();
-        const alt=p.length()-R-height(dir);
-        const blocked=b=>b.tall>1&&alt<b.tall+.12&&dir.distanceToSquared(b.n)<((b.radius+.24)/R)**2;
-        if (alt<.2||alt<1.45&&alt<deckHeight(s,dir,0)+.12||nearby(dir).some(blocked)||works.some(blocked)) {
-          arm=Math.max(1.1,d-reach/16);
-          break;
-        }
+        lift=Math.max(lift,(R+height(dir)+.32-p.length())/t);
       }
-      this.arm=reset?arm:Math.min(arm,T.MathUtils.lerp(this.arm,arm,ease(10,dt)));
-      eye=target.addScaledVector(toCam,this.arm);
-      const u=eye.clone().normalize();
-      eye.setLength(Math.max(eye.length(),R+height(u)+.22));
-      aim=f.clone().multiplyScalar(Math.cos(tilt-.048)).addScaledVector(n,-Math.sin(tilt-.048)).addScaledVector(s.right,-shoulder*.58);
+      this.rise=reset?lift:Math.max(lift,T.MathUtils.lerp(this.rise,lift,ease(8,dt)));
+      eye=target.addScaledVector(toCam,reach).addScaledVector(n,this.rise);
+      const angle=Math.atan2(Math.sin(tilt)+this.rise/reach,Math.cos(tilt))-.048;
+      aim=f.clone().multiplyScalar(Math.cos(angle)).addScaledVector(n,-Math.sin(angle)).addScaledVector(s.right,-shoulder*.58);
     }
     cam.position.copy(eye);
     cam.up.copy(n);
@@ -154,7 +152,7 @@ export class Stage {
     this.view(s,dt);
     this.ground.update(s.surface,s.up,s.lift,s.vehicle?chassis[s.vehicle].sizeCm[0]*.0074:1.03);
     this.rig.update(s,dt,this.time,this.prefs.motion?1:0);
-    this.base.update(s,this.time,dt);
+    this.base.update(s,this.time,dt,this.camera);
     this.effects.update(s,this.rig.tip,dt,this.time);
     this.arches.update(s,this.prefs.motion?this.time:0);
     for(const [id,p] of s.peers) {

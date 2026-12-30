@@ -34,6 +34,11 @@
     current = null;
     changes.length = 0;
   }
+  // Pad.update uses a different threshold for releasing a held trigger.
+  // Moving through the gap can only replace a sample in the same band.
+  function triggerBand(value) {
+    return value > 290 ? 2 : value > 160 ? 1 : 0;
+  }
   // Preserve the game's responsive :root settings. Override them on body
   // only when Android reserves a strip for mandatory navigation gestures.
   let gesture = [0, 0, 0, 0];
@@ -88,8 +93,8 @@
       // Keep a short tap visible for one game poll even if release followed
       // press between frames. Consecutive stick-only changes may be coalesced.
       const last = changes[changes.length - 1];
-      if (last && last.bits === bits && (last.axes[4] > 290) === (axes[4] > 290)
-            && (last.axes[5] > 290) === (axes[5] > 290)) {
+      if (last && last.bits === bits && triggerBand(last.axes[4]) === triggerBand(axes[4])
+            && triggerBand(last.axes[5]) === triggerBand(axes[5])) {
         changes[changes.length - 1] = next;
       } else {
         if (changes.length >= 12) changes.shift();

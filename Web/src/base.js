@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { PI, clamp, sites, pads, slope, axes, cores, forward } from './world.js';
 import { group, model, socket, tint } from './rig.js';
-import { tower,Yard,sunCore } from './yard.js';
+import { tower,towerFinish,Yard,sunCore } from './yard.js';
+import { CameraCover } from './cover.js';
 import { Outcrops } from './geology.js';
 
 function barrel(r1,r2,h,sides=24) {
@@ -22,6 +23,15 @@ const heights=[0,9.82,11.36,10.80,11.22,10.66];
 export class Outpost {
   constructor(scene,mesh,track,grain) {
     this.track=track;
+    this.cover=new CameraCover(mesh.finish(0));
+    const paint=this.cover.paint;
+    const building=(...args)=>{
+      const part=mesh(...args);
+      part.material=paint;
+      return part;
+    };
+    const towerPaint=this.cover.material(towerFinish);
+    this.hubPaint=this.cover.material(mesh.finish(0));
     this.sites=sites.map(({mesh:key,n,f,scale,z},i)=>{
       const root=group(scene);
       socket(root,n,f,z,slope(n,.72));
@@ -30,16 +40,17 @@ export class Outpost {
       const sector=key==='tower'?observatory(n):-1;
       if(sector>0) {
         const zScale=8.4/heights[sector];
-        const pedestal=mesh('Garden'+sector+'Base',root);
+        const pedestal=building('Garden'+sector+'Base',root);
         pedestal.scale.set(1.1,1.1,zScale);
-        scope=mesh('Garden'+sector+'Head',root);
+        scope=building('Garden'+sector+'Head',root);
         scope.scale.setScalar(zScale);
-      } else if(key==='tower') scope=tower(root,i);
-      else mesh(key,root);
-      return {root,n,scope,sector,angle:0};
+      } else if(key==='tower') scope=tower(root,i,towerPaint);
+      else if(key==='hub') mesh(key,root).material=this.hubPaint;
+      else building(key,root);
+      return {root,n,scope,sector,hub:key==='hub',angle:0};
     });
-    this.yard=new Yard(scene,mesh);
-    this.geology=new Outcrops(scene,grain);
+    this.yard=new Yard(scene,building);
+    this.geology=new Outcrops(scene,grain,this.cover);
     this.cores=cores.map(n=>{
       const root=group(scene);
       socket(root,n,forward(n),0,slope(n,.43));
@@ -48,7 +59,7 @@ export class Outpost {
     });
     this.plinth=group(scene);
     socket(this.plinth,pads[0],axes[0],.21,slope(pads[0],.72));
-    this.courier=mesh('Courier',this.plinth);
+    this.courier=building('Courier',this.plinth);
     this.flame=group(this.courier);
     model(this.flame,barrel(.32,.026,2.7,16),mint,0,0,-1.15);
     model(this.flame,barrel(.39,.1,1.5,16),tint(0xfff9ce,false),0,0,-.54);
@@ -57,12 +68,21 @@ export class Outpost {
     // Three's light list recompiles the visible surface and fleet shaders.
     scene.add(this.launchLight);
   }
-  update(s,t,dt) {
+  update(s,t,dt,camera) {
+    if(camera) this.cover.update(s,camera);
+    this.hubPaint.opacity=1;
     this.yard.update(s,t,dt);
     this.geology.update(s);
     for(const site of this.sites) {
       const {root,n,scope,sector}=site;
       root.visible=n.dot(s.up)>.94;
+      // Only one of the six relay buildings is ever in range. Hide its
+      // interior walls when the third-person lens passes inside.
+      if(camera&&site.hub&&root.visible&&this.cover.radius.value) {
+        const delta=camera.position.clone().sub(root.position),alt=delta.dot(n);
+        const outside=Math.max(delta.addScaledVector(n,-alt).length()-3.2,alt-9.5);
+        this.hubPaint.opacity=Math.min(this.hubPaint.opacity,T.MathUtils.smoothstep(outside,.05,1.4));
+      }
       if(sector>0) {
         site.angle=(site.angle+dt*gardenSpeed(s,sector))%(2*PI);
         scope.rotation.z=sector===4?-.805*Math.sin(site.angle):-site.angle;

@@ -1,5 +1,6 @@
 import { copyFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { clamp } from './src/planet.js';
 
 const outdir=resolve(import.meta.dir,'../docs/play');
 await mkdir(outdir,{recursive:true});
@@ -23,4 +24,17 @@ const viewer=await Bun.build({
   banner:'/*! SUNSKIM 3D garage | Includes Three.js, copyright 2010-2025 Three.js authors. See play/THREE-LICENSE.txt */'
 });
 if(!viewer.success) throw new AggregateError(viewer.logs,'Showroom build failed');
+const controller=await Bun.build({
+  entrypoints:[resolve(import.meta.dir,'controller.js')],
+  target:'browser',format:'esm',minify:true,outdir:resolve(outdir,'..'),naming:'controller.js',
+  banner:'/*! SUNSKIM controller check */',
+  // The input reader uses one pure numeric helper from the planet module.
+  // Supply that same function at build time, without starting the 3D world.
+  plugins:[{name:'controller-math',setup(build) {
+    build.onLoad({filter:/[/\\]world\.js$/},()=>({
+      contents:'export const clamp='+clamp.toString()+';',loader:'js'
+    }));
+  }}]
+});
+if(!controller.success) throw new AggregateError(controller.logs,'Controller check build failed');
 await import('./guide/build.mjs');

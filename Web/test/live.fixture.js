@@ -51,6 +51,8 @@ async function importCheckpoint() {
   for(let i=0;i<240&&where()!=='accept';i++) await tick();
   checkPage('accept');
   await click('accept');
+  for(let i=0;i<600&&where()==='accept';i++) await tick();
+  checkPage('game');
 }
 function snapshot(s) {
   return {grade:s.grade,ranks:s.purchased,credits:s.credits,trips:s.trips,cleaned:s.surface.cleaned,

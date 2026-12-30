@@ -1,4 +1,4 @@
-// SUNSKIM 2.1.0 | Windows x64, evergreen WebView2 with a statically linked loader.
+// SUNSKIM 2.1.1 | Windows x64, evergreen WebView2 with a statically linked loader.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>

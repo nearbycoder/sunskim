@@ -1,8 +1,9 @@
 """Check the anonymous GitHub Pages site and the matching GitHub Release.
 
-After publishing, check the whole site or use --only downloads or --only site.
+After publishing, check both downloads and the site, or select one with --only.
 All files go into an empty directory under BuildLogs. No account or token
-is needed. A complete check transfers about 590 MB.
+is needed. A complete check transfers about 590 MB. The separate --only archive
+check needs the gh-pages Git history and transfers about 247 MB.
 """
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
@@ -10,6 +11,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from urllib.error import HTTPError
@@ -125,11 +127,46 @@ def downloads(folder):
     print('PASS', len(expected), 'public downloads,', total, 'bytes, all SHA-256 checks passed')
 
 
+def archive(folder):
+    """Compare historical URLs with the exact checksum files pinned by tree.py."""
+    from Pages.tree import ARCHIVE, PORTABLE_ARCHIVE
+
+    def git(*args):
+        return subprocess.check_output(['git', *args], cwd=ROOT)
+
+    items = []
+    for prefix, tree in {**ARCHIVE, **PORTABLE_ARCHIVE}.items():
+        raw = git('show', tree+':'+SUMS)
+        checksums = {name: value for value, name in
+                     (line.split('  ', 1) for line in raw.decode('ascii').splitlines())}
+        checksums[SUMS] = sha256(raw).hexdigest()
+        names = set()
+        for entry in git('ls-tree', '-l', tree).decode('utf-8').splitlines():
+            meta, name = entry.split('\t', 1)
+            mode, kind, _, size = meta.split()
+            if kind == 'tree' and name == 'windows' and prefix in PORTABLE_ARCHIVE:
+                continue
+            require(mode == '100644' and kind == 'blob' and name in checksums
+                    and re.fullmatch(r'[a-zA-Z0-9._-]+', name), 'Unexpected archive entry '+name)
+            names.add(name)
+            items.append((prefix+name, int(size), checksums[name]))
+        require(len(names) == 6 and SUMS in names, 'Expected five archived apps and checksums')
+
+    def download(item):
+        path, size, expected = item
+        return fetch(SITE+path, folder/path, size, expected, site=True)
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        total = sum(pool.map(download, items))
+    print('PASS', len(items), 'historical URLs,', total, 'bytes, all SHA-256 checks passed')
+
+
 def versioned_assets(folder):
-    """Follow the cache keys deployed by the HTML, garage and save reader."""
+    """Follow the cache keys deployed by the HTML, controller check, garage and save reader."""
     yield 'guide/index.html','grade=46'
+    yield 'guide/index.html','grade=0'
     for entry,files in [('index.html',['site.css','equipment.js','site.js']),
-                        ('site.js',['showroom.js']),
+                        ('site.js',['showroom.js','controller.js']),
                         ('guide/index.html',['guide.css','guide.js']),
                         ('guide/guide.js',['reader.js']),
                         ('play/index.html',['game.css','game.js'])]:
@@ -156,11 +193,22 @@ def website(folder):
     for name in list(FILES.values())+[SUMS]:
         require('href="'+asset_url(name)+'"' in page, 'Missing public link for '+name)
     require('href="./play/"' in page and 'id="download"' in page, 'Missing player links')
+    # This image encodes the public /play/ URL. Verify the rendered QR again
+    # before changing its digest or moving the game to another domain.
+    require('id="install"' in page and 'href="#install"' in page
+            and 'src="./assets/play-on-phone.png"' in page and 'href="./play/" class="open-phone"' in page
+            and digest(folder/'assets/play-on-phone.png') ==
+            'eadf9265d45d839a8a74122166efc6d1f76e88c619b6143a3680b3689f485d7f',
+            'Missing phone instructions or unverified QR code')
+    require('id="pad-open"' in page and 'id="controller"' in page
+            and 'aria-controls="controller"' in page, 'Missing controller check')
     require(f'src="./{WINDOWS}download.js"' in page and f'href="./{WINDOWS}#files"' in page
             and 'id="transfer"' in page, 'Missing Windows installer UI')
     guide = (folder/'guide/index.html').read_text('utf-8')
     require('href="./guide/"' in page and 'href="./guide/?grade=46"' in page and 'id="file"' in guide,
             'Missing field guide or save selector')
+    require('href="./guide/?grade=0#plan"' in page and 'id="plan"' in guide and 'id="plan-file"' in guide,
+            'Missing shift planner or save picker')
     # Check the URLs that visitors actually follow, including cache keys.
     for item, query in versioned_assets(folder):
         url = SITE+item.removesuffix('index.html')+'?'+query
@@ -168,7 +216,7 @@ def website(folder):
         with urlopen(Request(url, headers=HEADERS), timeout=65) as r:
             require(r.status == 200 and r.url == url and r.read(len(expected)+1) == expected,
                     'Wrong versioned resource '+item)
-    print('PASS garage link and versioned field guide and game resources')
+    print('PASS phone setup, controller check, garage link and versioned field guide and game resources')
     worker = (folder/'play/sw.js').read_text('utf-8')
     entries, _ = json.JSONDecoder().raw_decode(worker.split('const FILES=', 1)[1])
     require(len(entries) == len({n for n, _ in entries}) > 0, 'Bad service worker inventory')
@@ -193,11 +241,12 @@ def website(folder):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=Path, help='An output directory under BuildLogs')
-    parser.add_argument('--only', choices=('site', 'downloads'))
+    parser.add_argument('--only', choices=('site', 'downloads', 'archive'))
     args = parser.parse_args()
     dest = args.directory.resolve()
     require(dest.is_relative_to(ROOT/'BuildLogs') and dest != ROOT/'BuildLogs', 'Use a folder under BuildLogs')
-    for key, operation in (('downloads', downloads), ('site', website)):
+    operations = [('archive', archive)] if args.only == 'archive' else [('downloads', downloads), ('site', website)]
+    for key, operation in operations:
         if args.only and args.only != key:
             continue
         folder = dest/key

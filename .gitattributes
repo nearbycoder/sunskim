@@ -1,8 +1,11 @@
 # Release assets are hashed byte-for-byte across the site and offline packages.
 docs/** -text
 Platforms/Pages/downloads.json text eol=lf
+Platforms/Android/res/raw/shell.js text eol=lf
+Platforms/Apple/Controller.js text eol=lf
 docs/play/game.js linguist-generated=true -whitespace
 docs/showroom.js linguist-generated=true -whitespace
+docs/controller.js linguist-generated=true -whitespace
 docs/equipment.js linguist-generated=true
 docs/play/sw.js linguist-generated=true
 Sunskim/Content/** -text

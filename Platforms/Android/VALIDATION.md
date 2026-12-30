@@ -2,6 +2,60 @@
 
 Tests use a disposable Android 13 guest with no external network. The launch build and later APKs use the application ID `com.nearbycoder.sunskim`. The launch build was 2.0.0, code 20000. Each edition packages the same 82 gameplay files as the corresponding desktop and Apple downloads.
 
+## Version 2.1.1
+
+The [signed APK](https://nearbycoder.github.io/sunskim/downloads/2.1.1/Sunskim-2.1.1-Android.apk) has SHA-256 `2e84e5587c9c3751ed68ee6efa020b8eb90f3eb1c1daaf88ccb491e930faaa5f`. Two independent builds matched byte for byte.
+
+The Android 13 guest checked both APK hashes and installed 2.1.1 over 2.1.0. Package Manager reported version code 20101. The crash log had zero entries at shutdown. [Ten save records](../../QA/Evidence/Android211Signed.csv) cover six Android exports, two browser exports and two late-game checkpoints. The [collector](../../QA/Evidence/collect.py) compares the transferred bytes and independently checks the balance, rank prices, core rewards and fees.
+
+### Freight and controls
+
+1. Place a [35.5 m conveyor](../../QA/Evidence/Android211SignedQuote.webp) in 2.1.0. Load 1,034 dust and stop the app [before payment](../../QA/Evidence/Android211SignedUnpaid.webp). After the update the HUD shows [the pending load](../../QA/Evidence/Android211SignedResumed.webp). It [pays once](../../QA/Evidence/Android211SignedPaid.webp) and the exported save shows one trip.
+2. Walk with a virtual Xbox controller. Release RT through the lower threshold and leave it partly depressed. The pilot keeps walking from [97 m](../../QA/Evidence/Android211SignedFree14.webp) to [117 m](../../QA/Evidence/Android211SignedFree19.webp) from the relay with 1,774 aboard. Tap LT to [toggle sweeping](../../QA/Evidence/Android211SignedFree27.webp). Tap again to stop. The tank holds 2,825 from [168 m](../../QA/Evidence/Android211SignedFree32.webp) to [197 m](../../QA/Evidence/Android211SignedFree41.webp).
+3. Switch to touch, change the density to 240 DPI and rotate to [portrait](../../QA/Evidence/Android211SignedTall.webp). A [cold start](../../QA/Evidence/Android211SignedCold.webp) and export retain 2,825. In the offline browser add 118 dust. Import [the return file](../../QA/Evidence/Android211SignedRestored.webp) on Android and [restart the app](../../QA/Evidence/Android211SignedImportCold.webp). The second load delivers 2,943. The [Long hauls plan](../../QA/Evidence/Android211SignedRank.webp) fits one cargo rank and one belt frame rank for 3,084 credits. The balance is 893 and the [tank holds 6,510](../../QA/Evidence/Android211SignedTank.webp).
+
+### Shipping and recovery
+
+The [late-game saves](../../Web/test/endgame.mjs) come from the browser simulation. The guest plays only the end of each route.
+
+- At [96.98%](../../QA/Evidence/Android211SignedLocked.webp), V leaves the load aboard. At 97.01%, switching from [keyboard](../../QA/Evidence/Android211SignedKeys97.webp) to [touch](../../QA/Evidence/Android211SignedTouch97.webp) changes the shortcut while keeping the quote. Shipping 134,635 [pays 107,708](../../QA/Evidence/Android211SignedShip97.webp). After a [restart](../../QA/Evidence/Android211SignedRemoteCold.webp) the tank is empty and the balance is 4,775,807.
+- The [last workshop](../../QA/Evidence/Android211SignedWorkshop99.webp) at 98.98% shows 1,858 dust remaining. A touch sweep triggers [the orbital array](../../QA/Evidence/Android211SignedVictory.webp) and fits rank 2,304. After [relaunch](../../QA/Evidence/Android211SignedColdVictory.webp), the last 60,482 dust sell for 48,385 credits. The cores at Foam Pool and Tidal Lock bring the total to [72](../../QA/Evidence/Android211SignedLastCore.webp).
+- Export the completed moon and travel in the browser offline. On the disposable Android installation, [start over](../../QA/Evidence/Android211SignedNewShiftSeen.webp), force-stop the process and [confirm the fresh moon](../../QA/Evidence/Android211SignedNewShiftCold.webp). Import the browser return file. The game shows [the write in progress](../../QA/Evidence/Android211SignedReturnSeen.webp). After another forced stop, [the relaunched app](../../QA/Evidence/Android211SignedReturnCold.webp) has all 72 cores, 2,304 ranks and 5,195,484 credits. A final export matches every terrain band, shipment, rank and core in the import. When playing, wait for the success message before leaving.
+
+## Camera build of 2.1.1
+
+The following tests used the earlier signed APK with SHA-256 `fb8699c322fae78f4247ab268990b7348bfe82666ec04315bc2e84e130a4198c`. The Android 13 guest verified this hash and updated 2.1.0 in place from version code 20100 to 20101. The Android crash log was empty at shutdown. These checks predate the trigger release and save confirmation changes.
+
+### Update with freight on the line
+
+The pilot [placed a conveyor 41.2 m from Relay 1](../../QA/Evidence/Android211Quote.webp) and [loaded 1,215 dust](../../QA/Evidence/Android211Built.webp). We stopped the app while the payment was [still pending](../../QA/Evidence/Android211Unpaid.webp). On the new APK, the [shipment counter](../../QA/Evidence/Android211Saved.webp) and [settings](../../QA/Evidence/Android211Updated.webp) matched the old images pixel for pixel. The settings included a 30 FPS limit, the frame meter, high contrast, a 20% stick dead zone and Fine look response. The [1,215-credit payment](../../QA/Evidence/Android211Paid.webp) arrived once. A [cold launch](../../QA/Evidence/Android211Cold.webp) restored 1,215 credits and an empty tank.
+
+### Camera and display size
+
+| 2.1.0 | 2.1.1 |
+| --- | --- |
+| ![The panel covers the pilot’s head and shoulders](../../QA/Evidence/Android211OldField.webp) | ![A cutaway in the panel keeps the pilot visible](../../QA/Evidence/Android211Panel.webp) |
+
+Both images use the same browser save at Ribbon Sea. The newer run has the high-contrast HUD and frame meter enabled. Rotating to [portrait](../../QA/Evidence/Android211TallPanel.webp) kept the pilot visible.
+
+An earlier candidate reopened the game after Android display-size changes. During one portrait test it restored only 391 of 671 dust and clipped controls. The [released activity](src/GameActivity.java) keeps the game view alive and updates its layout when the density changes. A diagnostic build measured [18 combinations of orientation and pixel density](../../QA/Evidence/Android211Display.csv). At 140–320 DPI the page matched the reported screen width and height within one CSS pixel. The release APK contains no diagnostic commands.
+
+On the camera build, a touch sweep brought the load from 136 to [776 dust](../../QA/Evidence/Android211TallLoad.webp). Switching from 260 to 210 DPI immediately after sweeping paused the game. [Resume shift](../../QA/Evidence/Android211TallAfter.webp) kept all 776. After a background change to 320 DPI the eye button switched to [helmet](../../QA/Evidence/Android211EyeOne.webp) and [raised](../../QA/Evidence/Android211EyeTwo.webp) views. A [cold start](../../QA/Evidence/Android211ColdAfter.webp) and export still showed 776 dust, 2,682 credits and three ranks.
+
+### Inputs and transfer
+
+- The [six save records](../../QA/Evidence/Android211Transfer.csv) include a browser preview save, the export after resizing, its browser return, the next workshop purchase and two postgame saves. The production browser game rejected a broken file, honoured cancellation, imported the Android backup offline and swept 116 more dust. The Android picker [restored 892 dust](../../QA/Evidence/Android211WebReturn.webp). H and E delivered it. The [Long hauls quote](../../QA/Evidence/Android211PlanQuote.webp) charged 1,542 credits for cargo capacity. The [workshop remained open](../../QA/Evidence/Android211BigShop.webp) through another display-size change and the [tank grew to 6,510](../../QA/Evidence/Android211BigAfter.webp). A cold export held 2,032 credits, four ranks and the shuttle return point.
+- In a separate run from the same browser preview save, a virtual Xbox pad [moved and swept](../../QA/Evidence/Android211PadMove.webp). Menu paused with RT held. After a display-size change, the D-pad, A and B opened and closed the [Xbox guide](../../QA/Evidence/Android211PadBook.webp). Sweeping resumed and the game [paused on disconnect](../../QA/Evidence/Android211PadLost.webp).
+- The guest keyboard resumed the shift. V [refused remote delivery](../../QA/Evidence/Android211KeysHold.webp) and left 663 dust aboard. W and the [emulated mouse](../../QA/Evidence/Android211MousePlay.webp) swept to 1,235 dust. H and E [delivered it](../../QA/Evidence/Android211KeyboardPaid.webp) and raised the balance to 3,917.
+
+### Last two milestones
+
+These runs used [pilot checkpoints](../../Web/test/endgame.mjs). The earlier nine hours of play came from the simulation. Only the last part of each milestone ran on Android.
+
+- At [96.98%](../../QA/Evidence/Android211At97.webp), the rocket was hidden and 1,890 dust remained before remote shipping. Sweeping to [97.00%](../../QA/Evidence/Android211Unlock97.webp) with 133,449 aboard opened the rocket. The [106,759-credit payment](../../QA/Evidence/Android211Paid97.webp) was 80% rounded down. A [cold start](../../QA/Evidence/Android21197Restored.webp) restored the empty tank and 4,774,858 credits.
+- At 98.98%, the [HUD](../../QA/Evidence/Android211Before99.webp) and [workshop](../../QA/Evidence/Android211Workshop99.webp) both showed 1,858 dust left. Touch sweeping triggered the orbital array and [completed all 2,304 ranks](../../QA/Evidence/Android211Victory.webp). A [cold start](../../QA/Evidence/Android211Complete.webp) restored 100% with 60,482 aboard. The final shipment paid 48,385 credits. Collecting the remaining cores at Foam Pool and Tidal Lock brought the total to [72 cores and 5,195,484 credits](../../QA/Evidence/Android211Core72.webp).
+- The offline browser game imported the completed save, checked 72 clean worksites, reloaded and travelled. The returned save kept the finish time, balance, ranks, 55 belts and 18 field relays.
+
 ## Version 2.1.0
 
 The [public APK](https://nearbycoder.github.io/sunskim/downloads/2.1.0/Sunskim-2.1.0-Android.apk) had SHA-256 `459740c07a1c991cacf2f37fef688ee71fdc890f498cc8f6a4723b066e6e658c`. Android reported version code 20100. The guest installed this package over 2.0.2 without clearing data. The crash log was empty at shutdown.

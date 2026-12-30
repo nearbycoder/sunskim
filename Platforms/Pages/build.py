@@ -11,7 +11,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from release import (BASE, DEST, FILES, ROOT, DOCS, SUMS, SITE, PREFIX, WINDOWS, VERSION,
+from release import (BASE, DEST, FILES, ROOT, DOCS, SUMS, SITE, PREFIX, WINDOWS, NATIVE_VERSION,
                      asset_url, digest, published_files, render_site, require)
 from Pages import installer
 
@@ -27,10 +27,11 @@ def build(dest, downloads):
     inventory = published_files()
     pack = installer.validate(json.loads((DOCS/WINDOWS/'manifest.json').read_bytes()), FILES['unreal'],
                               inventory[FILES['unreal']])
-    for name, data in installer.resources(pack, VERSION).items():
+    for name, data in installer.resources(pack, NATIVE_VERSION).items():
         require((DOCS/WINDOWS/name).read_bytes() == data, 'Stale installer resource ' + name)
     copytree(DOCS, dest)
     out = dest/PREFIX
+    out.mkdir(parents=True, exist_ok=True)
     require(digest(downloads/SUMS) == inventory[SUMS]['sha256'], 'Checksum list mismatch')
     copyfile(downloads/SUMS, out/SUMS)
     page = original.replace(asset_url(SUMS), './'+PREFIX+SUMS)

@@ -2,7 +2,7 @@
 
 This directory builds the offline solo game as a native Android activity with
 a hardware-accelerated WebView. The APK uses application ID
-`com.nearbycoder.sunskim`, version name `2.1.0` and version code `20100`.
+`com.nearbycoder.sunskim`, version name `2.1.1` and version code `20101`.
 It targets Android 17 (API 37), supports Android 8.0 (API 26) or newer, and
 requires OpenGL ES 3.0 and an up-to-date Android System WebView with WebGL 2.
 WebGL support can still depend on the device's GPU driver and WebView version.
@@ -84,9 +84,14 @@ The build checks ownership, permissions, links and the certificate before signin
 * Rotation follows the user's system preference. The native viewport excludes
   cutouts. The game fills the remaining space and the HUD respects Android's
   mandatory gesture areas through the game's responsive CSS margins.
+  Changing Android's **Display size** during play pauses the shift and fits
+  the controls to the new scale. Tap **Resume shift** to keep playing with
+  the same cargo. Ordinary rotation keeps the current screen.
   Touch and keyboard events reach the game directly. A single Android
-  controller is mapped to the standard Gamepad
-  API, with analog triggers, two sticks and D-pad support.
+  controller is mapped to the standard Gamepad API, with analog triggers,
+  two sticks and D-pad support. Trigger and D-pad transitions are read from
+  the full history of each Android motion event. The adapter keeps short
+  taps between frames and merges repeated stick updates.
 * Android Back presses the game's pause or back button. Back at the title exits.
   Backgrounding dispatches the game's existing blur handler to save and pause,
   clear input and suspend Web Audio. WebView timers resume on return. The game
@@ -117,19 +122,25 @@ the original input root also checks every packaged game file against the source.
 ```
 
 The packager runs Java tests for routing, allowed browser links, content types
-and bounded campaign parsing. Simulate Back, focus loss, controller input and
-the export channel separately with Bun or Node.js 20 or newer.
+bounded campaign parsing and 2,004,002 pairs of trigger values. Simulate
+Back, focus loss, controller input and the export channel with Bun. After
+installing the web dependencies, use the second test to pass both mobile
+adapters through the game’s actual controller input code.
 
 ```powershell
 bun Platforms/Android/tests/shell.test.mjs
+bun Platforms/test-controller.mjs
 ```
 
 Before distributing new game assets, verify a cold start offline, play and
 pause, rotate through both orientations, switch away and return, restart to
 check the save, and round-trip a campaign through Android's document picker.
+Change **Display size** in both directions after collecting fresh dust. Check
+the tank before and after resuming, reach the outermost buttons and verify
+the load again after a cold restart.
 Physical GPU, controller and audio behavior can differ from emulation.
 See the [Android 13 test report](VALIDATION.md) for the checks performed on
-the 2.0 test builds and their limitations.
+the 2.1.1 APK, earlier builds and their limitations.
 
 ## Components and notices
 

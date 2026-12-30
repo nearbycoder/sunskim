@@ -22,6 +22,31 @@ document.addEventListener('keydown', e => {
   }
 });
 
+// A shared link should open directly at its section. Keep motion preferences
+// for in-page navigation once the browser has positioned the document.
+if (location.hash) {
+  const root = document.documentElement;
+  root.style.scrollBehavior = 'auto';
+  window.addEventListener('load', () => requestAnimationFrame(() => {
+    root.style.removeProperty('scroll-behavior');
+  }), {once:true});
+}
+
+const install = $('#install');
+function openInstall() {
+  install.open = true;
+}
+for (const link of all('a[href="#install"]')) {
+  link.addEventListener('click', e => {
+    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) openInstall();
+  });
+}
+function followInstallLink() {
+  if (location.hash === '#install') openInstall();
+}
+followInstallLink();
+window.addEventListener('hashchange', followInstallLink);
+
 const viewer = $('#viewer');
 const movie = $('#movie');
 const video = $('video');
@@ -87,7 +112,7 @@ movie.addEventListener('close', () => {
   video.pause();
   video.currentTime = 0;
 });
-for (const dialog of [movie, viewer, $('#showroom')]) {
+for (const dialog of [movie, viewer, $('#showroom'), $('#controller')]) {
   $('.close', dialog).addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', e => {
     if (e.target !== dialog) return;
@@ -97,15 +122,38 @@ for (const dialog of [movie, viewer, $('#showroom')]) {
   });
 }
 
+const padOpen = $('#pad-open');
+const preview = $('#controller');
+let controllerRequest = 0;
+if (typeof preview.showModal === 'function') padOpen.hidden = false;
+padOpen.addEventListener('click', async () => {
+  if (preview.open) return;
+  const request = ++controllerRequest;
+  preview.showModal();
+  preview.scrollTop = 0;
+  const message = $('#pad-status');
+  message.textContent = 'Loading controls…';
+  try {
+    const controls = await import('./controller.js?v=211');
+    if (request === controllerRequest && preview.open) controls.begin(preview);
+  } catch {
+    if (request !== controllerRequest || !preview.open) return;
+    message.textContent = 'Could not load the controller check. Reopen it while online to try again.';
+  }
+});
+
 const schemes = {
-  keys: ['WASD + mouse','Hold left click','Right click','Space','H','E','Q','R','G','F'],
-  pad: ['Left + right sticks','Hold RT','LT','A','B','X','Y','D-pad down','D-pad left','D-pad up'],
-  touch: ['Drag pad + swipe','Tap brush','Tap brush again to stop','Chevrons','House','Arrow','Store','Vehicle','Antenna','Radar']
+  keys: ['WASD + mouse','Hold left click','Right click','Space','H','E','Q','R','G','F',
+    'Hold Shift','Wheel or 1–8','Tab or M','C','V','P'],
+  pad: ['Left + right sticks','Hold RT','LT','A','B','X','Y','D-pad down','D-pad left','D-pad up',
+    'Click left stick','LB or RB','View','D-pad right','Click right stick','Menu'],
+  touch: ['Drag pad + swipe','Tap brush','Tap again to stop','Chevrons','House','Arrow','Store','Vehicle','Antenna','Radar',
+    'Runner','Two arrows','Globe','Eye','Rocket','Pause']
 };
 const hints = {
-  keys: 'Mouse and keyboard prompts appear as soon as you use them.',
-  pad: 'Xbox prompts follow your controller. Adjust dead zones and vibration in Settings.',
-  touch: 'Drag to move and swipe to aim. Swap sides in Settings for left-handed play.'
+  keys: 'With a full tank, press H for the shuttle, E to ship and H again to return to the dust.',
+  pad: 'Press B for the shuttle, X to ship and B again to return. Tune the sticks and vibration in Settings.',
+  touch: 'Tap the house for the shuttle, the arrow to ship and the house again to return. Swap sides in Settings.'
 };
 const colors = {A:'#7cea83', B:'#ff7d75', X:'#7ec8ff', Y:'#ffcf55'};
 const tabs = all('.mapping [role=tab]');

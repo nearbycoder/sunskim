@@ -19,11 +19,13 @@ from Pages import installer
 from prepare import contents, inputs, ROOT, DOCS
 
 
-VERSION = NATIVE_VERSION = '2.1.0'
+VERSION = '2.1.1'
+NATIVE_VERSION = '2.1.0'
 TRAILER_VERSION = '2.0.0'
 RELEASE_KEYS = {'trailer'}
 DEST = ROOT / 'Release' / VERSION / 'Downloads'
-FILES = {key: f'Sunskim-{TRAILER_VERSION if key in RELEASE_KEYS else VERSION}-{suffix}' for key, suffix in {
+VERSIONS = {'unreal': NATIVE_VERSION, 'trailer': TRAILER_VERSION}
+FILES = {key: f'Sunskim-{VERSIONS.get(key, VERSION)}-{suffix}' for key, suffix in {
     'unreal': 'Windows-UE5.9-x64.zip',
     'windows': 'Windows-x64.zip',
     'mac': 'macOS-universal.zip',
@@ -38,7 +40,7 @@ SITE = 'https://nearbycoder.github.io/sunskim/'
 PREFIX = f'downloads/{VERSION}/'
 INVENTORY = ROOT/'Platforms/Pages/downloads.json'
 RELEASE_FILES = {FILES[k] for k in RELEASE_KEYS}
-WINDOWS = PREFIX + 'windows/'
+WINDOWS = f'downloads/{NATIVE_VERSION}/windows/'
 PAGE_FILES = (set(FILES.values()) - RELEASE_FILES - {FILES['unreal']}) | {SUMS}
 
 
@@ -139,8 +141,12 @@ def check_portable(key, path, files, desktop):
         if key == 'android':
             require(package.read('classes.dex').startswith(b'dex\n') and
                     package.getinfo('AndroidManifest.xml').file_size, 'Missing Android executable')
+            require(package.read('res/raw/shell.js') == (ROOT/'Platforms/Android/res/raw/shell.js').read_bytes(),
+                    'Android input adapter differs from source')
         else:
             app = 'Payload/SUNSKIM.app/' if key == 'ios' else 'SUNSKIM.app/Contents/'
+            require(package.read(base.removesuffix('Site/')+'Controller.js') ==
+                    (ROOT/'Platforms/Apple/Controller.js').read_bytes(), f'{key} input adapter differs from source')
             info = plistlib.loads(package.read(app+'Info.plist'))
             require(info['CFBundleShortVersionString'] == VERSION, f'Wrong {key} version')
             require((app+'_CodeSignature/CodeResources' in package.namelist()) == (key == 'mac'),
@@ -218,11 +224,13 @@ def render_site(paths, page):
         page, count = re.subn(re.escape(tag) + '[^<]*</small>', tag+size+'</small>', page)
         require(count == 1, f'Size field missing for {key}')
     require(f'href="{asset_url(SUMS)}"' in page, 'Missing checksum link')
-    for prefix in ('', 'All editions '):
-        tag = '<span data-version>'+prefix
-        page, count = re.subn(re.escape(tag)+r'\d+(?:\.\d+){1,2}</span>',tag+VERSION+'</span>',page)
+    versions = {'data-version': VERSION,
+                'data-editions': f'Browser &amp; portable {VERSION} · Unreal {NATIVE_VERSION}'}
+    for attr, label in versions.items():
+        tag = '<span '+attr+'>'
+        page, count = re.subn(re.escape(tag)+r'[^<]*</span>',tag+label+'</span>',page)
         require(count == 1, 'Missing or duplicate release version')
-    require(page.count('id="transfer"') == 1 and installer.dialog(VERSION, './'+WINDOWS+'#files') in page,
+    require(page.count('id="transfer"') == 1 and installer.dialog(NATIVE_VERSION, './'+WINDOWS+'#files') in page,
             'Missing or stale Windows download dialog')
     for filename in ('download.js', 'transfer.css'):
         require(page.count('./'+WINDOWS+filename+'"') == 1, 'Missing download resource '+filename)
@@ -261,7 +269,7 @@ def audit(folder, unrealpak, write=False):
     windows = DOCS/WINDOWS
     if write:
         windows.mkdir(parents=True, exist_ok=True)
-    resources = installer.resources(pack, VERSION)
+    resources = installer.resources(pack, NATIVE_VERSION)
     for name, data in resources.items():
         emit(windows/name, data, write)
     require({p.name for p in windows.iterdir()} == resources.keys(), 'Unexpected Windows resources')

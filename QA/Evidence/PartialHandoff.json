@@ -1,0 +1,42 @@
+{
+  "trip": {
+    "grade": 0,
+    "load": 2504,
+    "capacity": 6200,
+    "trip": 1
+  },
+  "plan": {
+    "grade": 0,
+    "priority": 1,
+    "count": 1,
+    "paid": 0,
+    "cost": 1537,
+    "before": 2504,
+    "after": 967
+  },
+  "final": {
+    "frames": 1171,
+    "elapsed": 72.537,
+    "wall": 73.278,
+    "active": 63.318,
+    "cleaned": 8226,
+    "total": 18312665,
+    "grades": 0,
+    "cadence": 0,
+    "ranks": 1,
+    "trips": 1,
+    "local": 1,
+    "belt": 0,
+    "remote": 0,
+    "lines": 0,
+    "relays": 0,
+    "saves": 3,
+    "reopens": 1,
+    "tools": 1,
+    "rigs": 1,
+    "shipped": 2504,
+    "carried": 5722,
+    "transit": 0,
+    "polished": 0
+  }
+}

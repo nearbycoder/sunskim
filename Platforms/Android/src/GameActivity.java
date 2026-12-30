@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.media.AudioManager;
 import android.net.Uri;
@@ -37,10 +38,12 @@ public final class GameActivity extends Activity {
     private CampaignFiles documents;
     private boolean resumed;
     private boolean waitingForBack;
+    private int densityDpi;
     private String gestureInsets = "insets(0,0,0,0)";
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        densityDpi = getResources().getConfiguration().densityDpi;
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         Window window = getWindow();
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false);
@@ -99,6 +102,29 @@ public final class GameActivity extends Activity {
         game.requestFocus();
         controller = new Controller(this);
         game.loadUrl(WebPolicy.START);
+    }
+
+    @Override public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        if (densityDpi == config.densityDpi) return;
+        densityDpi = config.densityDpi;
+        if (game == null) return;
+        if (resumed) suspendGame();
+        game.postOnAnimation(this::refreshViewport);
+    }
+
+    // A display-size change can alter devicePixelRatio without changing
+    // the window's physical bounds. WebView can then retain the old CSS
+    // width until its next size notification. Relayout in one frame so
+    // the renderer keeps its campaign, pending saves and controller.
+    private void refreshViewport() {
+        WebView view = game;
+        if (view == null || view.getHeight() < 2) return;
+        int left = view.getLeft(), top = view.getTop();
+        int right = view.getRight(), bottom = view.getBottom();
+        view.layout(left, top, right, bottom - 1);
+        view.layout(left, top, right, bottom);
+        view.requestApplyInsets();
     }
 
     // Keep actual cutouts outside WebView even on versions without CSS safe

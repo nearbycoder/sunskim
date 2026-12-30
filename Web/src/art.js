@@ -106,7 +106,12 @@ export function skyDome(texture) {
       void main(){
         vec3 n=normalize(ray);
         vec2 uv=vec2(.5+atan(-n.y,n.x)/6.2831853,.5+asin(clamp(n.z,-1.,1.))/3.14159265);
-        gl_FragColor=vec4(texture2D(pano,uv).rgb,1.);
+        // Longitude wraps from 1 to 0. Use the shortest UV differences so
+        // the seam samples the same mip level as the surrounding stars.
+        vec2 dx=dFdx(uv),dy=dFdy(uv);
+        dx.x-=floor(dx.x+.5);
+        dy.x-=floor(dy.x+.5);
+        gl_FragColor=vec4(textureGrad(pano,uv,dx,dy).rgb,1.);
       }`
   });
   const sky=new T.Mesh(new T.SphereGeometry(485,52,32),material);

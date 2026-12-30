@@ -26,6 +26,8 @@ async function checkpoint(tap) {
   for(let i=0;i<240&&screen()!=='accept';i++) await tick();
   ui('accept');
   await tap('accept');
+  for(let i=0;i<600&&screen()==='accept';i++) await tick();
+  ui('game');
 }
 
 async function play() {

@@ -10,9 +10,9 @@
   <link rel="canonical" href="https://nearbycoder.github.io/sunskim/guide/">
   <link rel="icon" href="../assets/favicon.png">
   <link rel="preload" href="../assets/Barlow-BlackItalic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../site.css?v=201">
-  <link rel="stylesheet" href="./guide.css?v=212">
-  <script src="./guide.js?v=212" defer></script>
+  <link rel="stylesheet" href="../site.css?v=211">
+  <link rel="stylesheet" href="./guide.css?v=213">
+  <script src="./guide.js?v=213" defer></script>
 </head>
 <body>
   <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -80,13 +80,42 @@
           </label>
           <button class="next-grade" id="forward"><span><small>Up next</small><strong id="up-next"></strong></span><svg><use href="#go"/></svg></button>
         </div>
-        <div class="waypoints" aria-label="Jump to a grade">
+        <div class="waypoints" role="group" aria-label="Jump to a grade">
           <button data-grade="0">First shift</button><button data-grade="3">Relay</button>
           <button data-grade="7">Bumble</button><button data-grade="26">Manta</button>
           <button data-grade="46">Strata</button><button data-grade="60">Aurora</button>
           <button data-grade="72">Finale</button>
         </div>
       </section>
+      <details class="wrap" id="plan">
+        <summary>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+          <span>Plan a shift</span>
+          <small id="plan-summary"></small>
+        </summary>
+        <div class="shift-grid">
+          <div class="shift-pick">
+            <label for="plan-origin" class="kicker">Start from</label>
+            <select id="plan-origin"></select>
+            <fieldset id="plan-time">
+              <legend class="kicker">Time to play</legend>
+              <div>
+                <button type="button" value="10" aria-pressed="false">10 min</button>
+                <button type="button" value="20" aria-pressed="false">20 min</button>
+                <button type="button" value="30" aria-pressed="true">30 min</button>
+                <button type="button" value="60" aria-pressed="false">1 hour</button>
+              </div>
+            </fieldset>
+            <p class="meta" id="pace-source"></p>
+            <button class="text-link" id="plan-file" aria-haspopup="dialog"><span>Plan from a save</span> <svg><use href="#go"/></svg></button>
+          </div>
+          <div class="shift-outlook">
+            <h3 id="plan-result" aria-live="polite" aria-atomic="true"></h3>
+            <ol id="plan-stops"></ol>
+            <a class="text-link" id="plan-survey" href="#survey" hidden>See worksites <svg><use href="#go"/></svg></a>
+          </div>
+        </div>
+      </details>
       <section class="wrap chapter" id="tuning">
         <div class="chapter-top">
           <div><span class="eyebrow"><i></i><span id="tuning-grade"></span></span>
@@ -161,7 +190,7 @@
   <footer class="wrap">
     <a class="brand" href="../"><img src="../assets/emblem.png" alt="">SUNSKIM</a>
     <div><a href="../#controls">Controls</a><a href="../#faq">FAQ</a><a href="https://github.com/nearbycoder/sunskim">GitHub</a></div>
-    <p>Field guide for SUNSKIM <span data-version>2.1.0</span>. Save previews stay on this device. Includes <a href="../play/THREE-LICENSE.txt">Three.js</a> and <a href="../assets/OFL.txt">Barlow</a>.</p>
+    <p>Field guide for SUNSKIM <span data-version>2.1.1</span>. Save previews stay on this device. Includes <a href="../play/THREE-LICENSE.txt">Three.js</a> and <a href="../assets/OFL.txt">Barlow</a>.</p>
   </footer>
   <dialog id="library" aria-labelledby="list-title">
     <div class="dialog-top"><h2 id="list-title">Blueprints</h2><button class="close circle" aria-label="Close blueprints"><svg><use href="#cross"/></svg></button></div>

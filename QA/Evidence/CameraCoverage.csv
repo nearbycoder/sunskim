@@ -1,0 +1,7 @@
+case,poses,obstructed,pixels,opaqueLoss,cutawayLoss,worstPercent
+return,2,2,1432,480,0,0
+array,94,14,42848,6655,0,0
+fleet,192,164,314092,135989,0,0
+relay,84,80,122864,44792,55,0.74
+gate,12,2,4752,295,0,0
+vehicles,72,24,119084,16051,1,0.061

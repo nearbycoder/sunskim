@@ -1,6 +1,7 @@
 """Measure animation callbacks during a moving 14-item production route.
 
-Run bun Web/test/late-game.mjs first. Use an isolated Chrome Headless Shell
+Run bun Web/test/late-game.mjs first unless measuring frame limits with
+--controls caps, which starts a fresh campaign. Use an isolated Headless Shell
 and report the returned renderer and the drawing buffer, not just the window.
 """
 from argparse import ArgumentParser
@@ -11,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+from statistics import mean, median
 import subprocess
 import tempfile
 from threading import Thread
@@ -30,15 +32,18 @@ def exercise(shell, docs, size, seconds, controls='keys'):
         temp = Path(scratch)
         site = temp/'public'
         shutil.copytree(docs, site/'sunskim')
-        shutil.copyfile(HERE/'frame-pacing.html', site/'frame-pacing.html')
+        fixture = 'frame-cap.html' if controls=='caps' else 'frame-pacing.html'
+        shutil.copyfile(HERE/fixture, site/'frame-pacing.html')
         if controls=='touch':
             # Run the contact helper in the test iframe's realm. Its document
             # and viewport must match the game. Nothing gets added to docs.
             library = (HERE/'touch-pointer.js').read_bytes()
             (site/'timing-hands.js').write_bytes(library+b'\nwindow.timingHands=hands;\n')
-        shutil.copyfile(LOGS/'FleetTest.sunskim', site/'test-save')
         sources = {'gameSha256': sha256((site/'sunskim/play/game.js').read_bytes()).hexdigest(),
-                   'saveSha256': sha256((site/'test-save').read_bytes()).hexdigest()}
+                   'fixtureSha256': sha256((site/'frame-pacing.html').read_bytes()).hexdigest()}
+        if controls!='caps':
+            shutil.copyfile(LOGS/'FleetTest.sunskim', site/'test-save')
+            sources['saveSha256'] = sha256((site/'test-save').read_bytes()).hexdigest()
 
         class Origin(SimpleHTTPRequestHandler):
             extensions_map = {**SimpleHTTPRequestHandler.extensions_map, '.js':'text/javascript',
@@ -142,14 +147,37 @@ def metrics(intervals):
                 over25ms=sum(t>25000 for t in times), over50ms=sum(t>50000 for t in times))
 
 
+def summarize(report):
+    if report['controls']=='caps':
+        if [p['limit'] for p in report['phases']] != [30,60,90,120,0]:
+            raise ValueError('Incomplete frame limit route')
+        for phase in report['phases']:
+            meter = phase['meter']
+            if (len(meter)!=len(phase['updates']) or not all(isinstance(n,(int,float)) and
+                    0<n<1000 for n in meter) or min(phase['width'],phase['endWidth'],phase['cargo'])<=0):
+                raise ValueError('Missing meter, drawing buffer or cargo readings')
+            phase['metrics'] = dict(callbacks=metrics(phase['callbacks']), updates=metrics(phase['updates']),
+                                    meanMeter=round(mean(meter),2), medianMeter=median(meter),
+                                    startWidth=phase['width'], endWidth=phase['endWidth'])
+        return
+    if len(report['phases']) != 14:
+        raise ValueError('Missing equipment')
+    values = []
+    for phase in report['phases']:
+        intervals = phase['intervals']
+        phase['metrics'] = metrics(intervals)
+        values.extend(intervals)
+    report['summary'] = metrics(values)
+
+
 if __name__ == '__main__':
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('shell', type=Path)
     parser.add_argument('--docs', type=Path, default=ROOT/'docs')
     parser.add_argument('--viewport', default='1920x1080')
     parser.add_argument('--seconds', default=6, type=int, help='Measured time per tool or vehicle')
-    parser.add_argument('--controls', choices=['keys','pad','touch'], default='keys',
-                        help='Input during the 14 measured movement passes')
+    parser.add_argument('--controls', choices=['keys','pad','touch','caps'], default='keys',
+                        help='Input for 14 movement passes, or caps for five fixed-duration frame limits')
     parser.add_argument('--output', type=Path, default=LOGS/'FramePacing.json')
     parser.add_argument('--sample-gpu', action='store_true', help='Sample overall load on NVIDIA device 0')
     args = parser.parse_args()
@@ -167,14 +195,7 @@ if __name__ == '__main__':
         report['gpu'] = samples
         print('Overall GPU usage, first and mean %', samples[0]['percent'],
               round(sum(s['percent'] for s in samples)/len(samples), 1))
-    if len(report['phases']) != 14:
-        raise ValueError('Missing equipment')
-    values = []
-    for phase in report['phases']:
-        intervals = phase['intervals']
-        phase['metrics'] = metrics(intervals)
-        values.extend(intervals)
-    report['summary'] = metrics(values)
-    print(report['renderer'], report['width'], report['height'], report['summary'])
+    summarize(report)
+    print(report['renderer'], report['width'], report['height'], report.get('summary',''))
     with dest.open('x', encoding='utf-8') as file:
         json.dump(report, file)

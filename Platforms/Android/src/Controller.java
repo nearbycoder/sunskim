@@ -11,8 +11,8 @@ final class Controller implements InputManager.InputDeviceListener {
     private final GameActivity host;
     private final InputManager input;
     private int device = -1;
-    private int keys, hat;
-    private final int[] axes = new int[6];
+    private int keys;
+    private final PadMotion motion = new PadMotion();
     private boolean pending;
     private final Runnable flush = this::send;
 
@@ -29,8 +29,8 @@ final class Controller implements InputManager.InputDeviceListener {
 
     void reset() {
         device = -1;
-        keys = hat = 0;
-        Arrays.fill(axes, 0);
+        keys = 0;
+        motion.reset();
         cancelMotion();
     }
 
@@ -42,7 +42,7 @@ final class Controller implements InputManager.InputDeviceListener {
     private void send() {
         cancelMotion();
         // Only numbers from InputEvent, never a device name or other text.
-        host.hostCall("pad(" + (keys | hat) + "," + Arrays.toString(axes) + ")");
+        host.hostCall("pad(" + (keys | motion.hat) + "," + Arrays.toString(motion.axes) + ")");
     }
 
     private static int button(int code) {
@@ -84,8 +84,9 @@ final class Controller implements InputManager.InputDeviceListener {
         return true;
     }
 
-    private static int axis(MotionEvent event, int axis) {
-        return Math.round(Math.max(-1f, Math.min(1f, event.getAxisValue(axis))) * 1000);
+    private static int axis(MotionEvent event, int axis, int sample) {
+        float value = sample < 0 ? event.getAxisValue(axis) : event.getHistoricalAxisValue(axis, sample);
+        return Math.round(Math.max(-1f, Math.min(1f, value)) * 1000);
     }
 
     boolean motion(MotionEvent event) {
@@ -94,26 +95,27 @@ final class Controller implements InputManager.InputDeviceListener {
         if (device != -1 && event.getDeviceId() != device) return true;
         InputDevice pad = event.getDevice();
         if (pad == null) return false;
-        int x = axis(event, MotionEvent.AXIS_HAT_X);
-        int y = axis(event, MotionEvent.AXIS_HAT_Y);
-        int next = (x < -500 ? 1 << 14 : x > 500 ? 1 << 15 : 0)
-                 | (y < -500 ? 1 << 12 : y > 500 ? 1 << 13 : 0);
         boolean standard = pad.getMotionRange(MotionEvent.AXIS_Z) != null
                         && pad.getMotionRange(MotionEvent.AXIS_RZ) != null;
-        axes[0] = axis(event, MotionEvent.AXIS_X);
-        axes[1] = axis(event, MotionEvent.AXIS_Y);
-        axes[2] = axis(event, standard ? MotionEvent.AXIS_Z : MotionEvent.AXIS_RX);
-        axes[3] = axis(event, standard ? MotionEvent.AXIS_RZ : MotionEvent.AXIS_RY);
-        axes[4] = Math.max(axis(event, MotionEvent.AXIS_LTRIGGER), axis(event, MotionEvent.AXIS_BRAKE));
-        axes[5] = Math.max(axis(event, MotionEvent.AXIS_RTRIGGER), axis(event, MotionEvent.AXIS_GAS));
         device = event.getDeviceId();
-        if (hat != next) {
-            hat = next;
-            send();
-        } else if (!pending) {
-            // Limit joystick traffic to one bridge call per display frame.
-            pending = true;
-            host.getWindow().getDecorView().postOnAnimation(flush);
+        // A quick tap can start and finish inside the history of one event.
+        // Send trigger and hat changes immediately. Only the latest stick
+        // position needs to cross the bridge on the next display frame.
+        int history = event.getHistorySize();
+        for (int i = 0; i <= history; i++) {
+            int p = i == history ? -1 : i;
+            boolean edge = motion.sample(
+                    axis(event, MotionEvent.AXIS_X, p), axis(event, MotionEvent.AXIS_Y, p),
+                    axis(event, standard ? MotionEvent.AXIS_Z : MotionEvent.AXIS_RX, p),
+                    axis(event, standard ? MotionEvent.AXIS_RZ : MotionEvent.AXIS_RY, p),
+                    Math.max(axis(event, MotionEvent.AXIS_LTRIGGER, p), axis(event, MotionEvent.AXIS_BRAKE, p)),
+                    Math.max(axis(event, MotionEvent.AXIS_RTRIGGER, p), axis(event, MotionEvent.AXIS_GAS, p)),
+                    axis(event, MotionEvent.AXIS_HAT_X, p), axis(event, MotionEvent.AXIS_HAT_Y, p));
+            if (edge) send();
+            else if (i == history && !pending) {
+                pending = true;
+                host.getWindow().getDecorView().postOnAnimation(flush);
+            }
         }
         return true;
     }

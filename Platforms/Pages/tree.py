@@ -13,14 +13,17 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from release import (DEST, FILES, INVENTORY, PAGE_FILES, PREFIX, ROOT, VERSION, WINDOWS,
+from release import (DEST, FILES, INVENTORY, PAGE_FILES, PREFIX, ROOT, NATIVE_VERSION, WINDOWS,
                      asset_url, published_files, require)
 from Pages import installer
 
 
-# Pin both published subtrees so existing download links keep working.
+# Pin published subtrees so existing download links keep working.
 ARCHIVE = {'downloads/2.0.1/': 'f052fb506a5beb28637203cf50272ebbaf95136b',
            'downloads/2.0.2/': 'd6bfe34fb5f21e58e34c1be423d5165c7f099836'}
+# These versions share the current Unreal installer. Restore only their
+# portable packages and checksum list, leaving windows/ to the audit below.
+PORTABLE_ARCHIVE = {'downloads/2.1.0/': 'ec6c12b3d14934b31c7ba4f3c2e52db115d0c2eb'}
 
 
 def tree(downloads, reuse=False):
@@ -36,7 +39,7 @@ def tree(downloads, reuse=False):
     home = git('show', 'HEAD:docs/index.html').decode('utf-8')
     native = FILES['unreal']
     pack = installer.validate(json.loads(git('show', 'HEAD:docs/'+WINDOWS+'manifest.json')), native, inventory[native])
-    resources = installer.resources(pack, VERSION)
+    resources = installer.resources(pack, NATIVE_VERSION)
     files = git('ls-tree', '-r', '--name-only', 'HEAD:docs', 'downloads').decode().splitlines()
     require(set(files) == {WINDOWS+k for k in resources}, 'Only the installer resources belong in docs/downloads')
     for name, data in resources.items():
@@ -57,6 +60,20 @@ def tree(downloads, reuse=False):
         for prefix, subtree in ARCHIVE.items():
             git('read-tree', '--prefix='+prefix, subtree)
             allowed.update(prefix+n for n in git('ls-tree','-r','--name-only',subtree).decode().splitlines())
+        for prefix, subtree in PORTABLE_ARCHIVE.items():
+            require(prefix != PREFIX and WINDOWS == prefix+'windows/', 'Check archived installer path')
+            entries = git('ls-tree', subtree).decode().splitlines()
+            count = 0
+            for entry in entries:
+                meta, name = entry.split('\t')
+                mode, kind, oid = meta.split()
+                if kind == 'tree' and name == 'windows':
+                    continue
+                require(mode == '100644' and kind == 'blob', 'Unexpected archive entry '+name)
+                git('update-index', '--add', '--cacheinfo', mode+','+oid+','+prefix+name)
+                allowed.add(prefix+name)
+                count += 1
+            require(count == 6, 'Missing archived package or checksum')
         for name in sorted(PAGE_FILES):
             dest = PREFIX + name
             item = inventory[name]

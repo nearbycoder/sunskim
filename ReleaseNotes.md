@@ -2,6 +2,39 @@
 
 **[Play in your browser](https://nearbycoder.github.io/sunskim/play/)** · **[Download SUNSKIM](https://nearbycoder.github.io/sunskim/#download)** · [Watch the gameplay trailer](https://nearbycoder.github.io/sunskim/assets/sunskim-trailer.mp4)
 
+## 2.1.1 for browsers and portable apps
+
+### Stay in view
+
+Walk behind a solar panel, drive past a hopper or back up against a ridge. The camera now clears the ground and fades the part of the scenery that blocks your view. The surface and structures still stop movement. Cycling the camera gives you a helmet view and a higher angle for tight turns.
+
+### Tune the controls
+
+Choose **Test your controller** under [Controls](https://nearbycoder.github.io/sunskim/#controls). Push either stick to see the motion before and after the game’s dead zone and response curve. Choose **Check drift**, let both sticks rest for three seconds, then try the suggested value. You can also drag the dials or use the arrow keys without a gamepad. The preview runs on your device. Set your preferred values in the game’s **Settings**.
+
+### Follow the prompts
+
+The shortcut for remote delivery now follows the active controller even when you switch with a full tank. If a crewmate earns a rank, the cargo panel updates while you stand still. Your first conveyor also tells you when the payment is due.
+
+On Android, a quick trigger release between frames now stops sweeping. A second tap of LT switches continuous sweep back off, even if you rest the trigger partway down.
+
+### Plan a shift
+
+See the [next 10, 20, 30 or 60 minutes](https://nearbycoder.github.io/sunskim/guide/?grade=0#plan) from any grade. Read a save to start partway through a grade. Choose an upcoming blueprint to see its equipment and tuning options. The estimates include delivery time from simulated solo campaigns. Your save stays on your device.
+
+### Take a shift to your phone
+
+Open [phone setup](https://nearbycoder.github.io/sunskim/#install) on a computer and scan the QR code with your phone, or follow the link on the phone itself. To keep your progress, export a backup from **Campaign saves** first. Once you’ve installed the browser game, open its icon while online and wait for **Offline ready**. Import the backup there to resume.
+
+### Display and saves
+
+- A steady 30 FPS at a 30 FPS limit keeps the automatic resolution from dropping. The meter counts frames the game draws, including when the limit falls between screen refreshes.
+- Changing **Display size** on Android pauses a live shift and resizes the controls. Tap **Resume shift** to carry on. A workshop that was already open keeps your selection.
+- Wait for **Campaign imported** or **New shift started** before closing the game. Both messages now appear after your device has saved the change. You can safely reload as soon as you see the confirmation.
+- Existing 2.x campaigns carry forward. The browser and portable editions exchange `.sunskim` backups in **Campaign saves**. The Windows Unreal edition stays on 2.1.0 with its own saves.
+
+[Downloads](https://nearbycoder.github.io/sunskim/#download) · [Checksums](https://nearbycoder.github.io/sunskim/downloads/2.1.1/SHA256SUMS.txt) · [Android tests](Platforms/Android/VALIDATION.md) · [Verification](Verification.md)
+
 ## 2.1.0 for every edition
 
 ### Plan a loadout

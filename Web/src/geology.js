@@ -73,8 +73,8 @@ function mineral(grain) {
   return mat;
 }
 export class Outcrops {
-  constructor(scene,grain) {
-    const mat=mineral(grain),temp=new T.Object3D();
+  constructor(scene,grain,cover) {
+    const mat=cover.material(mineral(grain)),temp=new T.Object3D();
     this.batches=Array.from({length:4},(_,i)=>{
       const rock=new T.InstancedMesh(basalt(i+1,i===3),mat,i===3?840:256);
       rock.frustumCulled=false;

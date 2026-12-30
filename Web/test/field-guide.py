@@ -5,6 +5,7 @@ or -LongShift test run. Only the generated slot and the QA fixtures are served.
 """
 from argparse import ArgumentParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from hashlib import sha256
 import mimetypes
 import os
 from pathlib import Path
@@ -20,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
 
-def check(shell, docs, label, engine='chromium', cached_cargo=False):
+def guide_fixtures(label, cached_cargo):
     if not re.fullmatch('[a-zA-Z0-9_-]+', label):
         raise ValueError('Use a Verify.ps1 label')
     folder = (ROOT/'QA'/label/'SaveGames').resolve(strict=True)
@@ -31,11 +32,20 @@ def check(shell, docs, label, engine='chromium', cached_cargo=False):
         raise ValueError('Unexpected save location')
     cargo=(ROOT/'BuildLogs/GuideCargo.sunskim').read_bytes() if cached_cargo else subprocess.run(
         ['bun',str(HERE/'guide-cargo.mjs')],stdout=subprocess.PIPE,timeout=30,check=True).stdout
-    fixtures = {'/early':slot.read_bytes(), '/late':(ROOT/'BuildLogs/FleetTest.sunskim').read_bytes(),
-                '/cargo':cargo,
-                '/gate':(ROOT/'BuildLogs/Approach97.sunskim').read_bytes(),
-                '/array':(ROOT/'BuildLogs/Approach99.sunskim').read_bytes(),
-                '/fixture':(HERE/'field-guide.html').read_bytes()}
+    return {'/early':slot.read_bytes(), '/late':(ROOT/'BuildLogs/FleetTest.sunskim').read_bytes(),
+            '/cargo':cargo,
+            '/gate':(ROOT/'BuildLogs/Approach97.sunskim').read_bytes(),
+            '/array':(ROOT/'BuildLogs/Approach99.sunskim').read_bytes(),
+            '/fixture':(HERE/'field-guide.html').read_bytes()}
+
+
+def check(shell, docs, label, engine='chromium', cached_cargo=False, controller=False, simulate_focus=False):
+    fixtures = ({'/fixture':(HERE/'controller-check.html').read_bytes()} if controller
+                else guide_fixtures(label,cached_cargo))
+    if simulate_focus:
+        fixtures['/fixture'] = fixtures['/fixture'].replace(b'const simulatedFocus=false;', b'const simulatedFocus=true;')
+    if not controller:
+        print('SUNTEST guide', engine, sha256((docs/'guide/guide.js').read_bytes()).hexdigest(), flush=True)
     unexpected = []
 
     class Fixture(BaseHTTPRequestHandler):
@@ -58,7 +68,7 @@ def check(shell, docs, label, engine='chromium', cached_cargo=False):
                 if not file.is_relative_to(docs) or not file.is_file():
                     unexpected.append('Unknown asset')
                     return self.send_error(404)
-                if file.suffix not in ('.js','.html','.woff2','.png','.webp','.css'):
+                if file.suffix not in ('.js','.html','.woff2','.png','.webp','.css','.jpg'):
                     unexpected.append('Unnecessary resource')
                     return self.send_error(403)
                 data = file.read_bytes()
@@ -107,7 +117,7 @@ def check(shell, docs, label, engine='chromium', cached_cargo=False):
                         if 'SUNTEST PASS' in text:
                             return
                     time.sleep(.15)
-                raise RuntimeError('No guide result')
+                raise RuntimeError('No fixture result')
             finally:
                 if process.poll() is None:
                     process.terminate()
@@ -120,13 +130,18 @@ if __name__=='__main__':
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('shell',type=Path,nargs='?')
     parser.add_argument('--engine',choices=['chromium','firefox','webkitgtk'],default='chromium')
+    parser.add_argument('--controller-check',action='store_true',help='Test the optional controller preview with no saves')
+    parser.add_argument('--simulate-focus',action='store_true',
+                        help='Simulate focus only in the controller fixture on an inactive display')
     parser.add_argument('--cached-cargo',action='store_true',help='Use BuildLogs/GuideCargo.sunskim from guide-cargo.mjs')
     parser.add_argument('--docs',type=Path,default=ROOT/'docs')
     parser.add_argument('--native-run',default='V2NativeSmoke')
     args = parser.parse_args()
+    if args.simulate_focus and not args.controller_check:
+        parser.error('Simulated focus requires --controller-check')
     if (args.engine!='webkitgtk')!=bool(args.shell):
         parser.error('Supply an executable for Chromium or Firefox. Omit it for WebKitGTK.')
     if args.engine!='chromium' and not (sys.platform.startswith('linux') and os.getenv('DISPLAY')):
         parser.error('Run this test on a private Linux display such as Xvfb')
     check(args.shell.resolve(strict=True) if args.shell else None,args.docs.resolve(strict=True),
-          args.native_run,args.engine,args.cached_cargo)
+          args.native_run,args.engine,args.cached_cargo,args.controller_check,args.simulate_focus)

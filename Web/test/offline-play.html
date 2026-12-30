@@ -258,6 +258,7 @@ async function run() {
   click('#back');
   assert(screenIs('game'),'Offline resume');
   if(typeof mouseRoute==='function') await mouseRoute();
+  if(typeof replacementRoute==='function') await replacementRoute();
   await resumeOnWeb();
   console.log('SUNTEST PASS offline production | '+live[0]+' | '+files+' files | reload, '+cargo+' credits, six survey routes, offline sweep and range read');
 }

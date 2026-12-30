@@ -1,0 +1,34 @@
+{
+  "before": {
+    "cleaned": 17450632,
+    "cargo": 58641,
+    "grade": 70,
+    "trips": 298,
+    "sent": 17391991,
+    "ranks": 2240,
+    "sha256": "43a3c86ea7bfc2691725ecaf9817a30e81c0895117c5a9444bd39ffa3da78459"
+  },
+  "trip": {
+    "grade": 70,
+    "load": 58641,
+    "capacity": 194370,
+    "trip": 299
+  },
+  "change": {
+    "prior": 17450632,
+    "cargo": 58641,
+    "priorSent": 17391991,
+    "collected": 51117,
+    "sent": 79518
+  },
+  "after": {
+    "cleaned": 17501749,
+    "cargo": 30240,
+    "grade": 70,
+    "trips": 300,
+    "sent": 17471509,
+    "ranks": 2240,
+    "sha256": "f135e690fe8feb00b8edee9f63fa3f8a42c5d28a8308d78ff5c85ed21521557a"
+  },
+  "testSeconds": 72.639
+}

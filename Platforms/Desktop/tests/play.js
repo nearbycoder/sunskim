@@ -23,6 +23,30 @@
     check(b&&!b.disabled,'Unavailable '+action);
     b.click();
   }
+  // Keep exports in the private webview. Only the unmodified release
+  // exercises the platform file chooser, in a separate isolated desktop.
+  async function exportShift() {
+    click('pause');
+    click('files');
+    let json;
+    const create=URL.createObjectURL;
+    function cancel(event) {
+      if(event.target.closest('a[download]')) event.preventDefault();
+    }
+    try {
+      document.addEventListener('click',cancel,true);
+      URL.createObjectURL=blob=>{
+        if(blob.type==='application/json') json=blob;
+        return create.call(URL,blob);
+      };
+      click('export');
+    } finally {
+      URL.createObjectURL=create;
+      document.removeEventListener('click',cancel,true);
+    }
+    check(json&&json.size>0,'export');
+    return json.text();
+  }
   window.addEventListener('error',e=>ping('FAIL '+String(e.message).slice(0,120)));
   window.addEventListener('unhandledrejection',e=>ping('FAIL '+String(e.reason).slice(0,120)));
   ping('START game loaded');
@@ -33,9 +57,38 @@
   check(q('#world').getContext('webgl2'),'WebGL 2');
   check(!document.hidden,'hidden renderer');
   const saved=Number(localStorage.getItem('SUNTEST-cargo')||0);
+  const backup=localStorage.getItem('SUNTEST-export');
+  const resumed=localStorage.getItem('SUNTEST-step');
   check(read('begin-label')===(saved?'Continue shift':'Start shift'),'save prompt');
   click('begin');
   check(screenIs('game'),'play');
+  if(resumed==='reset') {
+    await until(()=>number('credits')===0&&number('load')===0,'reset balance');
+    const empty=JSON.parse(await exportShift());
+    check(!empty.data.cleaned&&!empty.data.trips,'reset persisted');
+    const files=new DataTransfer();
+    files.items.add(new File([backup],'shift.sunskim',{type:'application/json'}));
+    const input=q('#import-save');
+    input.files=files.files;
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+    await until(()=>screenIs('accept'),'import review');
+    localStorage.setItem('SUNTEST-step','import');
+    ping('IMPORT empty shift verified');
+    click('accept');
+    await until(()=>screenIs('game')&&read('toast')==='Campaign imported','import commit');
+    location.reload();
+    return;
+  }
+  if(resumed==='import') {
+    await until(()=>number('credits')===saved&&number('load')===0,'import balance');
+    const source=JSON.parse(backup), restored=JSON.parse(await exportShift());
+    for(const field of ['cleaned','sent','credits','load','fees','trips','grade','found','ranks','lines','relays']) {
+      check(JSON.stringify(source.data[field])===JSON.stringify(restored.data[field]),'import '+field);
+    }
+    check(source.data.sent===saved&&JSON.stringify(source.terrain)===JSON.stringify(restored.terrain),'restored terrain');
+    ping('PASS WebGL2, movement, delivery, garage, survey, save, reset and import reloads. Credits '+saved);
+    return;
+  }
   if(saved) {
     await until(()=>number('credits')===saved&&number('load')===0,'restoring');
     press('KeyM');
@@ -47,7 +100,15 @@
     await until(()=>screenIs('game')&&q('#arch').hidden,'unmarking a survey route');
     press('KeyM');click('back');
     check(screenIs('game'),'resuming');
-    ping('PASS WebGL2, movement, delivery, garage, survey and save reload. Credits '+saved);
+    localStorage.setItem('SUNTEST-export',await exportShift());
+    press('Escape');
+    check(screenIs('pause'),'return from exports');
+    click('reset');
+    localStorage.setItem('SUNTEST-step','reset');
+    ping('RESET saved balance '+saved);
+    click('restart');
+    await until(()=>screenIs('game')&&read('toast')==='New shift started','reset commit');
+    location.reload();
     return;
   }
   ping('READY WebGL2 and portable controls');

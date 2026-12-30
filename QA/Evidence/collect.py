@@ -340,7 +340,64 @@ def shift_markers(text):
     return levels,samples
 
 
-def unreal_endurance(label, manual=False):
+def partial_handoff(label):
+    """Verify the short Development pilot from the shuttle through the next pass."""
+    text = log(label)
+    check('SUNTEST LIVE start total=18312665 cap=16 smoke=1' in text,'Not a partial tank test')
+    trip = fields(extract(r'SUNTEST HANDOFF (.*)',text)[0],'grade load capacity trip')
+    plan = fields(extract(r'SUNTEST PLAN (.*)',text)[0],'grade priority count paid cost before after')
+    end = fields(extract(r'SUNTEST END failures=0 endurance=smoke (.*)',text)[0],
+                 'frames elapsed wall active cleaned total grades cadence ranks trips local belt remote '
+                 'lines relays saves reopens tools rigs shipped carried transit polished')
+    check(trip['grade']==0 and trip['trip']==1 and 0<trip['load']<trip['capacity']==6200,
+          'No partial shuttle delivery')
+    _,prices = campaign_costs(end['total'])
+    check(plan['paid']==0 and plan['count']>=1 and plan['before']==trip['load'] and
+          plan['before']-plan['after']==plan['cost']==sum(prices[:plan['count']]),'Unexpected order')
+    check(end['ranks']>=plan['count'] and end['local']>=1 and end['reopens'] and
+          end['cleaned']>trip['load'] and end['shipped']>=trip['load'] and
+          end['cleaned']==end['shipped']+end['carried']+end['transit'],'Failed to resume')
+    emit('PartialHandoff.json',json.dumps(dict(trip=trip,plan=plan,final=end),indent=2))
+    picture(QA/label/'FirstLoad.png','PartialHandoff')
+    print('PASS shuttle arrival, payment, manual order and resume',trip)
+
+
+def replay_handoff(label):
+    """Check a copy of a stalled pilot's slot against the independently reopened save."""
+    import struct
+    import zlib
+    text = log(label)
+    trip = fields(extract(r'SUNTEST HANDOFF (.*)',text)[0],'grade load capacity trip')
+    change = fields(extract(r'SUNTEST RECOVERY (.*)',text)[0],'prior cargo priorSent collected sent')
+    end = fields(extract(r'SUNTEST END failures=0 endurance=recovery (.*)',text)[0],
+                 'frames elapsed wall active cleaned total grades cadence ranks trips local belt remote '
+                 'lines relays saves reopens tools rigs shipped carried transit polished')
+    slotdir = QA/label/'SaveGames'
+    before = slotdir/'SunskimTest_Handoff.sun'
+    after, = [p for p in slotdir.glob('SunskimTest_*.sun') if p!=before]
+    def totals(path):
+        raw = path.read_bytes()
+        u = lambda n: struct.unpack_from('<I',raw,n)[0]
+        check(u(0)==0x32534B56 and u(4)==18312665 and u(len(raw)-4)==zlib.crc32(raw[:-4]),
+              'Invalid Unreal test checkpoint')
+        return dict(cleaned=u(8),cargo=u(84),grade=u(220),trips=u(228),sent=u(232),
+                    ranks=sum(u(i) for i in range(244,292,4)),sha256=sha256(raw).hexdigest())
+    a,b = totals(before),totals(after)
+    check(0<trip['load']==a['cargo']==change['cargo']<trip['capacity'] and
+          a['grade']==trip['grade'] and a['sent']==change['priorSent'] and
+          a['cleaned']==change['prior']==a['sent']+a['cargo'] and
+          a['trips']+1==trip['trip']<=b['trips'],'Wrong preflight totals')
+    check(b['sent']-a['sent']==change['sent']>=a['cargo'] and
+          b['cleaned']-a['cleaned']==change['collected']>0 and
+          b['cleaned']==b['cargo']+b['sent'] and end['reopens'] and end['local'] and
+          end['elapsed']>end['wall'],'No recovery or resumption on disk')
+    emit('ReplayedHandoff.json',json.dumps(dict(before=a,trip=trip,change=change,after=b,
+         testSeconds=end['wall']),indent=2))
+    picture(QA/label/'FirstLoad.png','ReplayedHandoff')
+    print('PASS replayed cargo handoff',trip,change)
+
+
+def unreal_endurance(label, manual=False, solo=False):
     text = log(label)
     check('SUNTEST LIVE start total=18312665 cap=16 smoke=0' in text,'Wrong test configuration')
     levels,samples = shift_markers(text)
@@ -358,14 +415,25 @@ def unreal_endurance(label, manual=False):
     periods = [row['period'] for row in levels]
     gaps = [round(row['wall']-(levels[i-1]['wall'] if i else 0),3) for i,row in enumerate(levels)]
     check(sum(300<=p<=600 for p in periods)==final['cadence'],'Cadence mismatch')
-    for row,delta in zip(levels,gaps):
+    active = [round(row['active']-(levels[i-1]['active'] if i else 0),3) for i,row in enumerate(levels)]
+    for row,delta,work in zip(levels,gaps,active):
+        check(419.9<=work<=row['period']+.25 and delta+.25>=row['period'],'Inconsistent productive time')
         row['wallInterval'] = delta
+        row['activeInterval'] = work
+    samples[0]['windowFps'] = ''
+    for prev,cur in zip(samples,samples[1:]):
+        cur['windowFps'] = round((cur['frames']-prev['frames'])/(cur['wall']-prev['wall']),3)
+        check(cur['windowFps']>0,'No rendered frames between checkpoints')
     summary = dict(engine='Unreal',resolution='960x540',frameCap=16,realtime=True,
                    **final,wallMinSeconds=min(gaps),wallMaxSeconds=max(gaps),
                    wallMeanSeconds=round(statistics.mean(gaps),3),wallWithinTarget=sum(300<=p<=600 for p in gaps),
+                   activeMinSeconds=min(active),activeMaxSeconds=max(active),lastGradeWall=levels[-1]['wall'],
+                   minSampleFps=min(s['windowFps'] for s in samples[1:]),
                    minGradeSeconds=min(periods),maxGradeSeconds=max(periods),
                    minSampleMiB=min(s['rssMiB'] for s in samples),maxSampleMiB=max(s['rssMiB'] for s in samples))
     base = 'WallClockPlans' if manual else 'WallClockUnreal'
+    if solo:
+        base += 'Solo'
     if manual:
         plans = [fields(line,'grade priority count paid cost before after')
                  for line in re.findall(r'SUNTEST PLAN (.*)', text)]
@@ -386,8 +454,9 @@ def unreal_endurance(label, manual=False):
     table(base+'Samples.csv',samples)
     emit(base+'.json',json.dumps(summary,indent=2))
     shots = ['Plan01','Plan02','Restored'] if manual else ['MovingDust','Shift36','Shift60','Restored']
+    prefix = ('Solo' if solo else '')+('Manual' if manual else 'Live')
     for name in shots:
-        picture(QA/label/(name+'.png'),('Manual' if manual else 'Live')+name)
+        picture(QA/label/(name+'.png'),prefix+name)
     print('PASS Unreal endurance',summary)
 
 
@@ -453,7 +522,8 @@ def rendered_endurance(path):
     final = data['final']
     event, = data['events']
     rows, samples = data['records'], data['samples']
-    check(len(samples)>90 and data['elapsed']-samples[-1]['elapsed']<310, 'Missing rendered samples')
+    check(len(samples)>90 and samples[0]['elapsed']<1 and
+          0<=data['elapsed']-samples[-1]['elapsed']<315, 'Missing rendered samples')
     cols = 'elapsed wall frames saves grade ranks credits trips cleaned held shipped freight fees lines relays cores slot done'.split()
     def numbers(point):
         check(all(type(point[k]) in (int,float,bool) and point[k]>=0 for k in cols), 'Non-numeric data')
@@ -461,7 +531,12 @@ def rendered_endurance(path):
         return {k:point[k] for k in cols}
     trace = [numbers(p) for p in samples]
     for a,b in zip(trace,trace[1:]):
-        check(299<b['elapsed']-a['elapsed']<303 and b['frames']>a['frames'] and b['wall']>a['wall'],
+        # The loop takes its next reading after 300 seconds. An in-progress
+        # shuttle trip and handoff finish before control returns to that loop.
+        # Grade intervals use separate timestamps, never this sample clock.
+        span = b['elapsed']-a['elapsed']
+        check(299.999<=span<315 and (span<303 or b['trips']>a['trips']) and
+              b['frames']>a['frames'] and b['wall']>a['wall'],
               'Rendered sampling gap')
         check(all(b[k]>=a[k] for k in ['saves','grade','ranks','trips','cleaned','shipped','fees','lines','relays','cores']),
               'Rendered checkpoint regressed')
@@ -699,6 +774,75 @@ def handset_endurance(path):
     print('PASS WebGL touch campaign',data['orders'],'purchases,',data['wall'],'seconds')
 
 
+def linux_transfers():
+    """Reconcile files saved through GTK, including the return trip from a browser."""
+    import tarfile
+    box = LOGS/'DesktopV2/LinuxFinal211'
+    archive = ROOT/'Release/2.1.1/Downloads/Sunskim-2.1.1-Linux-x86_64.tar.gz'
+    with tarfile.open(archive, 'r:gz') as tar:
+        game, = [p for p in tar if p.isfile() and Path(p.name).name=='Sunskim']
+        check(game.mode & 0o111 and tar.extractfile(game).read()==(box/'Sunskim').read_bytes(),
+              'Linux executable differs from archive')
+    check('Test stopped ' in read(box/'probe.txt'),'Incomplete Linux run')
+    for name in ('Back','Postgame'):
+        result = read(LOGS/('V211LinuxStable'+name+'.run.txt'))
+        check('PASS offline production | sunskim-vesper-'+OFFLINE_IDS['2.1.1'] in result and
+              'rejected corrupt and cancelled replacement' in result,'Missing browser return')
+        if name=='Postgame':
+            check('72 clean worksites, 72 cores, 2304 ranks, offline reload' in result,'Missing postgame')
+    rows, states = [], {}
+    for key in ('first','kept','back','paid','late','sixty','victory','finale','cold','postgame'):
+        raw = (box/(key+'.sunskim')).read_bytes()
+        obj = json.loads(raw)
+        check(obj['game']=='sunskim' and obj['version']==2 and len(raw)<=4*1024**2,'Wrong file format')
+        states[key] = obj
+        d = obj['data']
+        check(d['total']==18368263 and d['cleaned']==d['sent']+d['load'] and
+              not d['locker'] and not d['packets'] and not d['flight'],'Lost cargo')
+        source = dict(back='Browser',postgame='Browser',late='Fleet fixture',victory='Android 2.1.1')
+        rows.append(dict(test=key,source=source.get(key,'Linux'),bytes=len(raw),sha256=sha256(raw).hexdigest(),
+                         grade=d['grade'],cleaned=d['cleaned'],sent=d['sent'],aboard=d['load'],
+                         trips=d['trips'],credits=d['credits'],fees=d['fees'],conveyors=len(d['lines']),
+                         relays=len(d['relays']),ranks=sum(d['ranks']),cores=sum(d['found'])))
+    check(rows[0]['sha256']==rows[1]['sha256'],'Cancelled replacement changed the original')
+    check(rows[4]['sha256']==sha256((LOGS/'FleetTest.sunskim').read_bytes()).hexdigest() and
+          rows[6]['sha256']==sha256((LOGS/'AndroidV2/Signed211SignedMax.sunskim').read_bytes()).hexdigest(),
+          'Unexpected imported campaign')
+    for a,b,changed in [('first','back','elapsed cleaned load travel up front'),
+                        ('back','paid','elapsed credits sent trips load up front bookmark'),
+                        ('late','sixty','elapsed front'),('victory','finale','elapsed'),
+                        ('finale','cold','elapsed'),('cold','postgame','elapsed up front')]:
+        left,right = states[a],states[b]
+        check((left['terrain']!=right['terrain'])==(a=='first'),'Unexpected change in glass')
+        old,new = left['data'],right['data']
+        # Travel in the restored campaign can advance the play clock by a
+        # frame. The time of victory and every economy field must stay fixed.
+        check(old['elapsed']<=new['elapsed'] and old['completedAt']==new['completedAt'],
+              'Campaign clock changed incorrectly in '+b)
+        if a=='late':
+            check(math.dist(old['front'],new['front'])<1e-8,'Camera moved during grade 60 restore')
+        check(old.keys()==new.keys() and all(new[k]==v for k,v in old.items() if k not in changed.split()),
+              'Unexpected change in '+b)
+    first,back,paid = (states[n]['data'] for n in ('first','back','paid'))
+    check(first['load']>0 and back['load']>first['load']+100 and back['trips']==0 and
+          back['sent']==back['credits']==paid['load']==0 and paid['sent']==back['load']==paid['credits']
+          and paid['trips']==1 and paid['bookmark'] and math.dist(paid['bookmark'][0],back['up'])<1e-8,
+          'Wrong first sale')
+    check(rows[5]['grade']==60 and rows[5]['ranks']==1920 and rows[5]['conveyors']==39 and
+          rows[8]['grade']==rows[8]['cores']==72 and rows[8]['ranks']==2304 and
+          rows[8]['conveyors']==55 and rows[8]['relays']==18 and
+          states['cold']['data']['up']!=states['postgame']['data']['up'],'Missing late-game travel')
+    table('Linux211Transfer.csv',rows)
+    for name in ('Swept','ReviewLate','LoadAgain','Deliver','LateGarage','WorkshopCompact','FinaleCold'):
+        # Exclude the empty area around the application on the virtual display.
+        with Image.open(box/(name+'.png')) as image:
+            rgb = image.convert('RGB')
+            area = (51,61,471,635) if name=='WorkshopCompact' else (51,61,972,579)
+            check(rgb.getbbox()==area,'Wrong Linux viewport')
+            rgb.crop(area).save(OUT/('Linux211'+name+'.webp'), quality=91, method=5)
+    print('PASS Linux file dialogs, cancelled replacement, two restarts and',len(rows),'save records')
+
+
 def android_update():
     # Re-read just this generated campaign's numeric history. No raw saves or
     # device logs belong in a release or the evidence directory.
@@ -764,11 +908,560 @@ def android_workshop():
     print('PASS 2.1 Android transfer and completed shift')
 
 
-def browser_offline(prefix):
-    """Read only game checkpoints from console logs for the 2.1.0 release."""
+def signed_receipts(guest, stem, serial):
+    """Compare the bytes the Android guest exported with the files read on the host."""
+    total = 18368263
+    cuts, prices = campaign_costs(total)
+    rows, states = [], {}
+    for name in ('Pad','PadWeb','Paid','Approach97','Remote','Approach99','Victory','Max','MaxWeb','Return'):
+        fixture = name.startswith('Approach')
+        from_web = name.endswith('Web')
+        src = guest.parent/(name+'.sunskim') if fixture else guest/(stem+name+'.sunskim')
+        raw = src.read_bytes()
+        digest = sha256(raw).hexdigest()
+        if not fixture:
+            filename = {'PadWeb':'Browser','MaxWeb':'After'}.get(name,'SUNSKIM')
+            check(digest+'  /sdcard/'+filename+'.sunskim' in serial,'Missing Android transfer '+name)
+        data = states[name] = json.loads(raw)
+        check(data['game']=='sunskim' and data['version']==2 and len(raw)<=4*1024**2,
+              'Unsupported save format')
+        d = data['data']
+        count, cores = sum(d['ranks']),sum(d['found'])
+        check(d['total']==total and 0<=d['sent']<=d['cleaned']<=total and
+              d['cleaned']==d['sent']+d['load'] and not d['locker'] and
+              not d['flight'] and not d['packets'],'Unaccounted cargo in '+name)
+        check(len(d['ranks'])==12 and all(0<=v<=192 for v in d['ranks']) and
+              0<=cores<=72 and 0<=d['claimed']<64 and 0<=d['fees']<=d['sent'] and
+              d['sent']-d['fees']+cores*12500+d['claimed'].bit_count()*35000-sum(prices[:count])
+              ==d['credits'],'Balance mismatch in '+name)
+        source = 'Pilot' if fixture else 'Browser' if from_web else 'Android'
+        rows.append(dict(test=name,source=source,bytes=len(raw),sha256=digest,grade=d['grade'],
+                         cleaned=d['cleaned'],sent=d['sent'],aboard=d['load'],trips=d['trips'],
+                         credits=d['credits'],fees=d['fees'],conveyors=len(d['lines']),
+                         relays=len(d['relays']),ranks=count,cores=cores))
+    for a,b,changed in [('Pad','PadWeb','cleaned load travel'),
+                        ('PadWeb','Paid','credits sent trips load lift ranks bookmark'),
+                        ('Approach97','Remote','cleaned credits sent trips load fees altView travel'),
+                        ('Approach99','Victory','cleaned completedAt credits sent load grade claimed travel ranks'),
+                        ('Victory','Max','credits sent trips load fees travel found'),
+                        ('Max','MaxWeb','')]:
+        left,right = states[a],states[b]
+        check((left['terrain']!=right['terrain'])==(a in ('Pad','Approach97','Approach99')),
+              'Unexpected terrain change in '+b)
+        old,new = left['data'],right['data']
+        allowed = {'elapsed','up','front',*changed.split()}
+        check(old.keys()==new.keys() and all(new[k]==v for k,v in old.items() if k not in allowed)
+              and new['elapsed']>=old['elapsed'] and new['up']!=old['up'],'Unexpected change in '+b)
+    pad,web,paid,start,remote,last,win,done,returned,cold = [s['data'] for s in states.values()]
+    check(pad['grade']==0 and pad['sent']==pad['credits']>0 and pad['trips']==1 and
+          len(pad['lines'])==1 and pad['load']>0 and web['load']>pad['load']+100 and
+          web['travel']>pad['travel'],'Missing conveyor sale or browser sweep')
+    check(paid['trips']==2 and paid['sent']==web['sent']+web['load'] and not paid['load'] and
+          paid['ranks']==[0,0,1,0,0,0,0,0,1,0,0,0] and paid['credits']==paid['sent']-sum(prices[:2]) and
+          math.dist(paid['bookmark'][0],web['up'])<1e-8,'Wrong workshop order or shuttle return')
+    shipment = remote['sent']-start['sent']
+    check(start['cleaned']*100<total*97<=remote['cleaned']*100 and not remote['load'] and
+          remote['credits']-start['credits']==shipment*4//5 and
+          remote['trips']==start['trips']+1,'Wrong remote shipment')
+    check(last['cleaned']<cuts[-1] and win['grade']==72 and win['completedAt']>=72*420 and
+          win['cleaned']==total and win['load']==last['load']+cuts[-1]-last['cleaned'] and
+          win['sent']==last['sent']+total-cuts[-1] and win['ranks']==[192]*12 and
+          sum(win['found'])==70 and win['claimed']==63,'Wrong orbital finish')
+    check(sum(done['found'])==72 and done['trips']==win['trips']+1 and
+          done['credits']==win['credits']+win['load']*4//5+2*12500 and not done['load'] and
+          len(returned['lines'])==55 and len(returned['relays'])==18,'Missing last two cores')
+    check(states['MaxWeb']['terrain']==states['Return']['terrain'] and
+          cold.keys()==returned.keys() and cold['elapsed']>returned['elapsed'] and
+          math.dist(cold['front'],returned['front'])<1e-8 and
+          all(cold[k]==v for k,v in returned.items() if k not in ('elapsed','front')),
+          'Completed campaign changed after reset, import and Android restart')
+    return rows
+
+
+def android_signed():
+    """Require both APK digests and reconcile the two browser round trips."""
+    guest = LOGS/'AndroidV2'
+    serial = read(guest/'Signed211Guest.txt').replace('\r','')
+    actual = re.findall(r'^([0-9a-f]{64})  S\.apk$',serial,re.M)
+    expected = [sha256((ROOT/'Release'/version/'Downloads'/('Sunskim-'+version+'-Android.apk'))
+                       .read_bytes()).hexdigest() for version in ('2.1.0','2.1.1')]
+    check(expected==actual and serial.count('\nSuccess\n')==2 and
+          'versionCode=20101 ' in serial and 'Crash records 0' in serial,'Wrong guest update')
+    rows = signed_receipts(guest,'Signed211Signed',serial)
+    for trial,index in [('Back',0),('Postgame',7)]:
+        report = read(LOGS/('V211Signed'+trial+'.run.txt'))
+        before = rows[index]
+        check('PASS offline production | sunskim-vesper-'+OFFLINE_IDS['2.1.1'] in report and
+              f"transfer | {before['cleaned']} cleaned, {before['credits']} credits, " in report and
+              'rejected corrupt and cancelled replacement' in report,'Wrong browser transfer')
+        if trial=='Postgame':
+            check('72 clean worksites, 72 cores, 2304 ranks, offline reload' in report,'Missing postgame')
+    table('Android211Signed.csv',rows)
+    for name in ('Quote','Unpaid','Resumed','Paid','Free14','Free19','Free27','Free32','Free41','Tall',
+                 'Cold','Restored','ImportCold','Rank','Tank','Locked','Keys97','Touch97','Ship97',
+                 'RemoteCold','Workshop99','Victory','ColdVictory','LastCore','NewShiftSeen','NewShiftCold',
+                 'ReturnSeen','ReturnCold'):
+        picture(guest/'Guest'/('SignedPad'+name+'.png'),'Android211Signed'+name)
+    print('PASS signed update, exports, rank costs, remote fees, orbital finish and final browser reload')
+
+
+def android_camera():
+    """Verify Android display changes, two browser transfers and the final workshop."""
+    from PIL import ImageChops, ImageStat
+    guest = LOGS/'AndroidV2'
+    rows, states = [], {}
+    base = [0,0,0,1,1,0,0,1,0,0,0,0]
+    haul = [0,0,1]+base[3:]
+    steps = [
+        ('Back','Browser preview',None,7308,136,2,2682,base),
+        ('Resize','Android 2.1.1','Back',7308,776,2,2682,base),
+        ('ResizeWeb','Browser 2.1.1','Resize',7308,892,2,2682,base),
+        ('Haul','Android 2.1.1','ResizeWeb',8200,0,3,2032,haul),
+        ('Max','Android 2.1.1',None,18368263,0,255,5195484,[192]*12),
+        ('Postgame','Browser 2.1.1','Max',18368263,0,255,5195484,[192]*12)
+    ]
+    for name, source, before, sent, load, trips, credits, ranks in steps:
+        raw = (guest/('Portable211'+name+'.sunskim')).read_bytes()
+        doc = json.loads(raw)
+        check(doc['game']=='sunskim' and doc['version']==2,'Unknown mobile campaign')
+        states[name] = d = doc['data']
+        check(d['total']==18368263 and d['cleaned']==sent+load and d['load']==load and
+              d['sent']==sent and d['trips']==trips and not d['packets'] and not d['locker'] and
+              not d['flight'],'Unexpected cargo or delivery')
+        check(d['credits']==credits and d['ranks']==ranks,'Unexpected balance or purchase')
+        if name in ('Max','Postgame'):
+            check(d['completedAt']>=8*3600 and d['grade']==72 and sum(d['found'])==72 and
+                  d['fees']==99867 and len(d['lines'])==55 and len(d['relays'])==18,'Incomplete campaign')
+        else:
+            check(d['grade']==0 and not d['fees'] and not any(d['found']) and not d['claimed'] and
+                  not d['relays'] and len(d['lines'])==1 and credits==sent-1542*sum(ranks),'Early workshop')
+        if before:
+            old = states[before]
+            check(d['up']!=old['up'] and all(d[k]==old[k] for k in
+                  ('completedAt','found','lines','relays','vehicle','fees')),'Transfer or movement failed')
+            if name=='Haul':
+                # The shuttle records the strip for the return journey. It
+                # adds no distance to the pilot's walking odometer.
+                check(d['elapsed']>old['elapsed'] and d['travel']==old['travel'] and
+                      d['bookmark'] and math.dist(d['bookmark'][0],old['up'])<1e-8,
+                      'Lost the shuttle return point')
+            elif name!='Postgame':
+                check(d['elapsed']>old['elapsed'] and d['travel']>old['travel'],'No travel recorded')
+        rows.append(dict(test=name,source=source,bytes=len(raw),sha256=sha256(raw).hexdigest(),
+                         grade=d['grade'],cleaned=d['cleaned'],sent=sent,aboard=load,trips=trips,credits=credits,
+                         fees=d['fees'],conveyors=len(d['lines']),relays=len(d['relays']),ranks=sum(ranks),
+                         cores=sum(d['found'])))
+    table('Android211Transfer.csv',rows)
+    for name in ('ResizeWeb','Postgame'):
+        report = read(LOGS/('V211Phone'+name+'.run.txt'))
+        check('PASS offline production | sunskim-vesper-'+OFFLINE_IDS['2.1.1-camera'] in report and
+              'rejected corrupt and cancelled replacement' in report,'Missing browser transfer')
+        if name=='Postgame':
+            check('72 clean worksites, 72 cores, 2304 ranks, offline reload' in report,'Missing postgame')
+    scales = json.loads(read(guest/'Scale211.json'))
+    expected = {(w,h,d) for w,h in ((620,1024),(1024,620))
+                for d in (140,160,192,210,240,260,280,300,320)}
+    checked = []
+    for obs in scales:
+        w,h,dpi = [obs[k] for k in ('width','height','dpi')]
+        check((w,h,dpi) in expected and obs['ratio']==dpi/160,'Unexpected display configuration')
+        expected.remove((w,h,dpi))
+        row = dict(width=w,height=h,dpi=dpi,ratio=obs['ratio'])
+        for axis,size in [('Width',w),('Height',h)]:
+            page = obs['inner'+axis]
+            screen = obs['screen'+axis]
+            check(abs(page-screen)<=1 and abs(screen-size/obs['ratio'])<=1,'Stale CSS viewport')
+            row['inner'+axis] = page
+            row['screen'+axis] = screen
+        checked.append(row)
+    check(not expected,'Missing display size')
+    table('Android211Display.csv',checked)
+
+    def frame(name):
+        return guest/'Guest'/('P211Release'+name+'.png')
+
+    def compare(left,right,box):
+        with Image.open(frame(left)) as a, Image.open(frame(right)) as b:
+            check(a.size==b.size,'Different Android screen sizes')
+            return ImageStat.Stat(ImageChops.difference(a.convert('RGB'),b.convert('RGB')).crop(box)).mean
+
+    check(not any(compare('RPrefs','RUpdated',(0,0,1024,620))),'Settings changed during APK update')
+    check(not any(compare('RUnpaid','RSaved',(85,165,936,234))),'Lost unpaid shipment')
+    check(max(compare('RPaid','RCold',(883,18,1000,54)))<1,'Changed payment after restart')
+    check(min(compare('OldField','RPanel',(385,241,461,348)))>35 and
+          max(compare('NewField','RPanel',(360,238,503,494)))<8,'Missing solar array cutaway')
+    check(max(compare('RReturnGame','RColdAfter',(15,223,308,354)))<1,'Cargo changed after resize')
+    picture(frame('OldField'),'Android211OldField')
+    for name in ('Updated','Quote','Built','Unpaid','Saved','Paid','Cold','Panel','TallPanel','TallLoad',
+                 'TallAfter','EyeOne','EyeTwo','ColdAfter','PadMove','PadBook','PadLost','KeysHold',
+                 'MousePlay','KeyboardPaid','WebReturn','PlanQuote','BigShop','BigAfter','At97','Unlock97',
+                 'Paid97','97Restored','Before99','Workshop99','Victory','Complete','Core72'):
+        picture(frame('R'+name),'Android211'+name)
+    print('PASS Android 2.1.1 direct update, 18 viewports, six exported states and postgame')
+
+
+CAMPAIGN_BUNDLES = {
+    '2.1.0':'025062f0550845f1d3483d162212b9ef3062bec6e53e01a7b520b61dd9a99d2a',
+    '2.1.1-preview':'33241cd18a80705a5eda5489b8cd238ad35bdfd3be523d1028879ecf87eb86fd',
+    '2.1.1-camera':'85597c2545bc79663dddf5078e83339f4cd0cd459ca197b203d26dd889833d69',
+    '2.1.1-hud':'3f19e0a3948614c79ccb8417b0cbe7e9a20cbd9f3f3f048e4328896131b61d17',
+    '2.1.1':'9601195c79380715759bfa8f49b5fa976e74d6e7e0c01adab8c0757f34b76d48',
+}
+OFFLINE_IDS = {'2.0.2':'ca18cf4def6da387dd45', '2.1.0':'4ef69928abf8dd2e704c',
+               '2.1.1-preview':'72c78660599b0b9da2fe', '2.1.1-camera':'b5912c46ce8c03f0f766',
+               '2.1.1-hud':'14dd9d735f022dd74d40', '2.1.1':'ba31e7eab571e67c94e6'}
+
+
+def stick_preview(prefix, site):
+    # Each test uses a synthetic pad. The Firefox test starts with no focus
+    # and then explicitly dispatches the paired focus and blur events.
+    code = sha256((site/'controller.js').read_bytes()).hexdigest()
+    check(code=='5b5002dbef71b4d09208c6189b29ce524aa208df41e8b409cd13d881c08cd5e7',
+          'Different controller preview')
+    chrome = log(prefix,'.run.txt')
+    others = log(prefix+'MultiController','.run.txt')
+    check('SUNTEST FAIL' not in chrome+others,'Failed preview')
+    webkit, firefox = others.split('SUNTEST CHECKPOINT simulated focus in the controller fixture')
+    check(webkit.count('SUNTEST CHECKPOINT WebKitGTK 2.52.6')==2 and
+          'Launching isolated Firefox test' in others,'Unrecognised browser logs')
+    reports = []
+    for engine, text, runs, focus in [('Chrome Headless Shell',chrome,1,'native'),
+                                       ('WebKitGTK',webkit,2,'native'),('Firefox',firefox,1,'simulated')]:
+        check(text.count('SUNTEST CHECKPOINT controls | 3 tabs, 16 actions, 7 widths, keyboard navigation')==runs
+              and text.count('SUNTEST CHECKPOINT preview | 14 sizes, 70 targets, keyboard, multi-touch, 16 buttons, 3 curves')==runs
+              and text.count('SUNTEST CHECKPOINT phone | 14 sizes, setup links, QR layout, play link')==runs
+              and text.count('SUNTEST PASS controller preview | 10% radial offset, 12% suggested, no reads outside dialog')==runs,
+              'Incomplete controller check for '+engine)
+        reports.append(dict(engine=engine,focus=focus,runs=runs,tabs=3,actions=16,tabWidths=7,
+                            sizesPerRun=14,hitTestsPerRun=70,buttons=16,phoneLayouts=14,
+                            curves=3,restOffsetPercent=10,suggestedPercent=12,closedPolls=0,sha256=code))
+    table('ControllerCheck.csv',reports)
+    for w,h,name in [(1440,900,'Desktop'),(390,844,'Portrait'),(844,390,'Landscape')]:
+        path = LOGS/'PageTests'/('Check211Lite'+str(w)+'.png')
+        with Image.open(path) as img:
+            check(img.size==(w,h),'Unexpected preview capture size')
+        check('SUNTEST Controller connected' in read(path.with_suffix('.log')),'Controller preview offline')
+        picture(path,'Controller'+name)
+    print('PASS website controller check across three engines')
+
+
+def shift_guide(prefix, site):
+    bundle = sha256((site/'guide/guide.js').read_bytes()).hexdigest()
+    check(bundle == 'd4b4366962a275293c9d20d7e8be4e15d6d30f9d177aa28f031ac927288a909a',
+          'Different route calculator')
+    reports = []
+    for case,grade in [('Early',0),('Full',72)]:
+        chrome = log(prefix+'Chrome'+case,'.run.txt')
+        linux = log(prefix+'Linux'+case,'.run.txt')
+        check('SUNTEST FAIL' not in chrome+linux and 'SUNTEST CHECKPOINT WebKitGTK 2.52.6' in linux,
+              'Guide test failed or browser missing')
+        data = re.split(r'(?=SUNTEST guide firefox )',linux)
+        check(len(data)==2,'Second guide engine missing')
+        for engine,text in zip(('chromium','webkitgtk','firefox'),[chrome,*data]):
+            markers = [
+                'guide '+engine+' '+bundle,
+                'plan | 11 widths, 132 tap points, 4 durations, remote and finale',
+                'views 11 widths, 73 stages',
+                'Portable survey | 72 sites, 132 tap points, six grids and arrow navigation',
+                'shift save | Unreal grade '+str(grade),
+                'Unreal survey | 72 sites, 132 tap points, six grids and arrow navigation',
+                'forecasts, crew locker, early and final quotes at 11 widths',
+                'PASS field guide, both save formats, invalid files, layout, search, tuning, clear',
+            ]
+            actual = [line for line in text.splitlines() if line.startswith('SUNTEST ') and
+                      not line.startswith('SUNTEST CHECKPOINT ')]
+            check(actual==['SUNTEST '+m for m in markers], 'Incomplete field guide check '+engine+' '+case)
+            reports.append(dict(engine=engine,unrealGrade=grade,portableGrade=60,widths=11,
+                                shiftTapTargets=132,durations=4,gradeViews=73,sitesPerEdition=72,
+                                surveyTargetsPerEdition=132,guideSha256=bundle))
+    for key,w,h,name,dust,ranks in [('First',390,895,'Portrait','205,839 dust to Relay station',96),
+                                    ('First',1280,750,'Desktop','205,839 dust to Relay station',96),
+                                    ('Last',1440,900,'Final','2,571,097 dust to restore Vesper',192)]:
+        path = LOGS/'PageTests'/('Plan211'+key+str(w)+'.png')
+        with Image.open(path) as img:
+            check(img.size==(w,h),'Unexpected shift guide capture size')
+        message = read(path.with_suffix('.log'))
+        check('SUNTEST '+dust in message and str(ranks)+' new ranks' in message,
+              'Wrong milestones shown in guide')
+        picture(path,'Shift'+name)
+    table('ShiftGuide.csv',reports)
+    print('PASS early and completed Unreal shifts, portable saves and four shift durations in three engines')
+
+
+def input_counts(pad,touch):
+    if touch:
+        return ' lines otherInputs buttons presses walks looks swipes scrolls captures concurrent retries'
+    return ' lines otherInputs polls presses targets' if pad else ''
+
+
+def hud_exports(rows, initial, gear, pad, touch=False):
+    """Check each real export and reconstruct purchases independently of the HUD."""
+    total = 18368263
+    cuts, prices = campaign_costs(total)
+    check(initial['total']==total and not any(initial[k] for k in
+          'grade completedAt cleaned trips credits ranks sent fees cores load locker claimed inTransit autoFit'.split()),
+          'Expected an empty campaign')
+    last = initial
+    fields = ('grade wall wallInterval elapsed interval completedAt cleaned trips sent fees load locker inTransit '
+              'credits travel ranks cores claimed local remote saves reloads scans readings located turns '
+              'jumps starts flights travels pickups denied dry')
+    fields += input_counts(pad,touch)
+    output = []
+    for i,r in enumerate(rows,1):
+        values = {k:r[k] for k in fields.split()}
+        for k,v in values.items():
+            kinds = (int,float) if k in 'wall wallInterval elapsed interval completedAt travel dry'.split() else (int,)
+            check(type(v) in kinds and math.isfinite(v) and v>=0,'Invalid field '+k)
+        check(r['grade']==r['saves']==i and r['reloads']==(i-1)//12 and r['total']==total,
+              'Unexpected grade, export or reload count')
+        check(r['kit'] in gear and r['autoFit'] is True,'Missing tool or workshop setting')
+        check(r['cleaned']==r['sent']+r['load']+r['locker']+r['inTransit'] and
+              r['trips']==r['local']+r['remote']+r.get('lines',0),'Unaccounted dust or shipment')
+        check(r['cleaned']==total if i==72 else cuts[i]<=r['cleaned']<cuts[i+1],'Wrong grade threshold')
+        check(r['claimed']<64 and r['claimed']&last['claimed']==last['claimed'] and r['cores']<=72 and
+              r['ranks']<=len(prices) and r['fees']<=r['sent'],'Invalid rewards')
+        for k in 'elapsed cleaned trips sent fees ranks cores'.split():
+            check(r[k]>=last[k],'Regression in '+k)
+        expected = r['sent']-r['fees']+12500*r['cores']+35000*r['claimed'].bit_count()-sum(prices[:r['ranks']])
+        check(r['credits']==expected,'Unexpected balance at grade '+str(i))
+        check(bool(r['remote'])==bool(r['fees']) and (not r['remote'] or 100*r['cleaned']>=97*total),
+              'Early or invalid remote payment')
+        elapsed = r['completedAt'] or r['elapsed']
+        check(bool(r['completedAt'])==(i==72) and r['elapsed']>=elapsed>=420*i-.1 and r['wall']+.5>=elapsed,
+              'Throughput or clock discrepancy')
+        check(abs(r['interval']-(elapsed-last['elapsed']))<.003 and r['interval']>0 and
+              abs(r['wallInterval']-(r['wall']-last.get('wall',0)))<.003 and r['wallInterval']>0,
+              'Incorrect grade interval')
+        check(r['denied'] and 0<r['turns']<=r['located']<=r['readings'] and
+              (not (pad or touch) or r['lines'] and not r['otherInputs']),'Missing scanner or control coverage')
+        if touch:
+            check(r['captures']==r['presses']+r['walks']+r['looks'] and r['walks']==r['starts'] and
+                  r['swipes']>=r['walks'] and r['looks'] and r['buttons'] and r['concurrent']>=2,
+                  'Missing simultaneous touch contacts')
+        output.append(dict(kit=r['kit'],**values))
+        last = r
+    return output
+
+
+def hud_sources(d, site, drivers_root, pad, touch):
+    size = (390,844) if touch else (800,450) if pad else (960,540)
+    check((d['width'],d['height'])==size and 'RTX 4080' in d['renderer'],
+          'Unexpected HUD test configuration')
+    files = [site/'play'/n for n in ('index.html','game.js','game.css','sw.js')]
+    drivers = (['touch-campaign.js','touch-pointer.js'] if touch else
+               ['pad-campaign.js','pad-route.js'] if pad else ['radar-route.js'])
+    files.extend(drivers_root/n for n in ['offline-play.html', *drivers])
+    hashes = {p.name:sha256(p.read_bytes()).hexdigest() for p in files}
+    # The first keyboard pilot started before Git normalized its final CRLF.
+    if 'radar-route.js' in hashes and hashes['radar-route.js']!=d['hashes']['radar-route.js']:
+        src = (drivers_root/'radar-route.js').read_bytes()
+        hashes['radar-route.js'] = sha256(src.removesuffix(b'\n')+b'\r\n').hexdigest()
+    check(hashes==d['hashes'],'Changed production bundle or pilot')
+    version = next((v for v,h in CAMPAIGN_BUNDLES.items() if h==hashes['game.js']),None)
+    check(version and d['worker']=='sunskim-vesper-'+OFFLINE_IDS[version],'Wrong service worker')
+    return version
+
+
+def checkpoint_routes(prefix, site, drivers_root):
+    """Reconcile the nine imported saves against their files, receipts and final exports."""
+    total = 18368263
+    cuts,prices = campaign_costs(total)
+    cases = {'late':('FleetTest',60),'remote':('Approach97',71),'finale':('Approach99',72)}
+    routes = []
+    for key,pad,touch in [('Radar',False,False),('Controller',True,False),('TouchHUD',False,True)]:
+        for scenario,(filename,grade) in cases.items():
+            path = prefix.with_name(prefix.name+key+scenario.capitalize()+'.json')
+            d = json.loads(read(path))
+            version = hud_sources(d,site,drivers_root,pad,touch)
+            check(version=='2.1.1' and not d['networkMisses'] and d['files']==86 and
+                  d['case']==scenario and d['saves']==d['reloads']==1 and not d.get('otherInputs'),
+                  'Wrong game, controller or reload')
+            raw = (path.parent/(filename+'.sunskim')).read_bytes()
+            check(sha256(raw).hexdigest()==d['saveSha256'],'Unexpected source file')
+            imported = json.loads(raw)['data']
+            before,after = d['initial'],d['final']
+            for field in ('grade','total','cleaned','sent','load','locker','credits','trips','fees','claimed'):
+                check(before[field]==imported[field],'Unexpected import '+field)
+            check(before['ranks']==sum(imported['ranks']) and before['cores']==sum(imported['found']),
+                  'Missing cargo or workshop ranks')
+            for s in (before,after):
+                check(s['total']==total and s['cleaned']==s['sent']+s['load']+s['locker']+s['inTransit'] and
+                      0<=s['ranks']<=2304 and 0<=s['cores']<=72 and 0<=s['claimed']<64,'Broken receipt')
+                expected=s['sent']-s['fees']+s['cores']*12500+s['claimed'].bit_count()*35000-sum(prices[:s['ranks']])
+                check(expected==s['credits'],'Unexpected credit balance')
+            check(after['grade']==grade and after['cleaned']>before['cleaned'] and d['located']>0 and
+                  after['elapsed']>before['elapsed'] and 'Aurora' in d['swept'],'No movement after import')
+            transfers=[event for event in d['events'] if event['kind']=='remote']
+            check(len(transfers)==d['remote']==after['trips']-before['trips'],'Wrong remote shipment count')
+            fees=0
+            for e in transfers:
+                gain=e['credits']-e['balance']
+                check(gain==e['load']*4//5 and gain>0,'Wrong remote settlement')
+                fees+=e['load']-gain
+            check(after['fees']==before['fees']+fees,'Incorrect fee deductions')
+            if scenario=='remote':
+                check(d['denied'] and before['cleaned']*100<total*97<=after['cleaned']*100 and
+                      len(transfers)==1 and not after['load'],'Invalid remote gate')
+            elif scenario=='finale':
+                check(before['cleaned']<cuts[-1] and after['cleaned']==total and after['ranks']==2304 and
+                      after['completedAt']>=8*3600,'Missed final rank')
+            else:
+                check(not transfers and after['ranks']>before['ranks'],'Missing late upgrades')
+            routes.append(dict(controls=key,scenario=scenario,offlineFiles=d['files'],misses=d['networkMisses'],
+                               reloads=d['reloads'],imported=before['cleaned'],initialCargo=before['load'],
+                               restored=after['cleaned'],cargo=after['load'],remote=d['remote'],feesPaid=fees,
+                               credits=after['credits'],grade=after['grade'],ranks=after['ranks'],cores=after['cores']))
+    table('CheckpointRoutes.csv',routes)
+    print('PASS',len(routes),'offline import, movement, shipment and reload checks')
+
+
+def hud_campaign(path, site, drivers_root, pad=False, touch=False):
+    """Observe a production campaign using just visible controls and normal exports."""
+    d = json.loads(read(path))
+    check(d['case']=='campaign' and len(d['records'])==72 and not d['networkMisses'] and d['files']==86,
+          'Incomplete offline campaign')
+    version = hud_sources(d,site,drivers_root,pad,touch)
+    size = d['width'],d['height']
+    catalog = json.loads(read(site/'equipment.js').split('const sunskimKits=')[1].strip().removesuffix(';'))
+    gear = {v['name'] for v in catalog['tools']+catalog['vehicles']}
+    check(len(gear)==14 and set(d['kits'])==gear==set(d['swept']),'Missing pilot loadout')
+    rows = hud_exports(d['records'],d['initial'],gear,pad,touch)
+    last, final = rows[-1], d['final']
+    check(all(d['records'][-1][k]==v for k,v in final.items()),'Final export changed')
+    check(last['claimed']==63 and last['ranks']==2304 and last['remote'] and last['fees'] and
+          last['local'] and last['wall']==d['wall']<=d['processSeconds']+2 and
+          d['saves']==72 and d['reloads']==6 and d['denied'],'Incomplete campaign or controls')
+    check(len(d['samples'])>=230 and all(119<a['wall']-b['wall']<180
+          for b,a in zip(d['samples'],d['samples'][1:])),'Incomplete HUD observation')
+    check(all(s['kit'] in gear and (not (pad or touch) or not s['otherInputs']) for s in d['samples']),
+          'Unexpected HUD sample')
+    counters = 'scans readings located turns jumps starts flights travels saves reloads local remote pickups denied'
+    counters += input_counts(pad,touch)
+    if pad or touch:
+        check(d['frameCap']==30 and d['quality']=='low' and not d['otherInputs'],'Unexpected input mix')
+    if touch:
+        switches = [e for e in d['events'] if e['kind']=='reload']
+        check(len(switches)==6 and d['concurrent']>=3 and d['jumps'] and d['scrolls'],'Missing touch cases')
+        for i,entry in enumerate(switches,1):
+            check(entry['grade']==12*i and entry['landscape']==bool(i%2) and
+                  (entry['width'],entry['height'])==(size[::-1] if i%2 else size),'Wrong phone orientation')
+        for sample in d['samples']:
+            expected = size[::-1] if sample['reloads']%2 else size
+            check((sample['width'],sample['height'])==expected,'Changed viewport between offline reloads')
+    counts = {k:d[k] for k in counters.split()}
+    check(all(type(n) is int and n>=last[k] for k,n in counts.items()),'Invalid pilot counters')
+    first, = [e for e in d['events'] if e['kind']=='first']
+    belts = [e for e in d['events'] if e['kind']=='belt']
+    parcel = 0
+    if pad or touch:
+        belt, = belts
+        parcel = belt['load']
+        check(type(parcel) is int and parcel>0 and parcel==belt['credits'] and not belt['balance'],
+              'Incorrect conveyor settlement')
+    # A sweep can pass a sun core before reaching the first relay.
+    bonus_cores = first.get('cores', 0)
+    check(type(bonus_cores) is int and 0<=bonus_cores<=rows[0]['cores'],'Unexpected first core count')
+    gross = parcel+6200+12500*bonus_cores
+    if pad or touch or version in ('2.1.1-hud','2.1.1'):
+        check(first['balance']==gross,'Unexpected first balance')
+    check(first['earned']==6200 and first['credits']==gross-4626,'Incorrect workshop purchase')
+    remote = [e for e in d['events'] if e['kind']=='remote']
+    check(len(remote)==(d['remote'] if pad or touch else 1),'Incomplete shipping observations')
+    for e in remote:
+        check(all(type(e[k]) is int and e[k]>=0 for k in ('load','balance','credits')) and e['load'] and
+              e['credits']-e['balance']==max(1,e['load']*4//5),'Incorrect remote payout')
+    if pad or touch:
+        check(sum(e['load']+e['balance']-e['credits'] for e in remote)==last['fees'],'Unaccounted remote fees')
+    periods = [p['interval'] for p in rows]
+    gaps = [p['wallInterval'] for p in rows]
+    device = 'synthetic touch' if touch else 'virtual gamepad' if pad else 'keyboard and mouse events'
+    result = dict(version=version,input=device,
+                  resolution='%dx%d'%(d['width'],d['height']),frameCap=30,serviceWorker=d['worker'],hashes=d['hashes'],
+                  offlineFiles=86,networkMisses=0,samples=len(d['samples']),equipment=len(gear),
+                  wallSeconds=last['wall'],completedAt=last['completedAt'],wallMinSeconds=min(gaps),
+                  wallMaxSeconds=max(gaps),wallMeanSeconds=round(statistics.mean(gaps),3),
+                  wallWithinTarget=sum(300<=v<=600 for v in gaps),minGradeSeconds=min(periods),
+                  maxGradeSeconds=max(periods),gradeWithinTarget=sum(300<=v<=600 for v in periods),
+                  firstConveyor=parcel,firstDelivery=6200,firstCores=bonus_cores,firstWorkshop=4626,
+                  firstBalance=first['credits'],
+                  firstRemoteLoad=remote[0]['load'],firstRemoteCredits=remote[0]['credits']-remote[0]['balance'],
+                  **counts,**{k:last[k] for k in 'grade ranks cleaned sent trips load locker inTransit credits fees cores travel'.split()})
+    name = 'WallClockTouchHUD' if touch else 'WallClockController' if pad else 'WallClockRadar'
+    if touch:
+        result['orientations']=switches
+        result['rocketHiddenChecks']=result.pop('denied')
+    if version.endswith('-preview'):
+        name+='Preview'
+    elif version.endswith('-camera'):
+        name+='Camera'
+    elif version.endswith('-hud'):
+        name+='HUDPreview'
+    table(name+'Grades.csv',rows)
+    emit(name+'.json',json.dumps(result,indent=2))
+    print('PASS',name,last['wall'],min(gaps),max(gaps),last['trips'],last['credits'])
+
+
+def camera_coverage(label):
+    """Read the isolated WebGL camera test. Publish only labelled pixel counts."""
+    raw=log(label,'.run.txt')
+    check(raw.count('SUNTEST PASS camera ')==1 and 'SUNTEST FAIL' not in raw,'No final camera result')
+    report=json.loads(raw.split('SUNTEST PASS camera ',1)[1].splitlines()[0])
+    cases={'return':2,'array':94,'fleet':192,'relay':84,'gate':12,'vehicles':72}
+    check(set(report)==set(cases),'Missing view class')
     rows=[]
-    worker='sunskim-vesper-4ef69928abf8dd2e704c'
-    old='sunskim-vesper-ca18cf4def6da387dd45'
+    for case,poses in cases.items():
+        data=report[case]
+        counts={k:data[k] for k in ('poses','obstructed','pixels','opaqueLoss','cutawayLoss')}
+        check(all(type(x) is int for x in counts.values()),'Invalid camera data')
+        check(data['poses']==poses and 0<data['obstructed']<=poses and
+              0<=data['cutawayLoss']<data['opaqueLoss']<=data['pixels'] and
+              data['cutawayLoss']<=data['opaqueLoss']*.01,'Invalid pixel control')
+        worst=data['worstPercent']
+        check(0<=worst<=2 and bool(worst)==bool(data['cutawayLoss']),'Excess angle loss')
+        if case in ('return','array','gate'):
+            check(data['cutawayLoss']==0,'Pilot was obstructed')
+        rows.append(dict(case=case,**counts,worstPercent=worst))
+    table('CameraCoverage.csv',rows)
+    print('PASS',sum(cases.values()),'WebGL views and',sum(r['pixels'] for r in rows),'subject pixels')
+
+
+def frame_limits(paths):
+    """Compare animation callbacks, visible tank changes and the in-game meter."""
+    from runpy import run_path
+    summarize = run_path(str(ROOT/'Web/test/frame-pacing.py'))['summarize']
+    test = sha256((ROOT/'Web/test/frame-cap.html').read_bytes()).hexdigest()
+    rows = []
+    for run,path in enumerate(paths,1):
+        data = json.loads(read(path))
+        version = next((v for v,h in CAMPAIGN_BUNDLES.items() if h==data['gameSha256']),None)
+        check(version and 'RTX 4080' in data['renderer'] and data['controls']=='caps','Wrong frame test')
+        check(data.get('fixtureSha256',test)==test,'Frame test changed')
+        width, height = data['width'],data['height']
+        check(all(type(n) is int and 320<=n<=4096 for n in (width,height)),'Unexpected window')
+        summarize(data)
+        for phase in data['phases']:
+            m = phase['metrics']
+            draws, callbacks = m['updates'], m['callbacks']
+            check(all(type(t) is int and t>=0 for k in ('updates','callbacks') for t in phase[k]),
+                  'Unusable frame intervals')
+            check(4.6<callbacks['seconds']<10.6 and abs(draws['seconds']-callbacks['seconds'])<.3 and
+                  draws['frames']<=callbacks['frames'],'Tank updates interrupted')
+            check(all(type(phase[n]) is int for n in ('width','endWidth','cargo')),'Unexpected buffer')
+            rows.append(dict(run=run,version=version,width=width,height=height,cap=phase['limit'] or 'display',
+                             startWidth=m['startWidth'],endWidth=m['endWidth'],cargo=phase['cargo'],
+                             callbacksPerSecond=callbacks['fps'],updatesPerSecond=draws['fps'],
+                             meanMeter=m['meanMeter'],medianMeter=m['medianMeter'],
+                             updateP50ms=draws['p50ms'],updateP99ms=draws['p99ms'],maxMs=draws['maxMs'],
+                             updates=draws['frames'],seconds=draws['seconds']))
+    table('BrowserFrameLimits.csv',rows)
+    print('PASS',len(rows),'frame limit measurements')
+
+
+def browser_offline(prefix, version):
+    """Read only game checkpoints from console logs for this upgrade path."""
+    rows=[]
+    worker='sunskim-vesper-'+OFFLINE_IDS[version]
+    old='sunskim-vesper-'+OFFLINE_IDS['2.0.2' if version=='2.1.0' else '2.1.0']
     for key,engine in [('Chrome','Chromium'),('Gecko','Firefox'),('Gtk','WebKitGTK')]:
         def run(case):
             raw=log(prefix+key+case,'.run.txt')
@@ -809,12 +1502,21 @@ def browser_offline(prefix):
               '13234392 cleaned, 3737568 credits, 39 belts' in late,engine+' missing fleet')
         carried,=extract(r'return export \| 3737568 credits, (\d+) aboard',late)
         check(int(carried)>100,engine+' stopped sweeping after import')
+        held = {}
+        if version=='2.1.1':
+            for operation in ('restart','accept'):
+                reads,=extract(operation+r' committed before reload after (\d+) held reads',late)
+                check(int(reads)>0,engine+' did not block the '+operation+' transaction')
+                held[operation+'HeldReads']=int(reads)
         rows.append(dict(engine=engine,cacheFiles=86,crewOption='WebRTC and crew button' in update,
                          stableMenuPoints=targets[0],planPreviews=44,tapPoints=798,price=4626,credits=1574,
                          padPresses=int(presses),padTargets=int(focused),worksites=72,
                          padParcel=int(parcel),padCredits=int(balance),gear=14,importedBelts=39,
-                         retainedCredits=3737568,exportedLoad=int(carried)))
-    table('BrowserOffline.csv',rows)
+                         retainedCredits=3737568,exportedLoad=int(carried),**held))
+    target={'2.1.0':'BrowserOffline','2.1.1-preview':'BrowserOfflinePreview',
+            '2.1.1-camera':'BrowserOfflineCamera','2.1.1-hud':'BrowserOfflineHUD',
+            '2.1.1':'BrowserOffline211'}
+    table(target[version]+'.csv',rows)
     print('PASS',len(rows),'offline upgrades, pad routes and late-game exports')
 
 
@@ -825,7 +1527,7 @@ def browser_frames(paths):
     hashes = {'2.0.0':'501cea8aeb20fba578d195d63199b21e36821b9d48e08a73354a4e3f37adad85',
               '2.0.1':'06ee8fbd185d4cb287dbc9bcee0cf58ad2e458507bbba81a488078a9915b13ff',
               '2.0.2':'41366adf3c19c01cb8a703bf47978f3361c706315dd8fbc8fdb03a6746099713',
-              '2.1.0':'025062f0550845f1d3483d162212b9ef3062bec6e53e01a7b520b61dd9a99d2a'}
+              **CAMPAIGN_BUNDLES}
     for index,path in enumerate(paths,1):
         data = json.loads(read(path))
         # The earliest runs predate the bundle fingerprint in frame-pacing.py.
@@ -891,19 +1593,36 @@ def main():
     parser.add_argument('--fast',type=Path,default=LOGS/'V2LiveFast01.json')
     parser.add_argument('--mixed',type=Path)
     parser.add_argument('--freight',type=Path)
+    parser.add_argument('--linux-transfer',action='store_true',help='Check exports from the Linux file dialogs')
     parser.add_argument('--android-update', action='store_true', help='Compare the grade 60 mobile exports')
     parser.add_argument('--android-workshop', action='store_true', help='Check 2.1 Android and browser transfers')
+    parser.add_argument('--android-signed', action='store_true', help='Check the signed 2.1.1 app and exported saves')
+    parser.add_argument('--android-camera', action='store_true', help='Check 2.1.1 Android transfers and panel views')
     parser.add_argument('--native',help='Completed SolarEndurance label')
+    parser.add_argument('--replay-handoff',help='Check a Development -LongSmoke -RetryHandoff run')
+    parser.add_argument('--partial-handoff',help='Check a short Unreal -PlanShift -LongSmoke run')
     parser.add_argument('--plans',help='Completed Unreal -PlanShift run')
+    parser.add_argument('--plans-solo',help='Unreal -PlanShift run without other campaign tests')
     parser.add_argument('--workshop',help='Packaged 2.1 layout and journey prefix')
     parser.add_argument('--workshop-zip',help='Shipping launcher checks for an extracted 2.1 Windows ZIP')
     parser.add_argument('--workshop-batch',help='Packaged 2.1 timing, score and network prefix')
     parser.add_argument('--workshop-loopback',type=Path,help='2.1 browser loopback report for --workshop-batch')
     parser.add_argument('--rendered',type=Path,help='Full WebGL campaign report')
     parser.add_argument('--handset',type=Path,help='Full touch campaign with manual workshop bills')
+    parser.add_argument('--checkpoint-routes',type=Path,help='Report prefix for nine offline imports and reloads')
+    parser.add_argument('--radar',type=Path,help='Complete offline HUD route using keyboard and mouse')
+    parser.add_argument('--controller',type=Path,help='Complete offline HUD route using a virtual gamepad')
+    parser.add_argument('--shift-guide',help='Website shift plan checks for early and completed saves')
+    parser.add_argument('--sticks',help='Website controller check log prefix for the three browser engines')
+    parser.add_argument('--touch-hud',type=Path,help='Complete offline HUD route using synthetic touch contacts')
+    parser.add_argument('--play-site',type=Path,default=ROOT/'docs',help='Matching production site for offline HUD runs')
+    parser.add_argument('--pilot-dir',type=Path,default=ROOT/'Web/test',help='Pilot sources used to drive the offline site')
     parser.add_argument('--teams',nargs='+',type=Path,help='Team runs at 2, 4, 8, 16 pilots and optional live 16')
     parser.add_argument('--touch-cases',nargs=16,type=Path,help='Four short touch reports for each pad and orientation')
     parser.add_argument('--frames',nargs='+',type=Path,help='Browser performance data in run order')
+    parser.add_argument('--camera',help='WebGL cutaway test log prefix')
+    parser.add_argument('--frame-limits',nargs='+',type=Path,help='Rendered comparison of five frame caps')
+    parser.add_argument('--offline-version',choices=sorted(CAMPAIGN_BUNDLES),default='2.1.0')
     parser.add_argument('--offline-suite',help='Prefix for nine update, controller and late-game logs')
     args=parser.parse_args()
     p=args.prefix
@@ -918,14 +1637,26 @@ def main():
         endurance(args.mixed,'WallClockMixed',True)
     if args.freight:
         endurance(args.freight,'WallClockFreight',True)
+    if args.linux_transfer:
+        linux_transfers()
     if args.android_update:
         android_update()
     if args.android_workshop:
         android_workshop()
+    if args.android_camera:
+        android_camera()
+    if args.android_signed:
+        android_signed()
     if args.native:
         unreal_endurance(args.native)
+    if args.replay_handoff:
+        replay_handoff(args.replay_handoff)
+    if args.partial_handoff:
+        partial_handoff(args.partial_handoff)
     if args.plans:
         unreal_endurance(args.plans, True)
+    if args.plans_solo:
+        unreal_endurance(args.plans_solo, manual=True, solo=True)
     if args.workshop:
         updated = dict(layouts=screens(args.workshop,'Workshop'), journeys=native_journeys(args.workshop,'Workshop'))
         emit('Workshop.json',json.dumps(updated,indent=2))
@@ -940,12 +1671,28 @@ def main():
         rendered_endurance(args.rendered)
     if args.handset:
         handset_endurance(args.handset)
+    if args.checkpoint_routes:
+        checkpoint_routes(args.checkpoint_routes,args.play_site,args.pilot_dir)
+    if args.radar:
+        hud_campaign(args.radar,args.play_site,args.pilot_dir)
+    if args.controller:
+        hud_campaign(args.controller,args.play_site,args.pilot_dir,pad=True)
+    if args.shift_guide:
+        shift_guide(args.shift_guide,args.play_site)
+    if args.sticks:
+        stick_preview(args.sticks,args.play_site)
+    if args.touch_hud:
+        hud_campaign(args.touch_hud,args.play_site,args.pilot_dir,touch=True)
     if args.teams:
         crew_campaigns(args.teams)
     if args.touch_cases:
         touch_cases(args.touch_cases)
     if args.offline_suite:
-        browser_offline(args.offline_suite)
+        browser_offline(args.offline_suite,args.offline_version)
+    if args.camera:
+        camera_coverage(args.camera)
+    if args.frame_limits:
+        frame_limits(args.frame_limits)
     if args.frames:
         browser_frames(args.frames)
     if args.supplement_only:

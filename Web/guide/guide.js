@@ -1,3 +1,4 @@
+import {schedule} from './shift-plan.js';
 import {sweepMap} from './sweep-map.js';
 import {pct} from '../src/progress.js';
 import {regions,tracks,equipment} from '../../Campaign/catalog.js';
@@ -331,8 +332,80 @@ $('browse').onclick=()=>{
   $('search').focus();
 };
 
+// Planning is independent of the blueprint preview. Opening a result leaves
+// the original start point in place so the player can compare several stops.
+const routes=SUNSKIM_ROUTES;
+const origin=$('plan-origin'),durations=Array.from($('plan-time').querySelectorAll('button'));
+let minutes=30;
+function startPoint() {
+  const choices=blueprints.map(b=>option(b.grade,b.grade?'Grade '+pad(b.grade)+' · '+b.name:'First shift'));
+  if(save) choices.unshift(option('save','Your save · Grade '+pad(save.grade)));
+  origin.replaceChildren(...choices);
+  origin.value=save?'save':String(hasGrade?start:0);
+  $('plan-file').querySelector('span').textContent=save?'Change save':'Plan from a save';
+  showPlan();
+}
+function showPlan() {
+  const native=save?.edition==='Windows Unreal',series=native?routes.unreal:routes.web;
+  const total=save?.total??SUNSKIM_SURFACE_TOTAL,g=origin.value==='save'?save.grade:Number(origin.value);
+  const point=origin.value==='save'?save:{total,grade:g,cleaned:threshold(total,g)};
+  const stops=schedule(point,minutes,series);
+  const last=stops.at(-1),count=stops.filter(stop=>stop.grade!==null).length;
+  const from=origin.value==='save'?'Your save':g?'Grade '+pad(g):'First shift';
+  const finished=point.grade===GRADES;
+  const duration=minutes===60?'1 hour':minutes+' min';
+  set('plan-summary',from+' · '+(finished?'Restored':duration+' · '+count+(count===1?' blueprint':' blueprints')));
+  $('plan-survey').hidden=!finished;
+  $('plan-time').hidden=finished;
+  set('pace-source',finished?'Choose an earlier grade to plan another shift.':
+    'Based on '+series.length+' simulated '+(native?'Unreal':'browser')+
+    ' campaigns, including deliveries. Your route and equipment affect timing.');
+  let result;
+  if(finished) {
+    const missing=origin.value==='save'?save.found.length-totalOf(save.found):0;
+    const unfitted=origin.value==='save'?RANKS-totalOf(save.ranks):0;
+    result=missing?'Vesper restored. Find '+(missing===1?'the last sun core.':digits(missing)+' more sun cores.'):
+      unfitted?'Vesper restored. Fit '+(unfitted===1?'the last rank.':digits(unfitted)+' remaining ranks.'):
+      'Vesper restored. Try a survey lap in each sector.';
+  }
+  else if(last) {
+    const goal=last.grade===null?'remote delivery':last.grade===GRADES?'restore Vesper':blueprints[last.grade].name;
+    result=digits(last.dust)+' dust to '+goal+' · '+last.ranks+(last.ranks===1?' new rank':' new ranks');
+  } else result='Try more time to reach the next blueprint.';
+  set('plan-result',result);
+  $('plan-stops').replaceChildren(...stops.map(stop=>{
+    const item=node('li'),b=stop.grade===null?null:blueprints[stop.grade];
+    const row=node(b?'button':'div'),desc=node('span');
+    const time=stop.seconds<60?'<1 min':Math.round(stop.seconds/60)+' min';
+    row.className='shift-stop';
+    desc.append(node('strong',b?b.name:'Remote delivery'),node('small',b?b.copy:'Ship your tank from anywhere for 80% of its value.'));
+    row.append(node('b',time),desc,node('em',b?'Grade '+pad(b.grade):'97%'));
+    if(b) {
+      row.type='button';
+      row.dataset.stop=b.grade;
+      row.onclick=()=>{
+        display(b.grade);
+        $('grade').focus({preventScroll:true});
+        $('blueprint').scrollIntoView({block:'start'});
+      };
+    }
+    item.append(row);
+    return item;
+  }));
+}
+origin.onchange=()=>{
+  display(origin.value==='save'?save.grade:Number(origin.value));
+  showPlan();
+};
+for(const button of durations) button.onclick=()=>{
+  minutes=Number(button.value);
+  for(const b of durations) b.setAttribute('aria-pressed',b===button);
+  showPlan();
+};
+
 function preview(s) {
   save=s;
+  startPoint();
   suggested=s?route(s):null;
   $('shift').hidden=$('clear').hidden=!s;
   $('open').querySelector('span').textContent=s?'Change save':'Read a save';
@@ -353,9 +426,9 @@ function preview(s) {
   display(s?.grade??start);
   survey(suggested?.sector??0);
 }
-let fromSurvey=false;
-$('open').onclick=$('map-open').onclick=e=>{
-  fromSurvey=e.currentTarget===$('map-open');
+let opener;
+$('open').onclick=$('map-open').onclick=$('plan-file').onclick=e=>{
+  opener=e.currentTarget;
   importer.showModal();
 };
 $('choose').onclick=()=>$('file').click();
@@ -369,9 +442,9 @@ $('file').onchange=async event=>{
   if(!file) return;
   event.target.value='';
   importer.close();
-  $('map-open').disabled=$('open').disabled=$('clear').disabled=true;
+  $('plan-file').disabled=$('map-open').disabled=$('open').disabled=$('clear').disabled=true;
   set('feedback','Reading this campaign on your device…');
-  let worker,timeout;
+  let worker,timeout,loaded=false;
   try {
     const result=await new Promise((resolve,reject)=>{
       worker=new Worker('./reader.js?v=212');
@@ -384,6 +457,7 @@ $('file').onchange=async event=>{
     if(result.error) set('feedback',result.error);
     else {
       preview(result.save);
+      loaded=true;
       set('feedback',`Read grade ${save.grade} locally. ${suggested?'Suggested worksite · '+suggested.name+'.':''}`);
     }
   } catch {
@@ -391,14 +465,25 @@ $('file').onchange=async event=>{
   } finally {
     clearTimeout(timeout);
     worker?.terminate();
-    $('map-open').disabled=$('open').disabled=$('clear').disabled=false;
-    if(fromSurvey&&save) {
+    $('plan-file').disabled=$('map-open').disabled=$('open').disabled=$('clear').disabled=false;
+    if(opener===$('plan-file')&&loaded) {
+      $('plan').scrollIntoView({block:'start'});
+      origin.focus({preventScroll:true});
+    } else if(opener===$('map-open')&&loaded) {
       $('survey').scrollIntoView({block:'start'});
       $('sector').focus({preventScroll:true});
     } else $('open').focus();
   }
 };
 const requested=new URLSearchParams(location.search).get('grade');
-const start=/^\d{1,2}$/.test(requested)&&Number(requested)<=GRADES?Number(requested):7;
+const hasGrade=/^\d{1,2}$/.test(requested)&&Number(requested)<=GRADES;
+const start=hasGrade?Number(requested):7;
 preview(null);
 $('interactive').hidden=false;
+function openPlan() {
+  if(location.hash!=='#plan') return;
+  $('plan').open=true;
+  $('plan').scrollIntoView({block:'start'});
+}
+window.addEventListener('hashchange',openPlan);
+openPlan();

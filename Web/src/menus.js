@@ -6,6 +6,7 @@ export {pct} from './panels.js';
 
 export const $ = s=>document.querySelector(s);
 export const $$ = s=>Array.from(document.querySelectorAll(s));
+export const rankCount=n=>digits(n)+(n===1?' rank':' ranks');
 export function key(value) {
   const face=typeof value==='string'&&'ABXY'.includes(value)&&value.length===1;
   value=String(value||'');
@@ -83,7 +84,7 @@ export function panel(name,s,prefs,device,available,tab,ui={}) {
     <div class="stats"><span>${formatTime(s.completedAt)}<small>Playing time</small></span>
       <span>${s.trips}<small>Shipments</small></span><span>${s.coreCount}/72<small>Sun cores</small></span></div>
     <div class="list">${row('resume','play','Keep exploring','gold')}
-      ${row('blueprints','upgrade',digits(s.purchased)+' ranks fitted')}
+      ${row('blueprints','upgrade',rankCount(s.purchased)+' fitted')}
       ${crew?.connected?row('disconnect','home','Close session'):row('title','home','Return to title')}</div>`];
   throw Error('Unknown menu');
 }

@@ -18,9 +18,9 @@ SUNSKIM is an original game. The Windows edition uses Unreal Engine 5.9. The ful
 | [Linux portable](Platforms/Desktop/Linux.txt) | x86-64 with GTK 3 and WebKitGTK 4.1 or a recent 4.0 | Solo |
 | [macOS](Platforms/Apple/README.md) | macOS 14+, Intel or Apple silicon. Ad hoc signed, unnotarized. Gatekeeper may block the app. | Solo |
 | [Android](Platforms/Android/README.md) | Install the signed APK on Android 8.0+ with OpenGL ES 3.0 and a current WebGL 2 WebView. | Solo |
-| [iPhone and iPad](Platforms/Apple/README.md#sign-the-downloaded-ipa-for-your-own-device) | Open the game in Safari and use Share → Add to Home Screen. The separate iOS 17+ IPA is unsigned and needs personal signing on a Mac. | Solo in the IPA |
+| [iPhone and iPad](Platforms/Apple/README.md#sign-the-downloaded-ipa-for-your-own-device) | [Open the phone setup guide](https://nearbycoder.github.io/sunskim/#install) or use Safari’s Share → Add to Home Screen. The separate iOS 17+ IPA is unsigned and needs personal signing on a Mac. | Solo in the IPA |
 
-The [current release](ReleaseNotes.md) is **2.1.0** for all editions. The workshop shows the cost of each plan and which ranks it will fit. Follow the dust countdown to your next blueprint, remote shipping at 97% and the final orbital sweep at 99%.
+The [current release](ReleaseNotes.md) is **2.1.1 for the browser and portable apps**. **Windows Unreal remains at 2.1.0**. The camera in 2.1.1 cuts away nearby obstacles when they cover the pilot. The frame limiter keeps the image sharp when the game meets a 30 FPS cap. On Android you can resize the display during a shift and resume with the same cargo.
 
 All six [downloads and checksums](https://nearbycoder.github.io/sunskim/#download) are free. The browser and portable apps can exchange `.sunskim` files via **Campaign saves**. Export a backup before clearing site data or removing an app. The Unreal edition has its own terrain and saves in `%LOCALAPPDATA%\Sunskim\Saved\SaveGames\Vesper2.sun`. Keep the entire folder when moving to another PC. Version 2 leaves your [original moon](https://github.com/nearbycoder/sunskim/releases/tag/v1.0.0) in its own save slot.
 
@@ -51,7 +51,7 @@ All six [downloads and checksums](https://nearbycoder.github.io/sunskim/#downloa
 
 In the Unreal workshop, press C or click the right stick to cycle plans. Press B on the keyboard or RB on the controller to fit the plan once. With touch, tap the plan name to cycle, then tap the gold price. In the browser and portable editions, select one of the four plan buttons, then choose **Fit**.
 
-Button prompts follow the active input. The [play guide](Play%20guide.txt) and the in-game handbook cover the settings and shortcuts for each edition.
+Button prompts follow the active input. Open [Controls](https://nearbycoder.github.io/sunskim/#controls) and choose **Test your controller** to try the browser and portable stick settings. For a drift check, rest both sticks for three seconds. Choose the suggested dead zone in the game’s **Settings**. The [play guide](Play%20guide.txt) and the in-game handbook cover the settings and shortcuts for each edition.
 
 ## What's on Vesper
 
@@ -62,6 +62,19 @@ There are **72 equipment blueprints** and **2,304 individually purchased ranks**
 Six permanent depots can support up to 24 field relays and 64 conveyor sections. Chain hoppers to carry dust across the surface. Empty the tank before fast travel. Remote shipping opens at **97%** and pays 80% of the load. At 99% the orbital array polishes the last specks. You can keep exploring after the celebration.
 
 ### Plan your next shift
+
+**Use your grade to judge how far you’ve come.** The percentage measures ground cleared. Later tools cover more ground in the same time. In [one real-time browser run](QA/Evidence/WallClockRenderedGrades.csv), the pilot reached the following milestones while sweeping, making deliveries and using Auto-fit. Your route will change these times.
+
+| Time played | Blueprint | Glass cleared | What to try |
+| ---: | --- | ---: | --- |
+| 9 min | [1 · Split broom](https://nearbycoder.github.io/sunskim/guide/?grade=1) | 0.34% | Switch brushes in the garage and sweep wider arcs. |
+| 27 min | [3 · Relay station](https://nearbycoder.github.io/sunskim/guide/?grade=3) | 1.12% | Place a depot at a favourite worksite, then run belts out from it. |
+| 1 h 2 min | [7 · Bumble](https://nearbycoder.github.io/sunskim/guide/?grade=7) | 3.02% | Drive the first rover through a long strip of dust. |
+| 3 h 37 min | [26 · Manta](https://nearbycoder.github.io/sunskim/guide/?grade=26) | 18.39% | Strafe between obstacles and skim low to keep collecting. |
+| 4 h 55 min | [36 · Mule](https://nearbycoder.github.io/sunskim/guide/?grade=36) | 30.69% | Take a larger tank to a worksite far from the nearest relay. |
+| 7 h 58 min | [60 · Aurora](https://nearbycoder.github.io/sunskim/guide/?grade=60) | 72.05% | Use the widest intake on the untouched side of a ridge. |
+
+[Plan a shift](https://nearbycoder.github.io/sunskim/guide/?grade=0#plan) for 10, 20, 30 or 60 minutes. Start from a fresh moon, a grade or your own save. Choose a blueprint in the timeline to see what it adds. The times come from simulated campaigns and include deliveries. Your route and equipment will affect them.
 
 In the [field guide](https://nearbycoder.github.io/sunskim/guide/?grade=0), choose your equipment and a tuning plan. **Next solo pass** shows how much dust earns the next rank, how long a steady sweep would take and how many times you'll need to unload before the next milestone. Travel and deliveries add time.
 

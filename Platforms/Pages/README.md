@@ -4,9 +4,9 @@ The public site serves six game packages and the SHA-256 list from GitHub Pages.
 
 ## Official site
 
-Put the five portable builds, current Unreal ZIP and original gameplay video in `Release/2.1.0/Downloads`. Run `python Platforms/release.py --write` from the root. Review the homepage, [file sizes and SHA-256 hashes](downloads.json), and the resulting `SHA256SUMS.txt`. Commit the source files including the updated inventory and site. Keep package binaries out of the main branch.
+Put the five 2.1.1 portable builds, 2.1.0 Unreal ZIP and original gameplay video in `Release/2.1.1/Downloads`. Run `python Platforms/release.py --write` from the root. Review the homepage, [file sizes and SHA-256 hashes](downloads.json), and the resulting `SHA256SUMS.txt`. Commit the source files including the updated inventory and site. Keep package binaries out of the main branch.
 
-[tree.py](tree.py) combines the committed site with five portable packages, the checksum file and the verified parts of the Windows Unreal ZIP using a temporary Git index. [installer.py](installer.py) generates the download script, manifest and manual page in the source tree. The binary parts live only on the deployment branch. The script preserves existing 2.0.1 and 2.0.2 links with pinned subtrees from the published branch. Fetch `gh-pages` with full history so Git has those objects. The script prints a tree ID and leaves the checkout and branch refs alone. To publish a website-only change, fetch the current Pages branch and add `--reuse` to the tree command. It will recheck the remote files against the committed inventory.
+[tree.py](tree.py) combines the committed site with five portable packages, the checksum file and the verified parts of the Windows Unreal ZIP using a temporary Git index. [installer.py](installer.py) generates the download script, manifest and manual page in the source tree. The binary parts live only on the deployment branch. Pinned subtrees preserve the 2.0.1, 2.0.2 and 2.1.0 downloads. The current Unreal installer continues to use the eight original parts under `downloads/2.1.0/windows/`. Fetch `gh-pages` with full history so Git has those objects. The script prints a tree ID and leaves the checkout and branch refs alone. To publish a website-only change, fetch the current Pages branch and add `--reuse` to the tree command. It will recheck the remote files against the committed inventory.
 
 ~~~powershell
 git fetch origin gh-pages
@@ -20,6 +20,20 @@ git push origin "$($commit):refs/heads/gh-pages"
 ~~~
 
 After propagation, run `python Platforms/Pages/verify_public.py BuildLogs/PublishedCheck` in a new folder under BuildLogs. It verifies individual downloads against the inventory, reassembles the ZIP and checks its SHA-256. It also checks live links and compares site files and all URLs in the service worker. Run `python Platforms/release.py --downloads BuildLogs/PublishedCheck/downloads` for the archive and campaign audit.
+
+Run `python Platforms/Pages/verify_public.py BuildLogs/PublishedCheck --only archive` to check the 18 older download links. This uses the pinned Pages trees and their original checksum files. Fetch the full `gh-pages` history first.
+
+## Phone link
+
+The [QR code](../../docs/assets/play-on-phone.png) contains only `https://nearbycoder.github.io/sunskim/play/`. To reproduce the image with Segno 1.6.6, run the following from the root in a Python environment with that optional package installed.
+
+~~~python
+import segno
+code = segno.make_qr('https://nearbycoder.github.io/sunskim/play/', error='h', mask=3)
+code.save('docs/assets/play-on-phone.png', border=4, scale=8, dark='#000000', light='#ffffff')
+~~~
+
+When changing the published URL, update the QR code and the digest in the public audit together. Decode it on the rendered page to check the destination. A mirror keeps the official QR link. The open-game button uses the local copy.
 
 ## Self-contained mirror
 

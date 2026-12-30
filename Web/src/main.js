@@ -1,3 +1,4 @@
+import {DrawClock} from './display.js';
 import {CORE_COUNT,RANKS} from '../../Campaign/rules.js';
 import {plans} from '../../Campaign/plans.js';
 import {Shift} from './shift.js';
@@ -18,7 +19,7 @@ const circuit=game.circuit=new Circuit(prefs.circuits);
 const title=$('#title'),shade=$('#shade'),contents=$('#contents'),toast=$('#toast'),fileInput=$('#import-save');
 let stage,screen='title',lastSave=0,modalStack=[],tab='',device='keys',amount=8,prepared=null,priority=0;
 let paintMask=-1,paintCode=0;
-let toastTimer,winPending=false,input,failed=false,criticalSave=false,showGrade=false;
+let toastTimer,winPending=false,input,failed=false,criticalSave=false,showGrade=false,replacing=false;
 const live=()=>screen==='game';
 const inGame=()=>live()||modalStack.includes('game');
 const label=()=>profile.saved?'Continue shift':'Start shift';
@@ -122,7 +123,8 @@ function setScreen(name,focus) {
     if(device!=='touch') focusItem(menuItems()[0]);
   } else if(live()) {
     modalStack=[];
-    lastDraw=lastFrame=performance.now();
+    lastFrame=performance.now();
+    draws.reset(lastFrame,prefs.frameCap);
     canvas.focus({preventScroll:true});
     stage.resize();
     render(0);
@@ -213,8 +215,30 @@ function send(cmd,n=0,q=1) {
   const ok=crew.request(cmd,n,q);
   if(!crew.guest) afterCommand(cmd,ok);
 }
+// An import can replace all 330 terrain bands. The game must not report
+// success while navigating away could still abort the journal transaction.
+async function commitReplacement(reset) {
+  replacing=true;
+  shade.inert=true;
+  shade.setAttribute('aria-busy','true');
+  $('#panel-title').textContent=reset?'Starting shift…':'Importing campaign…';
+  message('Saving on this device…');
+  let saved=false;
+  try {
+    saved=save(reset)&&await profile.pending;
+  } finally {
+    replacing=false;
+    shade.inert=false;
+    shade.removeAttribute('aria-busy');
+  }
+  if(failed) return;
+  setScreen('game');
+  if(document.hidden) open('pause');
+  if(saved) message(reset?'New shift started':'Campaign imported');
+  else profile.onError();
+}
 function action(raw) {
-  if(!raw) return;
+  if(!raw||replacing) return;
   const [cmd,arg]=raw.split(':');
   if(cmd==='audio') {
     prefs.music=prefs.sound=!(prefs.sound||prefs.music);
@@ -249,14 +273,14 @@ function action(raw) {
     if(cmd==='accept'&&screen==='accept'&&!crew.connected&&prepared) {
       if(applySave(game,prepared)) {
         resetEffects();
-        save();setScreen('game');message('Campaign imported');
+        void commitReplacement(false);
       } else message('Unable to restore this save.','error');
       return;
     }
     if(cmd==='reset'&&!crew.connected) return open('reset');
     if(cmd==='restart'&&screen==='reset'&&!crew.connected) {
-      game.restart();resetEffects();input.clear(true);save(true);
-      setScreen('game');message('New shift started');return;
+      game.restart();resetEffects();input.clear(true);
+      void commitReplacement(true);return;
     }
     if(cmd==='title') {save();setScreen('title');return;}
     if(!inGame()) return;
@@ -401,7 +425,8 @@ window.addEventListener('pagehide',()=>{
   sound.sleep();
 });
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost');});
-let lastFrame=performance.now(),lastDraw=lastFrame;
+let lastFrame=performance.now();
+const draws=new DrawClock();
 function frame(now) {
   const dt=Math.max(0,Math.min((now-lastFrame)*.001,.15));
   lastFrame=now;
@@ -411,12 +436,11 @@ function frame(now) {
       crew.advance(live()?input.sample(dt):{},dt);
       if(live()) {
         if(circuit.route) survey(dt);
-        const elapsed=Math.max(0,now-lastDraw),target=prefs.frameCap?1000/prefs.frameCap:0;
-        if(!target||elapsed>=target-.45) {
-          lastDraw=target?now-Math.max(0,elapsed-target)%target:now;
-          const step=Math.min(.15,elapsed*.001);
+        const elapsed=draws.advance(now);
+        if(elapsed>0) {
+          const step=Math.min(.15,elapsed);
           stage.benchmark(step);
-          render(step,elapsed*.001);
+          render(step,elapsed);
         }
         if(showGrade) {hud.unlock(game.grade);showGrade=false;}
         if(winPending) {winPending=false;open('win');}

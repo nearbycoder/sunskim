@@ -28,11 +28,13 @@ def release_id(root):
 
 
 def exercise(shell, root, transfer=None, returned=None, previous=None, inputs=False, transient=False, plans=False,
-             controller=False, size=None, mouse=False, engine='chromium'):
+             controller=False, size=None, mouse=False, engine='chromium', replacement=False):
     root = root.resolve(strict=True)
     installed = Event()
     fallback = []
     fixture = (HERE / 'offline-play.html').read_bytes()
+    if replacement:
+        fixture = fixture.replace(b'</script>', (HERE / 'replacement.js').read_bytes() + b'</script>')
     if controller:
         fixture = fixture.replace(b'</script>', (HERE / 'pad-route.js').read_bytes() + b'</script>')
         if size:
@@ -202,10 +204,11 @@ if __name__ == '__main__':
     parser.add_argument('--inputs', action='store_true', help='Exercise keyboard, gamepad and touch transitions')
     parser.add_argument('--mouse', action='store_true', help='Check mouse look, sweep and wheel controls offline')
     parser.add_argument('--plans', action='store_true', help='Deliver a full load and exercise the four workshop plans offline')
+    parser.add_argument('--replacement', action='store_true', help='Hold another IndexedDB transaction during reset and import')
     parser.add_argument('--controller', action='store_true', help='Drive the release using standard gamepad input alone')
     parser.add_argument('--size', type=int, nargs=2, metavar=('WIDTH','HEIGHT'), help='Controller test viewport')
     parser.add_argument('--previous', type=Path, help='Test an old site upgrading to --docs with a failed first attempt')
-    parser.add_argument('--transfer', type=Path, help='Optional solo test save with an empty tank and no active freight. Use a completed campaign to check postgame travel.')
+    parser.add_argument('--transfer', type=Path, help='Solo save with space for more than 100 dust and no active freight. Use a completed campaign with an empty tank for postgame travel.')
     parser.add_argument('--returned', type=Path, help='New file to receive the resumed browser campaign')
     args = parser.parse_args()
     if (args.engine!='webkitgtk') != bool(args.shell):
@@ -214,10 +217,10 @@ if __name__ == '__main__':
         parser.error('Run this test under a private Linux display such as Xvfb')
     if args.returned and not args.transfer:
         parser.error('--returned requires --transfer')
-    if args.controller and (args.plans or args.inputs or args.transfer or args.previous or args.mouse):
+    if args.controller and (args.plans or args.inputs or args.transfer or args.previous or args.mouse or args.replacement):
         parser.error('--controller uses its own route and a fresh save')
     if args.size and (not args.controller or not all(320<=n<=3840 for n in args.size)):
         parser.error('--size requires --controller and a viewport between 320 and 3840 pixels per side')
     exercise(args.shell.resolve(strict=True) if args.shell else None, args.docs, transfer=args.transfer, returned=args.returned,
              previous=args.previous, inputs=args.inputs, transient=args.transient, plans=args.plans,
-             controller=args.controller, size=args.size, mouse=args.mouse, engine=args.engine)
+             controller=args.controller, size=args.size, mouse=args.mouse, engine=args.engine, replacement=args.replacement)

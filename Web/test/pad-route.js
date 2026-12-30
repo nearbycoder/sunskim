@@ -1,6 +1,6 @@
 // Runs outside the production iframe. Supply a standard gamepad and read
 // rendered prompts and focus. All actions go through the game's input polling.
-async function controllerRoute(cache,files) {
+function controllerPilot() {
   const [A,B,X,Y,LB,RB,LT,RT,View,Menu,LS,RS,Up,Down,Left,Right]=Array.from({length:16},(_,i)=>i);
   const pad={index:0,id:'Virtual standard controller',connected:true,mapping:'standard',
     buttons:Array.from({length:16},()=>({pressed:false,value:0})),axes:[0,0,0,0]};
@@ -78,6 +78,14 @@ async function controllerRoute(cache,files) {
     for(let i=0;i<count;i++) await focus(prefix+':'+i);
   }
 
+  return {pad,hold,tick,active,page,connect,focus,tap,select,visit,next,
+    A,B,X,Y,LB,RB,LT,RT,View,Menu,LS,RS,Up,Down,Left,Right,
+    counts:()=>({polls,presses,targets})};
+}
+
+async function controllerRoute(cache,files) {
+  const {pad,hold,active,connect,focus,tap,select,visit,counts,
+    A,B,X,Y,LB,RB,LT,RT,View,Menu,LS,RS,Up,Down,Left,Right}=controllerPilot();
   await connect();
   await select('settings','settings');
   await select('pref:frameCap','settings');
@@ -181,6 +189,7 @@ async function controllerRoute(cache,files) {
   await tap(A,'game');
   await tap(Menu,'pause');
   assert(number('credits')===balance,'Unexpected offline charge');
+  const {presses,targets}=counts();
   console.log('SUNTEST PASS controller | '+cache+' | '+win().innerWidth+'x'+win().innerHeight+
     ', '+files+' files, '+presses+' button presses, '+targets+' focused targets, 72 worksites, '+
     'offline survey and sweep, three ranks, '+balance+' credits');
