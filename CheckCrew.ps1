@@ -4,7 +4,7 @@ $Bin=Join-Path $Engine 'Engine\Binaries\Win64\UnrealEditor.exe'
 $Project=Join-Path $PSScriptRoot 'Sunskim\Sunskim.uproject'
 $Lead="""$Project"" -game"
 if ($Packaged) {
-    $Bin=Join-Path $PSScriptRoot 'TestBuild\Windows\Sunskim\Binaries\Win64\Sunskim.exe'
+    $Bin=Join-Path (& "$PSScriptRoot\BuildPaths.ps1").Development 'Windows\Sunskim\Binaries\Win64\Sunskim.exe'
     $Lead=''
 }
 $Shots=Join-Path $PSScriptRoot "QA\$Label"

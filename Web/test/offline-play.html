@@ -43,6 +43,7 @@ async function load(offline) {
   assert(text('begin-label')===(offline?'Continue shift':'Start shift'),'Wrong campaign prompt '+text('begin-label'));
 }
 const transferURL=null;
+const firstLoad=325;
 const builds=null;
 async function upgrade(cacheName,cargo) {
   const [oldName,newName]=builds.map(v=>'sunskim-vesper-'+v);
@@ -153,17 +154,20 @@ async function run() {
   click('.start');
   assert(screenIs('game'),'Start failed');
   key('KeyW','keydown');key('KeyZ','keydown');
-  await until(()=>number('load')>=325,'collecting dust',45000);
+  await until(()=>number('load')>=firstLoad,'collecting dust',firstLoad===6200?220000:45000);
   key('KeyW','keyup');key('KeyZ','keyup');
   await wait(250);
   const cargo=number('load');
   press('KeyM');assert(screenIs('map'),'Survey map unavailable');
+  // A full tank can take us across a sector boundary before the first stop.
+  if(!q('[data-act="circuit:0"]')) click('[data-act="region:0"]');
   const mark=q('[data-act="circuit:0"]');
   assert(mark&&mark.textContent.includes('First Light'),'Opening route unavailable');
   press('KeyT');
   await until(()=>screenIs('game')&&!q('#arch').hidden&&text('instruction').includes('Start gate'),'starting a circuit with cargo');
   assert(number('load')===cargo&&number('credits')===0,'Marking a route changed cargo');
   press('KeyM');
+  if(!q('[data-act="circuit:0"]')) click('[data-act="region:0"]');
   click('[data-act="circuit:0"]');
   await until(()=>screenIs('game')&&q('#arch').hidden,'removing survey route');
   press('KeyV');
@@ -193,6 +197,7 @@ async function run() {
   click('.start');
   await until(()=>screenIs('game')&&number('credits')===cargo,'restoring credits');
   if(typeof inputSwap==='function') await inputSwap();
+  if(typeof workshopPlans==='function') await workshopPlans();
   press('KeyM');
   for(let i=0;i<6;i++) {
     click('[data-act="region:'+i+'"]');

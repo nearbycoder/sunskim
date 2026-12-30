@@ -19,6 +19,9 @@ struct FShiftRun
     TFuture<bool> Writing;
     const FString Slot=TEXT("SunskimTest_")+FGuid::NewGuid().ToString(EGuidFormats::Digits);
     const bool Smoke=FParse::Param(FCommandLine::Get(),TEXT("LongSmoke"));
+    const bool UsePlans=FParse::Param(FCommandLine::Get(),TEXT("PlanShift"));
+    int Plans=0,PlanGrade=INDEX_NONE,PlanMask=0;
+    double Opened=0;
     double Start=0,LastProgress=0,LastTurn=-2,LastGrade=0,LastWrite=-1,NextSample=5,Photo=0,Ending=0;
     int Frames=0,Grade=0,Previous=0,Event=0,Writes=0,Reads=0,OnTime=0,Local=0,Belt=0,Remote=0;
     int ToolMask=0,RigMask=0;
@@ -45,6 +48,7 @@ struct FShiftRun
         FPilot Other;
         const bool Good=O.Save(C.Pilot,Slot)&&Copy.Load(Other,Slot)&&Copy.CellsLeft==O.CellsLeft&&
             Copy.Elapsed==O.Elapsed&&Copy.ActiveSeconds==O.ActiveSeconds&&Copy.Gear.Purchased()==G.Purchased()&&
+            Copy.Gear.bAuto==G.bAuto&&FMemory::Memcmp(Copy.Gear.R,G.R,sizeof G.R)==0&&
             Copy.Gear.Credits==G.Credits&&Copy.Gear.Shipped==G.Shipped&&Copy.InTransit()==O.InTransit()&&
             Copy.Lines.Num()==O.Lines.Num()&&Copy.Depots.Num()==O.Depots.Num()&&Other.Load==C.Pilot.Load&&
             Other.Vehicle==C.Pilot.Vehicle&&Other.Tool==C.Pilot.Tool;
@@ -62,6 +66,7 @@ struct FShiftRun
         const double Wall=FPlatformTime::Seconds()-Start;
         Check(C,Wall+.25>=O.Elapsed,TEXT("simulation ahead of real time"));
         Check(C,Writes>0&&Reads>0&&G.Trips>0&&G.Purchased()>0,TEXT("no deliveries or saves"));
+        if(UsePlans) Check(C,Plans>0&&(Smoke||(PlanMask==15&&G.bAuto)),TEXT("workshop plan coverage"));
         if(!Smoke)
         {
             Check(C,O.ActiveSeconds>=28800&&Wall>=28800,TEXT("eight hours of active cleaning"));
@@ -94,7 +99,7 @@ struct FShiftRun
             GEngine->SetMaxFPS(16.f);
             Start=FPlatformTime::Seconds();
             C.StartShift();
-            C.Interaction(EOrder::AutoTune);
+            if(!UsePlans) C.Interaction(EOrder::AutoTune);
             UE_LOG(LogTemp,Display,TEXT("SUNTEST LIVE start total=%d cap=16 smoke=%d"),O.Total,int(Smoke));
             Photo=6.;
             return;
@@ -147,6 +152,39 @@ struct FShiftRun
             Checkpoint(C);
             C.FrameShot(Smoke?TEXT("FirstLoad"):TEXT("Restored"));
             Ending=Wall;
+            return;
+        }
+        // A second pilot saves credits for one manual purchase per grade.
+        // Wait for the real workshop HUD to draw its quote before pressing
+        // the same buttons as a player. Auto-fit takes over for the finale.
+        if(UsePlans&&C.Screen==EScreen::Workshop)
+        {
+            Check(C,Wall-Opened<5.,TEXT("workshop did not render"));
+            if(Wall-Opened<.65||C.PlanOrder<=0) return;
+            const FTuningPlan Quote=O.Quote(C.PlanFocus);
+            const int Before=G.Credits;
+            Check(C,C.PlanOrder==Quote.Order(),TEXT("visible quote changed"));
+            C.Dispatch(Cmd::Balance);
+            Check(C,Before-G.Credits==Quote.Cost&&G.Purchased()==Quote.Paid+Quote.Count,TEXT("manual plan payment"));
+            for(int I=0;I<ShopItems;++I) Check(C,G.R[I]==Quote.Levels[I],TEXT("manual plan allocation"));
+            ++Plans;PlanGrade=G.Grade;PlanMask|=1<<C.PlanFocus;
+            UE_LOG(LogTemp,Display,TEXT("SUNTEST PLAN grade=%d priority=%d count=%d paid=%d cost=%d before=%d after=%d"),
+                PlanGrade,C.PlanFocus,Quote.Count,Quote.Paid,Quote.Cost,Before,G.Credits);
+            if(G.Grade>=Campaign::Grades-1) C.Dispatch(Cmd::AutoTune);
+            C.Dispatch(Cmd::Back);
+            Check(C,C.Screen==EScreen::Play,TEXT("return from manual purchase"));
+            LastProgress=T;
+            return;
+        }
+        if(UsePlans&&!G.bAuto&&G.Trips>0&&G.Grade>PlanGrade&&!P.Returning()&&O.Available()>0&&G.Credits>=O.Price())
+        {
+            K.Release();
+            C.Dispatch(Cmd::Shop);
+            C.Dispatch(Cmd::Priority);
+            Check(C,C.Screen==EScreen::Workshop&&C.PlanFocus==(Plans+1)%Campaign::PlanCount,TEXT("cycle workshop priority"));
+            Opened=Wall;
+            if(Plans<4&&!FScreenshotRequest::IsScreenshotRequested())
+                C.FrameShot(FString::Printf(TEXT("Plan%02d"),C.PlanFocus));
             return;
         }
         if(!Writing.IsValid()&&(T-LastWrite>=24.||Event!=O.Event))

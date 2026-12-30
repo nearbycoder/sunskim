@@ -7,7 +7,8 @@ if (Test-Path -LiteralPath "$AutoSDK\HostWin64\Win64\Windows Kits\NETFXSDK\4.6.2
 $Project = Join-Path $PSScriptRoot 'Sunskim\Sunskim.uproject'
 $Batch = Join-Path $Engine 'Engine\Build\BatchFiles'
 $Binary = Join-Path $Engine 'Engine\Binaries\Win64'
-$Out = Join-Path $PSScriptRoot "Release\2.0.0"
+$Paths = & "$PSScriptRoot\BuildPaths.ps1"
+$Out = $Paths.Shipping
 if (!(Test-Path -LiteralPath "$Batch\Build.bat")) { throw "Unreal Engine 5.9 not found in $Engine. Pass -Engine with your installation path." }
 if ($Mode -eq 'Editor' -or $Mode -eq 'Game') {
     $Target = if ($Mode -eq 'Editor') { 'SunskimEditor' } else { 'Sunskim' }
@@ -21,7 +22,7 @@ if ($Mode -eq 'Editor' -or $Mode -eq 'Game') {
     & "$Binary\UnrealEditor.exe" $Project -game -windowed -ResX=1600 -ResY=900 -nosplash -NoLiveCoding
 } else {
     $Config = if ($Mode -eq 'Package') { 'Shipping' } else { 'Development' }
-    if ($Mode -eq 'DevPackage') { $Out = Join-Path $PSScriptRoot 'TestBuild' }
+    if ($Mode -eq 'DevPackage') { $Out = $Paths.Development }
     # BuildCookRun can fail immediately if another local project is compiling.
     $Limit=(Get-Date).AddMinutes(30)
     while(Get-CimInstance Win32_Process -Filter "Name='dotnet.exe'" | Where-Object { $_.CommandLine -like '*UnrealBuildTool.dll*' }){

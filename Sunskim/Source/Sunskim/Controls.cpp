@@ -214,6 +214,7 @@ bool ASunPlayer::InputKey(const FInputKeyEventArgs& Args)
     {
         if(Screen==EScreen::Workshop)
         {
+            if(K==EKeys::C||K==EKeys::Gamepad_RightThumbstick) {Dispatch(Cmd::Priority);return true;}
             if(K==EKeys::B||K==EKeys::Gamepad_RightShoulder) {Dispatch(Cmd::Balance);return true;}
             if(K==EKeys::X||K==EKeys::Gamepad_FaceButton_Left) {Dispatch(Cmd::Batch);return true;}
             if(K==EKeys::T||K==EKeys::Gamepad_FaceButton_Top) {Dispatch(Cmd::AutoTune);return true;}

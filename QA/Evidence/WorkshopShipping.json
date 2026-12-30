@@ -1,0 +1,26 @@
+[
+  {
+    "api": "D3D12",
+    "width": 1920,
+    "height": 1080,
+    "dust": 208,
+    "credits": 208,
+    "failures": 0
+  },
+  {
+    "api": "D3D11",
+    "width": 1600,
+    "height": 900,
+    "dust": 208,
+    "credits": 208,
+    "failures": 0
+  },
+  {
+    "api": "D3D12",
+    "width": 900,
+    "height": 1600,
+    "dust": 208,
+    "credits": 208,
+    "failures": 0
+  }
+]

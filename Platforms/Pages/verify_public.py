@@ -10,13 +10,14 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import sys
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from urllib.error import HTTPError
 from urllib.parse import urljoin, urlsplit, quote
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from release import (DOCS, FILES, ROOT, SUMS, SITE, NATIVE_VERSION, PAGE_FILES, RELEASE_FILES,
+from Pages import installer
+from release import (DOCS, FILES, ROOT, SUMS, SITE, TRAILER_VERSION, WINDOWS, PAGE_FILES, RELEASE_FILES,
                      asset_url, digest, published_files, require)
 
 API = 'https://api.github.com/repos/nearbycoder/sunskim'
@@ -65,13 +66,39 @@ def api(path):
         return json.load(response)
 
 
+def windows_zip(folder, expected):
+    """Check all published parts and reconstruct the exact archive for release.py."""
+    name = FILES['unreal']
+    source = DOCS/WINDOWS/'manifest.json'
+    root = asset_url(name)
+    dest = folder/name
+    require(not dest.exists(), 'Output ZIP already exists')
+    with TemporaryDirectory(dir=folder) as work:
+        temp = Path(work)
+        fetch(root+'manifest.json', temp/'manifest.json', source.stat().st_size, digest(source), site=True)
+        pack = installer.validate(json.loads((temp/'manifest.json').read_bytes()), name, expected)
+        with (temp/name).open('wb') as out:
+            for part in pack['parts']:
+                path = temp/part['name']
+                fetch(root+part['name'], path, part['size'], part['sha256'], site=True)
+                with path.open('rb') as stream:
+                    while block := stream.read(1024*1024):
+                        out.write(block)
+                path.unlink()
+        require((temp/name).stat().st_size == pack['size'] and digest(temp/name) == pack['sha256'],
+                'Reassembled Windows ZIP differs from source')
+        (temp/name).rename(dest)
+        print('PASS', len(pack['parts']), 'verified Windows ZIP parts', flush=True)
+        return pack['size']
+
+
 def downloads(folder):
     repo = api('')
     require(repo['visibility'] == 'public' and not repo['private'] and repo['has_pages'], 'Repository visibility')
     expected = published_files()
-    release = api('/releases/tags/v'+NATIVE_VERSION)
-    require(release['tag_name'] == 'v'+NATIVE_VERSION and not release['draft'] and not release['prerelease'],
-            'Missing public native release')
+    release = api('/releases/tags/v'+TRAILER_VERSION)
+    require(release['tag_name'] == 'v'+TRAILER_VERSION and not release['draft'] and not release['prerelease'],
+            'Missing public gameplay trailer release')
     assets = {a['name']: a for a in release['assets']}
     print('Public release', release['html_url'], flush=True)
     for name in RELEASE_FILES:
@@ -82,7 +109,10 @@ def downloads(folder):
 
     def download(name):
         info = expected[name]
-        count = fetch(asset_url(name), folder/name, info['bytes'], info['sha256'], site=name in PAGE_FILES)
+        if name == FILES['unreal']:
+            count = windows_zip(folder, info)
+        else:
+            count = fetch(asset_url(name), folder/name, info['bytes'], info['sha256'], site=name in PAGE_FILES)
         print('PASS', name, count, 'bytes', info['sha256'], flush=True)
         return count
 
@@ -110,14 +140,16 @@ def website(folder):
     for name in list(FILES.values())+[SUMS]:
         require('href="'+asset_url(name)+'"' in page, 'Missing public link for '+name)
     require('href="./play/"' in page and 'id="download"' in page, 'Missing player links')
+    require(f'src="./{WINDOWS}download.js"' in page and f'href="./{WINDOWS}#files"' in page
+            and 'id="transfer"' in page, 'Missing Windows installer UI')
     guide = (folder/'guide/index.html').read_text('utf-8')
     require('href="./guide/"' in page and 'href="./guide/?grade=46"' in page and 'id="file"' in guide,
             'Missing field guide or save selector')
     # Check the URLs that visitors actually follow, including cache keys.
     for item, query in [('guide/index.html','grade=46'), ('guide/reader.js','v=201'),
-                        ('guide/guide.css','v=201'), ('guide/guide.js','v=201'),
+                        ('guide/guide.css','v=201'), ('guide/guide.js','v=210'),
                         ('site.css','v=201'), ('site.js','v=201'),
-                        ('play/game.js','v=202'), ('play/game.css','v=202')]:
+                        ('play/game.js','v=210'), ('play/game.css','v=210')]:
         url = SITE+item.removesuffix('index.html')+'?'+query
         expected = (folder/item).read_bytes()
         with urlopen(Request(url, headers=HEADERS), timeout=65) as r:

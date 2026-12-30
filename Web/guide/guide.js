@@ -1,3 +1,4 @@
+import {pct} from '../src/progress.js';
 import {regions,tracks,equipment} from '../../Campaign/catalog.js';
 import {finishes} from '../../Campaign/paint.js';
 import circuits from '../../Campaign/circuits.json';
@@ -21,7 +22,7 @@ function facts(id,list) {
   }));
 }
 const jump=g=>{display(g);$('blueprint').scrollIntoView({block:'nearest'});};
-const fmt=(left,initial)=>left===0?'100%':Math.min(99.99,100*(initial-left)/initial).toFixed(2)+'%';
+const fmt=(left,initial)=>pct(100*(initial-left)/initial);
 const slotOf=s=>s.vehicle?s.vehicle+7:s.tool;
 let grade=7,save=null,suggested=null;
 let kits=[],kit;

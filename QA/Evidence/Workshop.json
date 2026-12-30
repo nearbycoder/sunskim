@@ -1,0 +1,58 @@
+{
+  "layouts": {
+    "checks": 1148,
+    "captures": 406,
+    "runs": 7,
+    "routeLaps": 42
+  },
+  "journeys": [
+    {
+      "engine": "Unreal",
+      "case": "Mixed",
+      "seconds": 33927.3,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.47,
+      "meanMinutes": 7.854,
+      "maxMinutes": 8.908,
+      "activeSeconds": 32064.92,
+      "simulationHz": 10,
+      "onFoot": false,
+      "deliveries": 259,
+      "manual": 254,
+      "remote": 5
+    },
+    {
+      "engine": "Unreal",
+      "case": "Boots",
+      "seconds": 34176.5,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.51,
+      "meanMinutes": 7.911,
+      "maxMinutes": 8.908,
+      "activeSeconds": 32068.24,
+      "simulationHz": 10,
+      "onFoot": true,
+      "deliveries": 299,
+      "manual": 295,
+      "remote": 4
+    },
+    {
+      "engine": "Unreal",
+      "case": "Sixty",
+      "seconds": 33786.5,
+      "blueprints": 72,
+      "purchased": 2304,
+      "minMinutes": 7.262,
+      "meanMinutes": 7.821,
+      "maxMinutes": 8.932,
+      "activeSeconds": 32064.92,
+      "simulationHz": 60,
+      "onFoot": false,
+      "deliveries": 256,
+      "manual": 254,
+      "remote": 2
+    }
+  ]
+}

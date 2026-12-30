@@ -122,6 +122,39 @@ bool VerifyTuning(int Total)
     UE_LOG(LogTemp,Display,TEXT("SUNTEST tuning tracks=%d ranks=%d credits_spent=%d"),ShopItems,G.Purchased(),Total-G.Credits);
     return G.Valid()&&G.Purchased()==2304&&Workbench.Available()==0&&Workbench.Price()==0&&Workbench.Buy(INDEX_NONE,1000)==0;
 }
+bool VerifyPlans(int Total)
+{
+    // Independently matched against Campaign/plans.js for the first grade.
+    constexpr int Targets[Campaign::PlanCount][ShopItems]={
+        {3,3,3,3,3,3,3,3,2,2,2,2},{10,7,4,3,1,1,1,1,1,1,1,1},
+        {1,1,7,3,1,1,1,1,6,5,4,1},{1,1,1,4,6,4,3,8,1,1,1,1}
+    };
+    for(int Priority=0;Priority<Campaign::PlanCount;++Priority)
+    {
+        FOrbit Shop;
+        Shop.Total=Total;
+        Shop.Remaining=Total-Campaign::Threshold(Total,1);
+        FEquipment& G=Shop.Gear;
+        G.Grade=1;G.Credits=Total;
+        const FTuningPlan Plan=Shop.Quote(Priority);
+        if(Plan.Count!=32||Plan.Cost!=Shop.Price()*32||Plan.Paid||G.Purchased()||G.Credits!=Total) return false;
+        for(int I=0;I<ShopItems;++I) if(Plan.Levels[I]!=Targets[Priority][I]) return false;
+        if(Shop.Quote(-1).Order()||Shop.Quote(Campaign::PlanCount).Count||Shop.Quote(Priority,0).Order()
+            ||Shop.Fit(-1)||Shop.Fit(0)||Shop.Fit(MAX_int32)||Shop.Fit(Plan.Order()+1)) return false;
+        G.Credits=Plan.Cost-1;
+        if(Shop.Fit(Plan.Order())||Shop.Quote(Priority).Count!=31||G.Credits!=Plan.Cost-1||G.Purchased()) return false;
+        // Extra credit and another grade arriving after a preview must never
+        // increase the cost or number of ranks in that purchase.
+        G.Credits=Total;G.Grade=Campaign::Grades;Shop.Remaining=0;
+        if(Shop.Fit(Plan.Order())!=32||G.Purchased()!=32||G.Credits!=Total-Plan.Cost||Shop.Fit(Plan.Order())) return false;
+        const FTuningPlan Old=Shop.Quote(Priority,31);
+        if(!Shop.Buy(2)||Shop.Fit(Old.Order())||G.Purchased()!=33) return false;
+        const FTuningPlan Complete=Shop.Quote(Priority);
+        if(Shop.Fit(Complete.Order())!=Campaign::Ranks-33||G.Purchased()!=Campaign::Ranks||Shop.Quote(Priority).Count) return false;
+        for(int Level:G.R) if(Level!=Campaign::RankCap) return false;
+    }
+    return true;
+}
 bool VerifyFinishes()
 {
     FOrbit Shop;
@@ -192,6 +225,10 @@ void ASunPlayer::ValidateCore()
         if(!Good) ++Fail;
     };
     Check(VerifyCircuits(Trial),TEXT("Six survey routes and 72 clear gates drivable on foot and in all vehicles"));
+    Check(VerifyPlans(Trial.Total),TEXT("Four shared plans match expected ranks and reject stale, unaffordable and malformed orders"));
+    Check(ProgressPercent(0,Trial.Total)==TEXT("0%")&&ProgressPercent(1,Trial.Total)==TEXT("<0.01%")
+        &&ProgressPercent(Trial.Total-1,Trial.Total)==TEXT("99.99%")&&ProgressPercent(Trial.Total,Trial.Total)==TEXT("100%"),
+        TEXT("Dust display acknowledges small sweeps and never rounds up to complete"));
     Check(VerifyTuning(Trial.Total),TEXT("All 2304 separately paid ranks strictly improve the advertised stat"));
     Check(VerifyFinishes(),TEXT("All 12 finishes unlock from the right goals and preserve non-enamel paint and opacity"));
     Check(VerifyBlueprints(),TEXT("72 unique named blueprints grant concrete equipment, mechanics or final sweep"));
@@ -451,10 +488,16 @@ void ASunPlayer::ValidateCore()
     int Unlock=int((int64(Trial.Total)*97+99)/100);
     SeedWork(Unlock-1);
     Peer.Load=1;--G.Shipped;--G.Credits;
+    Check(ProgressPercent(Trial.Cleaned(),Trial.Total)==TEXT("96.99%")&&Trial.NextGoal().Target==Unlock
+        &&Trial.NextGoal().Left(Trial.Cleaned())==1,TEXT("Workshop forecast reaches one grain with remote locked"));
     Check(!Trial.RemoteReady()&&!Trial.Sell(Peer,true)&&Peer.Load==1,TEXT("Remote shipment denied one grain before 97 percent"));
     SeedWork(Unlock);
+    Check(ProgressPercent(Trial.Cleaned(),Trial.Total)==TEXT("97.00%")&&Trial.NextGoal().Start==Unlock
+        &&Trial.NextGoal().Target==Campaign::Threshold(Trial.Total,72),TEXT("Final progress bar restarts at remote shipping"));
     Check(Trial.RemoteReady()&&Trial.Sell(Peer,true)==1&&!Peer.Load,TEXT("Remote shipment enabled exactly at 97 percent"));
     SeedWork(Campaign::Threshold(Trial.Total,72)-1);
+    Check(ProgressPercent(Trial.Cleaned(),Trial.Total)==TEXT("98.99%")&&Trial.NextGoal().Left(Trial.Cleaned())==1,
+        TEXT("Last orbital sweep countdown stays below 99 percent"));
     const int Last=Trial.Nearest(Peer.Up);
     Check(G.Grade==71&&Last!=INDEX_NONE&&Trial.CellsLeft[Last]==1,TEXT("Sparse final scanner locates remaining dust"));
     SeedWork(Campaign::Threshold(Trial.Total,72));

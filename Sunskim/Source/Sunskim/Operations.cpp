@@ -23,6 +23,7 @@ void ASunPlayer::SetScreen(EScreen New,int Selected)
     Selection=Selected;
     Hovered=-1;
     Screen=New;
+    PlanOrder=0;
     if(New==EScreen::Title) Lap.Clear();
     ScreenAge=0;
     Buttons.Reset();
@@ -42,6 +43,7 @@ void ASunPlayer::StartShift(bool bNew)
         Mode->bStarted=true;
     }
     bRunning=true;
+    PlanFocus=0;
     SetScreen(EScreen::Play);
     bWon=Orb->Remaining==0;
     if(bNew||!bExists) Notify(TEXT("Collect dust, then ship it at the relay."),4.5f);
@@ -353,7 +355,13 @@ void ASunPlayer::Dispatch(int Key)
     if(Screen==EScreen::Workshop)
     {
         if(Key==Cmd::Batch) {Interaction(EOrder::Fill,Selection);return;}
-        if(Key==Cmd::Balance) {Interaction(EOrder::Balance);return;}
+        if(Key==Cmd::Priority)
+        {
+            PlanFocus=(PlanFocus+1)%Campaign::PlanCount;
+            PlanOrder=0;
+            Sfx("Tap",.75f,1.f+.06f*PlanFocus);return;
+        }
+        if(Key==Cmd::Balance) {Interaction(EOrder::Balance,PlanOrder);return;}
         if(Key==Cmd::AutoTune) {Interaction(EOrder::AutoTune);return;}
         if(Key==Cmd::Catalog) {SetScreen(EScreen::Blueprints);return;}
     }
@@ -495,7 +503,11 @@ void ASunPlayer::Perform(EOrder Order,int Arg)
             if(G.Purchased()==Campaign::Ranks) {Notify(TEXT("Every tuning track is complete."));break;}
             if(Track>=0&&G.R[Track]==Campaign::RankCap) {Notify(TEXT("This track is complete."));break;}
             if(O.Available()<=0) {Notify(TEXT("Clean more dust to earn tuning ranks."));break;}
-            const int Added=O.Buy(Track,Order==EOrder::Upgrade?1:Campaign::Ranks);
+            const int Added=Order==EOrder::Balance?O.Fit(Arg):O.Buy(Track,Order==EOrder::Upgrade?1:Campaign::Ranks);
+            if(!Added&&Order==EOrder::Balance&&G.Credits>=O.Price())
+            {
+                Notify(TEXT("The workshop changed. Check the updated plan."));Sfx("Error");break;
+            }
             if(!Added) {Notify(TEXT("Need ")+Digits(O.Price()-G.Credits)+TEXT(" more credits"));Sfx("Error");break;}
             Notify(FString::Printf(TEXT("%d %s fitted"),Added,Added==1?TEXT("rank"):TEXT("ranks")),1.35f);
             Sfx("Prize",.97f);Feedback(.24f,.1f);

@@ -1,0 +1,164 @@
+PASS Six survey routes and 72 clear gates drivable on foot and in all vehicles
+PASS Four shared plans match expected ranks and reject stale, unaffordable and malformed orders
+PASS Dust display acknowledges small sweeps and never rounds up to complete
+PASS All 2304 separately paid ranks strictly improve the advertised stat
+PASS All 12 finishes unlock from the right goals and preserve non-enamel paint and opacity
+PASS 72 unique named blueprints grant concrete equipment, mechanics or final sweep
+PASS All face projections round trip
+PASS Brush clears connected seams exactly once
+PASS Scanner agrees with a full search for all 60 routes
+PASS Movement, jump and landing
+PASS Movement, jump and landing
+PASS Movement, jump and landing
+PASS Movement, jump and landing
+PASS 30 to 144 Hz movement agreement
+PASS Thirty times the surface area with over 17.5 million recoverable samples
+PASS 72 core sites and six fixed local depots
+PASS Every worksite and core is reachable and all chart totals agree
+PASS Long chassis noses stop before overhanging solar panels
+PASS No automatic work while idle
+PASS An empty stroke cannot bank a burst of work
+PASS Remote shipping is locked on a new moon
+PASS Recall starts a physical, unshipped journey
+PASS Cargo stays aboard the shuttle in mid-flight
+PASS Local deposit pays exactly once
+PASS Empty shuttle can revisit the strip
+PASS Shuttle returns to the previous coordinates
+PASS Credits cannot bypass rank availability
+PASS Obstructed conveyor sweeps are rejected before consuming a kit
+PASS Day-one conveyor kit without free clearing
+PASS Single-rank price and debit
+PASS Bulk and balanced fitting consume only earned ranks
+PASS Relay kit and spacing preserve total dust
+PASS Conveyor extends to the prior intake
+PASS Boots and vehicles travel above an installed deck with open ground beside it
+PASS Upstream batches reserve downstream capacity and preserve any excess in the tank
+PASS Only a local intake accepts cargo, with no premature payout
+PASS Ore crosses a junction without an early sale
+PASS V2 save preserves exact cells, equipment, route and in-flight cargo
+PASS Payout remains pending to within 2 ms of arrival
+PASS Restored freight pays exactly once at its relay
+PASS Damaged primary falls back to the previous save
+PASS A recovered backup survives a second interrupted write
+PASS Each protective case blocks the pilot until its core is recovered
+PASS Every core from 0 through 71 is unique, including bitset boundaries
+PASS Wing drones cannot finish a shift without active input
+PASS Crew and drones saturate but never exceed the common filter or sell on collection
+PASS Each crew member sees the scout next to their own active tool
+PASS An empty stroke from a teammate leaves the productive pilot their full throughput
+PASS All 72 grade boundaries and the 8-hour minimum active cleaning bound
+PASS Workshop forecast reaches one grain with remote locked
+PASS Remote shipment denied one grain before 97 percent
+PASS Final progress bar restarts at remote shipping
+PASS Remote shipment enabled exactly at 97 percent
+PASS Last orbital sweep countdown stays below 99 percent
+PASS Sparse final scanner locates remaining dust
+PASS Exactly 99 percent triggers the final sweep, all awards and all 2304 affordable ranks
+PASS Bloodshot 100-frame motion track
+PASS Title pilot and start controls fit the viewport
+PASS Held D-pad navigates without repeating confirm
+PASS Xbox D-pad and A navigation
+PASS Xbox B then keyboard start
+PASS Keyboard movement, raw mouse pitch and hold sweep
+PASS Radial dead zone rejects drift
+PASS Analog movement, aiming, RT and jump
+PASS Xbox Y opens workshop
+PASS Every workshop item is reachable in this layout
+PASS Xbox RS previews Wide passes without a repeat purchase
+PASS V cannot sell early cargo
+PASS Relay recall reaches delivery area
+PASS Input action sells at full price
+PASS Touch HUD is selectable
+PASS Touch buttons fit the viewport and accept a centre tap
+PASS Simultaneous touch move, swipe, jump and sweep
+PASS All fingers released cleanly
+PASS Touch map
+PASS Travel globe and destinations fit the viewport
+PASS Loaded touch travel stays locked
+PASS Map shuttle retains the full tank
+PASS Tapping an empty-tank destination lands on that chart
+PASS Individual touch purchases fit five ranks
+PASS Keyboard previews Long hauls once and clears an old quote
+PASS Workshop price reflects the displayed allocation
+PASS Touch priority selection does not spend credits
+PASS Touch preview remains in bounds and matches Scouting
+PASS Touch bulk purchase spends only the quoted cost on the chosen ranks
+PASS Shoulder cycles tools
+PASS Previous tool and third person
+PASS Locked vehicle stays unavailable
+PASS Equip unlocked rover
+PASS Glider wings fit the chase view
+PASS Portable relay installed during play
+PASS 100 percent ends shift
+PASS Victory orbit and actions fit the viewport
+PASS Confirmed restart clears session
+PASS Digital-only controller can sweep
+PASS XInput digital event cannot bypass the RT dead zone
+PASS Right trigger starts a sweep
+PASS Trigger hysteresis keeps the brush running
+PASS Right trigger releases fully
+PASS Drift below the configured dead zone keeps keyboard prompts
+PASS Right stick up raises gaze and switches to Xbox prompts
+PASS Toggle sweep and sprint
+PASS Losing focus releases all controls
+PASS Controller settings reached using Xbox buttons
+PASS Advanced input controls tune both sticks
+PASS Touch layout is editable from pause
+PASS Continuous sweep survives menus
+PASS Mirrored touch movement, aiming and jump
+PASS Left-handed touch controls remain reachable
+PASS Graphics menu reachable on Xbox
+PASS Touch adjusts 3D resolution, shadow quality and lighting
+PASS Live frame meter and return from graphics menu
+PASS Restore graphics defaults with keyboard
+PASS Rover starts with chase view
+PASS Xbox camera switch raises the rover view
+PASS Glider shares the vehicle camera preference
+PASS Touch returns to chase without changing on-foot view
+PASS Complete fleet rig fits chase view
+PASS Complete fleet rig fits chase view
+PASS Complete fleet rig fits chase view
+PASS Complete fleet rig fits chase view
+PASS Complete fleet rig fits chase view
+PASS Complete fleet rig fits chase view
+PASS Tool and matching moving head correctly mounted
+PASS Tool and matching moving head correctly mounted
+PASS Tool and matching moving head correctly mounted
+PASS Tool and matching moving head correctly mounted
+PASS Tool and matching moving head correctly mounted
+PASS Tool and matching moving head correctly mounted
+PASS Tool and matching moving head correctly mounted
+PASS Tool and matching moving head correctly mounted
+PASS Xbox opens accessible construction menu
+PASS Construction menu lays a physical conveyor
+PASS Xbox X loads ore onto a belt
+PASS Blueprint list fits viewport
+PASS Xbox bumper pages through final blueprints
+PASS Auto-fit enabled from keyboard
+PASS Touch can turn off automatic spending
+PASS Numeric tool selection includes all eight slots
+PASS All equipment rows fit and accept pointer input
+PASS Garage final tool links to the paint shop
+PASS Garage vehicle column wraps to the first row
+PASS Every paint card fits the viewport
+PASS Xbox navigation wraps through both paint grid axes
+PASS Locked paint refused before final grade
+PASS Xbox B returns to paint shop row
+PASS Touch opens the paint shop
+PASS Earned paint copied to LAN pose
+PASS Selected paint reaches both helmet and tool
+PASS Selected paint reaches mounted fleet vehicle
+PASS Keyboard reopens current paint
+PASS Original vehicle finish restored without reloading
+PASS Survey route control fits the travel map
+PASS Xbox Y marks a circuit without moving cargo
+PASS Golden start arch is drawn on the moon
+PASS First gate starts the personal clock
+PASS Menus freeze the survey timer
+PASS Shuttle cancels a timed lap and keeps the course
+PASS Touch removes the route
+PASS Keyboard marks the route
+PASS Timed gate has a live touch marker
+PASS Lap finishes with a local record and no free shipment
+PASS Slower lap preserves the previous record
+PASS Recorded lap and cargo map controls remain accessible

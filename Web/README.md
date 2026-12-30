@@ -8,7 +8,7 @@ This edition runs on WebGL 2 and Three.js. It shares the Unreal campaign's 72 bl
 
 Choose **Start shift**. Move with WASD and hold the left mouse button or Z on rose dust. Right-click or press T to keep sweeping. Click for mouse capture or drag to look. Press Esc to release the pointer and P to pause.
 
-Your tank holds 6,200 dust. Press H to shuttle to a relay, E to launch the courier, then H to go back. You can deliver a partial load. Use Q to fit upgrades and R for equipment and paint. Place a conveyor with G, then unload at its hopper with E. A moving load pays when it reaches a relay. Remote shipping opens at 97% restoration.
+Your tank holds 6,200 dust. Press H to shuttle to a relay, E to launch the courier, then H to go back. You can deliver a partial load. Use Q to preview a workshop plan and R for equipment and paint. Fit evenly, Wide passes, Long hauls and Scouting each show which ranks are included and the total cost. Auto-fit spends credits on the lowest tracks as ranks become available. Place a conveyor with G, then unload at its hopper with E. A moving load pays when it reaches a relay. Remote shipping opens at 97% restoration.
 
 Scan with F or open the map with M. Empty your tank before travelling. Mark a survey circuit on the map with T, the Xbox Y button or the route button. Cross the gold arch to start. The remaining gates light up in order. A return through the starting arch completes the lap.
 
@@ -55,7 +55,7 @@ The following optional checks use Python 3.12 and a standalone Chrome Headless S
 
 ~~~sh
 python Web/test/loopback.py /path/to/chrome-headless-shell --case all
-python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs --transient --inputs
+python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs --transient --inputs --plans
 python Web/test/endurance.py /path/to/chrome-headless-shell BuildLogs/quick.json --fast
 ~~~
 
@@ -63,7 +63,13 @@ To test a version change, add `--previous path/to/older/docs` to the offline com
 
 With `--transient`, the test interrupts one model download with an HTTP 503 and requires one retry. With `--inputs`, it checks menu targets through input changes at 11 viewport sizes and opens the Xbox help screen while testing overlapping inputs.
 
-The offline test also verifies cancellation and invalid imports. For a device round trip pass `--transfer example.sunskim --returned updated.sunskim` to [offline-play.py](test/offline-play.py). Use a disposable test save on foot, with an empty tank, no active shipments and fresh dust to the right. The harness loads that file, sweeps another strip and writes the return file to a new path.
+With `--plans`, the offline test makes a full first delivery, reloads the save and checks each plan at 11 viewport sizes. It fits Wide passes, then checks the exported balance and ranks. Add `--previous /path/to/older/site` to test a failed download and successful cache migration. The offline test also verifies cancellation and invalid imports. For a device round trip pass `--transfer example.sunskim --returned updated.sunskim` to [offline-play.py](test/offline-play.py). Use a disposable test save on foot, with an empty tank, no active shipments and fresh dust to the right. The harness loads that file, sweeps another strip and writes the return file to a new path.
+
+[The rendered campaign test](test/live.py) drives the real game at 960 × 540 with the 30 fps setting. It polls a simulated Xbox controller, uses keyboard events and presses visible menu buttons. The harness reads game state to steer and check outcomes. It never edits the campaign or advances time. Its private test bundle is compiled from the release sources with read access for assertions. Use `--case first` for just the first delivery and workshop visit or `--case campaign` for the full wall-clock run. Both require a fresh report path. The optional `remote` and `finale` cases require the ordinary playthrough checkpoints from `bun Web/test/endgame.mjs`.
+
+~~~sh
+python Web/test/live.py /path/to/chrome-headless-shell BuildLogs/Rendered.json --case campaign
+~~~
 
 [The IndexedDB endurance test](test/endurance.py) runs the same freight pilot with a real browser database. It reopens the database during conveyor shipments, checks exported saves every six grades and fully reloads the page after completion. Omit `--fast` for a wall-clock run of about 9½ hours. Supply a new filename each time. This fixture exercises the simulation and persistence without rendering frames.
 

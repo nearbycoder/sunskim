@@ -37,51 +37,101 @@ void FFlightDeck::Shop()
     Box(X+34,Y+108,Wide-68,60,Hex(0x192d45),14);
     const int CanFit=FMath::Max(0,Orb.Available());
     const int Cost=Orb.Price();
+    const FTuningPlan Plan=Orb.Quote(P.PlanFocus);
+    P.PlanOrder=Plan.Order();
+    const FGoal Goal=Orb.NextGoal();
+    const FString Target=G.Grade==Campaign::Grades?TEXT("Vesper restored"):
+        Digits(Goal.Left(Orb.Cleaned()))+TEXT(" dust to ")+Goal.Name;
     Label(FString::Printf(TEXT("%s / 2,304 fitted"),*Digits(G.Purchased())),X+57,Y+137,22,White,1,0,false,190);
     Label(FString::Printf(TEXT("%d available"),CanFit),CX,Y+137,22,CanFit?Mint:Dull,1,1,false,180);
     if(Cost)
     {
         Icon("Coin",X+Wide-226,Y+138,25,Gold);
-        Label(Digits(Cost)+TEXT(" per rank"),X+Wide-58,Y+137,22,G.Credits>=Cost?White:Gold,1,2,false,145);
+        Label(TEXT("Next   ")+Digits(Cost),X+Wide-58,Y+137,22,G.Credits>=Cost?White:Gold,1,2,false,145);
     }
     else Label(TEXT("COMPLETE"),X+Wide-57,Y+137,20,Mint,1,2);
     const FName Icons[]={"Brush","Upgrade","Pack","Run","Jump","Bolt","Options","Radar","Relay","Ride","Bag","Drone"};
     const float Card=Tall?640:611;
     for(int I=0;I<ShopItems;++I)
     {
-        const float L=X+34+(Tall?0:(I/6)*630),T=Y+185+(Tall?I*80:I%6*86);
+        const float L=X+34+(Tall?0:(I/6)*630),T=Y+185+(Tall?I*76:I%6*86);
         const bool Selected=P.Selection==I,Max=G.R[I]>=Campaign::RankCap;
-        const float Height=Tall?72:77;
+        const float Height=Tall?68:77;
+        const int Added=Plan.Levels[I]-G.R[I];
         if(Selected) Box(L-3,T-3,Card+6,Height+6,Gold,16);
         Box(L,T,Card,Height,Selected?Hex(0x2c3e57):Hex(0x19293e),14);
         Badge(Icons[I],L+42,T+Height*.5f,52,Selected?Gold:Mint);
         Label(Campaign::TrackName[I],L+82,T+22,24,White,1,0,false,197);
         Label(ValueFor(I,G,Pilot),L+290,T+23,18,Mint,1,0,false,172);
-        Label(Max?TEXT("MAX"):FString::Printf(TEXT("%03d / 192"),G.R[I]),L+Card-17,T+22,18,Selected?Gold:Dull,1,2);
-        Label(Campaign::TrackInfo[I],L+82,T+49,18.5f,Dull,0,0,false,Card-106);
+        const FString Ranks=Max?TEXT("MAX"):Added?FString::Printf(TEXT("%d +%d / 192"),G.R[I],Added):FString::Printf(TEXT("%d / 192"),G.R[I]);
+        Label(Ranks,L+Card-17,T+22,18,Added||Selected?Gold:Dull,1,2,false,125);
+        Label(Campaign::TrackInfo[I],L+82,T+(Tall?44:49),18.5f,Dull,0,0,false,Card-106);
         Bar(L+82,T+Height-9,Card-105,4,G.R[I]/float(Campaign::RankCap),Selected?Gold:Mint);
         Hit(L,T,Card,Height,I);
     }
-    const TCHAR* Action[]={TEXT("Max selected"),TEXT("Fit evenly"),G.bAuto?TEXT("Auto-fit on"):TEXT("Auto-fit off"),TEXT("Blueprints")};
-    const TCHAR* Keys[]={TEXT("X"),TEXT("B"),TEXT("T"),TEXT("J")};
-    const TCHAR* Xbox[]={TEXT("X"),TEXT("RB"),TEXT("Y"),TEXT("LB")};
-    const int Press[]={Cmd::Batch,Cmd::Balance,Cmd::AutoTune,Cmd::Catalog};
-    for(int I=0;I<4;++I)
+    // Keep the purchase in a fixed position when a crew member earns or
+    // spends ranks. Cycling the preview never spends shared funds.
+    const FString Fit=Plan.Count?FString::Printf(TEXT("Fit %d   /   %s cr"),Plan.Count,*Digits(Plan.Cost)):TEXT("Fit plan");
+    const FString Action[]={TEXT("Max selected"),Fit,G.bAuto?TEXT("Auto-fit on"):TEXT("Auto-fit off"),TEXT("Blueprints"),Campaign::PlanName[P.PlanFocus]};
+    const TCHAR* Keys[]={TEXT("X"),TEXT("B"),TEXT("T"),TEXT("J"),TEXT("C")};
+    const TCHAR* Xbox[]={TEXT("X"),TEXT("RB"),TEXT("Y"),TEXT("LB"),TEXT("RS")};
+    const int Press[]={Cmd::Batch,Cmd::Balance,Cmd::AutoTune,Cmd::Catalog,Cmd::Priority};
+    const int Column[]={2,1,3,4,0};
+    for(int I=0;I<5;++I)
     {
-        const float L=X+34+(Tall?(I%2)*326:I*314),T=Y+(Tall?1161+I/2*65:715);
-        const bool Active=I==2&&G.bAuto;
-        const float Width=Tall?314:300;
-        Box(L,T,Width,53,Active?Mint:Slate,14);
-        if(P.Device==EDevice::Fingers) Label(Action[I],L+Width*.5f,T+26,23,Active?Dark:White,1,1);
+        const bool Cycle=I==4,Ready=I==1&&Plan.Count,Active=I==2&&G.bAuto;
+        const float L=X+34+(Tall?(I%2)*326:Column[I]*251);
+        const float T=Y+(Tall?(Cycle?1098:1161+I/2*65):715);
+        const float Width=Tall?314:238;
+        const Ink Fore=Ready||Active?Dark:Cycle?Mint:I==1?Dull:White;
+        Box(L,T,Width,53,Ready?Gold:Active?Mint:Cycle?Hex(0x133d49):Slate,14);
+        if(Cycle) Icon("Right",L+Width-21,T+27,21,Mint);
+        const float End=L+Width-(Cycle?39:13);
+        if(P.Device==EDevice::Fingers) Label(Action[I],L+(End-L+13)*.5f,T+26,23,Fore,1,1,false,End-L-13);
         else
         {
-            const float K=Key(Keys[I],Xbox[I],L+18,T+26,26);
-            Label(Action[I],L+33+K,T+25,22,Active?Dark:White,1);
+            const float K=Key(Keys[I],Xbox[I],L+15,T+26,26);
+            Label(Action[I],L+27+K,T+25,22,Fore,1,0,false,End-L-27-K);
         }
         Hit(L,T,Width,53,Press[I]);
     }
+    FString Hint=Campaign::PlanInfo[P.PlanFocus];
+    if(G.bAuto) Hint=TEXT("Auto-fit balances all tracks as you earn ranks.");
+    else if(!Plan.Count&&Cost)
+    {
+        if(CanFit) Hint=TEXT("Deliver ")+Digits(FMath::Max(0,Cost-G.Credits))+TEXT(" more dust to fit a rank.");
+        else if(Orb.FirstRankLeft()>0) Hint=Digits(Orb.FirstRankLeft())+TEXT(" dust to your first rank.");
+        else Hint=TEXT("Sweep to earn ranks. Deliver cargo to pay for them.");
+    }
+    const bool Notice=P.ToastLeft>0&&!P.Toast.IsEmpty();
+    if(Notice) Hint=P.Toast;
+    const Ink HintInk=Notice?Gold:Dull;
     Footer(X+39,Y+High-39,Wide-78,TEXT("Fit one rank"));
-    if(!Tall) Label(TEXT("Cleaning earns ranks. Deliveries fund them."),CX,Y+High-40,19,Dull,0,1);
+    if(Tall)
+    {
+        Label(Target,X+517,Y+1124,19,Mint,1,1,false,307);
+        // Longer plan descriptions share two lines between Select and Back.
+        int Gap=Hint.Len()/2;
+        if(Hint.Len()>29)
+        {
+            for(int Offset=0;Offset<Hint.Len()/2;++Offset)
+            {
+                if(Hint[Gap+Offset]==TEXT(' ')) {Gap+=Offset;break;}
+                if(Hint[Gap-Offset]==TEXT(' ')) {Gap-=Offset;break;}
+            }
+        }
+        if(Hint.Len()>29&&Hint[Gap]==TEXT(' '))
+        {
+            Label(Hint.Left(Gap),CX+32,Y+High-51,18,HintInk,0,1,false,286);
+            Label(Hint.Mid(Gap+1),CX+32,Y+High-29,18,HintInk,0,1,false,286);
+        }
+        else Label(Hint,CX+32,Y+High-39,19,HintInk,1,1,false,286);
+    }
+    else
+    {
+        Label(Target,CX,Y+High-54,20,Mint,1,1,false,700);
+        Label(Hint,CX,Y+High-29,19,HintInk,0,1,false,730);
+    }
 }
 void FFlightDeck::Blueprints()
 {

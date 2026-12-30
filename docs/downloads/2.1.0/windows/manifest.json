@@ -1,0 +1,47 @@
+{
+  "name": "Sunskim-2.1.0-Windows-UE5.9-x64.zip",
+  "size": 353185050,
+  "sha256": "99d43ab0c4669f7c125f3c9dce35449d8eebac9f121511347e4dc58b6a88bfa8",
+  "parts": [
+    {
+      "name": "Sunskim-2.1.0-Windows-UE5.9-x64.zip.001",
+      "size": 50331648,
+      "sha256": "1b5080ce9f07975ae398d67dd827da2e69a293cf15ac87214d3fb6c1f59e9272"
+    },
+    {
+      "name": "Sunskim-2.1.0-Windows-UE5.9-x64.zip.002",
+      "size": 50331648,
+      "sha256": "c01ada793bba3c57b853b8b32b6b867e60083d049521bc2a21537b3e98e1c070"
+    },
+    {
+      "name": "Sunskim-2.1.0-Windows-UE5.9-x64.zip.003",
+      "size": 50331648,
+      "sha256": "10b6224438627eccf7866de969b2021f855b3d0a57e1761260e322a18d412655"
+    },
+    {
+      "name": "Sunskim-2.1.0-Windows-UE5.9-x64.zip.004",
+      "size": 50331648,
+      "sha256": "cc231ba475351baf47b3501b5e6152c9d5220905de4a6233b1b8a69bb0570ae5"
+    },
+    {
+      "name": "Sunskim-2.1.0-Windows-UE5.9-x64.zip.005",
+      "size": 50331648,
+      "sha256": "59d64164026605032e52e6d201e33d987fb50650f17e7116569a2153bcfbee6c"
+    },
+    {
+      "name": "Sunskim-2.1.0-Windows-UE5.9-x64.zip.006",
+      "size": 50331648,
+      "sha256": "8bb9f972755063b6533bb124ef51fc994fa40d296499c7faf8b4358b51222858"
+    },
+    {
+      "name": "Sunskim-2.1.0-Windows-UE5.9-x64.zip.007",
+      "size": 50331648,
+      "sha256": "422e05fcd477848f97d28126190fdd0b9edf19c94afe66842e59c7b864839081"
+    },
+    {
+      "name": "Sunskim-2.1.0-Windows-UE5.9-x64.zip.008",
+      "size": 863514,
+      "sha256": "d2beaf5aedd1df6d8883d4e0d3447352d452a7b2fd744eef3c8c0c37908b558b"
+    }
+  ]
+}

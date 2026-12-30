@@ -25,7 +25,7 @@ namespace Cmd
     constexpr int Accept=101,Back=102,Pause=103,Work=104,Jump=105,Shop=106,Map=107,Use=108,
         Scan=109,Drive=110,ForwardTool=111,PrevTool=112,View=113,Deploy=114,Sprint=115,
         Home=116,SweepLock=117,Send=118,Left=119,Right=120,FireAim=121,PrevPage=122,NextPage=123,
-        Batch=124,Balance=125,AutoTune=126,Catalog=127,ReturnShop=128;
+        Batch=124,Balance=125,AutoTune=126,Catalog=127,ReturnShop=128,Priority=129;
 }
 struct FButton
 {
@@ -150,6 +150,7 @@ public:
     double LastStep=0;
     float LastDustSound=0,EmptySweep=0,PickupGlow=0;
     int Streak=0,LastGrade=0,LastRank=0,BookPage=0;
+    int PlanFocus=0,PlanOrder=0;
     uint32 KnownFinishes=0;
     void UpdateFinish();
     float GradeTime=0,ScanDuration=0;

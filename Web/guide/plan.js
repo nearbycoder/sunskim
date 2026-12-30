@@ -1,6 +1,8 @@
+import {plans,distribute,budget} from '../../Campaign/plans.js';
+export {plans,distribute,budget};
 import {tools,vehicles,toolGrade,vehicleGrade,milestones,tracks,landmarks,regions} from '../../Campaign/catalog.js';
-import {GRADES,RANK_CAP,PER_GRADE,capacity,width,reach,efficiency,speed,jetTime,jetRegen,handling,
-  scanTime,beltLength,beltSpeed,hopper,droneRange,rankCost,ranksFor,threshold,remote} from '../../Campaign/rules.js';
+import {GRADES,PER_GRADE,capacity,width,reach,efficiency,speed,jetTime,jetRegen,handling,
+  scanTime,beltLength,beltSpeed,hopper,droneRange,threshold,remote} from '../../Campaign/rules.js';
 
 export const totalOf=values=>values.reduce((a,b)=>a+b,0);
 export const digits=n=>n.toLocaleString('en-US');
@@ -12,41 +14,6 @@ export const garage=[...tools,...vehicles.slice(1)].map((name,slot)=>({
   grade:slot<8?toolGrade[slot]:vehicleGrade[slot-7]
 })).sort((a,b)=>a.grade-b.grade);
 export const kitsAt=g=>garage.filter(k=>k.grade<=g);
-export const plans=[
-  ['Fit evenly','Matches the workshop’s automatic tuning.',[]],
-  ['Wide passes','Put the first credits into a wider brush, a faster filter and more space for dust.',[5,4,3,2]],
-  ['Long hauls','Carry more dust and move it through longer, faster conveyor lines.',[1,1,5,2,1,1,1,1,4,4,3]],
-  ['Scouting','Spend more time in the air and keep sun cores marked for longer.',[1,1,1,3,4,3,2,5]]
-];
-
-// Starting allocations are never removed. A priority fills its most
-// underrepresented tracks first, then redistributes when they reach 192.
-export function distribute(start,count,focus) {
-  const levels=start.slice(),weights=plans[focus][2];
-  for(let n=0;n<count;n++) {
-    let best=Infinity,pick=-1;
-    for(let i=0;i<levels.length;i++) {
-      if(levels[i]>=RANK_CAP) continue;
-      const score=levels[i]/(weights[i]||1);
-      if(score<best) {pick=i;best=score;}
-    }
-    if(pick<0) break;
-    levels[pick]++;
-  }
-  return levels;
-}
-
-export function budget(saved) {
-  const paid=totalOf(saved.ranks),earned=ranksFor(saved.total,saved.cleaned,saved.grade);
-  let cost=0,canFit=0;
-  while(paid+canFit<earned) {
-    const price=rankCost(saved.total,paid+canFit);
-    if(cost+price>saved.credits) break;
-    cost+=price;
-    canFit++;
-  }
-  return {paid,earned,canFit,cost,price:rankCost(saved.total,paid)};
-}
 export function tuning(g,focus,save=null) {
   const live=save?.grade===g,initial=live?save.ranks:tracks.map(()=>0);
   const allowance=live?budget(save):{canFit:g*PER_GRADE};

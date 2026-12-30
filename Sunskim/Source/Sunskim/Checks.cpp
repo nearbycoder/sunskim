@@ -185,6 +185,9 @@ void ASunPlayer::TestInput()
             Check(Selection==6&&AllButtonsReachable(),TEXT("Every workshop item is reachable in this layout"));
             if(Portrait()) for(int i=0;i<6;++i) Press(EKeys::Gamepad_DPad_Up);
             else Press(EKeys::Gamepad_DPad_Left);
+            Press(EKeys::Gamepad_RightThumbstick);
+            Repeat(EKeys::Gamepad_RightThumbstick);
+            Check(PlanFocus==1&&!Orb->Gear.Purchased(),TEXT("Xbox RS previews Wide passes without a repeat purchase"));
             Shot(TEXT("06-Shop"));break;
         case 12:
             Press(EKeys::Gamepad_FaceButton_Right);Press(EKeys::V);
@@ -234,15 +237,36 @@ void ASunPlayer::TestInput()
         case 22:
             Tap(1,402);Tap(1,2);
             Check(Screen==EScreen::Play&&FaceAt(Pilot.Up)==2,TEXT("Tapping an empty-tank destination lands on that chart"));
-            Orb->Gear.Credits=310000;
-            for(int I=0;I<Cells&&Orb->Cleaned()<13000;++I) Orb->Expose(I,false);
-            Orb->Gear.Grade=13;SetScreen(EScreen::Workshop);break;
+            for(int I=0;I<Cells&&Orb->Cleaned()<68000;++I) Orb->Expose(I,false);
+            Orb->Gear.Credits=Orb->Cleaned();
+            Orb->Gear.Grade=Campaign::GradeFor(Orb->Total,Orb->Cleaned());
+            SetScreen(EScreen::Workshop);break;
         case 23:
             Tap(1,0);Tap(1,0);Tap(1,1);Tap(1,2);Tap(1,3);
             Check(Orb->Gear.Purchased()==5,TEXT("Individual touch purchases fit five ranks"));
-            Tap(1,Cmd::Balance);
-            Check(Orb->Available()==0,TEXT("Touch bulk purchase spends only earned ranks"));
-            Tap(1,Cmd::Back);Interaction(EOrder::SelectTool,2);break;
+            Press(EKeys::C);Repeat(EKeys::C);
+            Check(PlanFocus==2&&!PlanOrder,TEXT("Keyboard previews Long hauls once and clears an old quote"));
+            TestStep=231;break;
+        case 231:
+            Check(PlanOrder==Orb->Quote(2).Order()&&PlanOrder>0,TEXT("Workshop price reflects the displayed allocation"));
+            Shot(TEXT("06-LongHauls"));Hold(1.55f);break;
+        case 232:
+            Tap(1,Cmd::Priority);
+            Check(PlanFocus==3&&Orb->Gear.Purchased()==5,TEXT("Touch priority selection does not spend credits"));
+            break;
+        case 233:
+            Check(AllButtonsReachable()&&PlanOrder==Orb->Quote(3).Order(),TEXT("Touch preview remains in bounds and matches Scouting"));
+            Shot(TEXT("06-Scouting"));break;
+        case 234:
+            {
+                const auto Preview=Orb->Quote(3);
+                const int Before=Orb->Gear.Credits;
+                Tap(1,Cmd::Balance);
+                Check(Orb->Available()==0&&Orb->Gear.Credits==Before-Preview.Cost&&Orb->Gear.R[7]==Preview.Levels[7]
+                    &&Orb->Gear.R[7]>Orb->Gear.R[0],TEXT("Touch bulk purchase spends only the quoted cost on the chosen ranks"));
+            }
+            TestStep=24;
+            Tap(1,Cmd::Back);Orb->Gear.Grade=13;Interaction(EOrder::SelectTool,2);break;
         case 24:
             Press(EKeys::Gamepad_RightShoulder);
             Check(Pilot.Tool==0,TEXT("Shoulder cycles tools"));

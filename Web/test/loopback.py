@@ -44,7 +44,7 @@ def run(shell, case='crew'):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('shell',type=pathlib.Path,help='Path to chrome-headless-shell')
-    parser.add_argument('--case',choices=['crew','storage','capacity','all'],default='crew')
+    parser.add_argument('--case',choices=['crew','storage','plans','capacity','all'],default='crew')
     args=parser.parse_args()
-    for case in (['crew','storage','capacity'] if args.case=='all' else [args.case]):
+    for case in (['crew','storage','plans','capacity'] if args.case=='all' else [args.case]):
         run(args.shell.resolve(strict=True),case)

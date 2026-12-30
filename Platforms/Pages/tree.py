@@ -1,4 +1,4 @@
-"""Create the Pages Git tree from HEAD:docs plus the six verified site downloads.
+"""Create the Pages Git tree from HEAD:docs plus verified downloads and prior versions.
 
 Only writes local Git objects. Does not update refs, the checkout, or the user's
 index. Use --reuse to keep the current portable packages when updating the site.
@@ -6,18 +6,21 @@ index. Use --reuse to keep the current portable packages when updating the site.
 from argparse import ArgumentParser
 from hashlib import sha256
 from pathlib import Path
+import json
 import os
 import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from release import DEST, INVENTORY, PAGE_FILES, PREFIX, ROOT, asset_url, published_files, require
+from release import (DEST, FILES, INVENTORY, PAGE_FILES, PREFIX, ROOT, VERSION, WINDOWS,
+                     asset_url, published_files, require)
+from Pages import installer
 
 
-# Keep versioned links from the previous site usable. This is the published
-# downloads/2.0.1 tree, fetched with the gh-pages branch.
-ARCHIVE = {'downloads/2.0.1/': 'f052fb506a5beb28637203cf50272ebbaf95136b'}
+# Pin both published subtrees so existing download links keep working.
+ARCHIVE = {'downloads/2.0.1/': 'f052fb506a5beb28637203cf50272ebbaf95136b',
+           'downloads/2.0.2/': 'd6bfe34fb5f21e58e34c1be423d5165c7f099836'}
 
 
 def tree(downloads, reuse=False):
@@ -31,13 +34,26 @@ def tree(downloads, reuse=False):
     require(git('show', 'HEAD:'+INVENTORY.relative_to(ROOT).as_posix()) == INVENTORY.read_bytes(),
             'Commit the verified inventory before publishing')
     home = git('show', 'HEAD:docs/index.html').decode('utf-8')
-    require(not git('ls-tree', 'HEAD:docs', 'downloads'), 'Keep downloads outside the source site')
+    native = FILES['unreal']
+    pack = installer.validate(json.loads(git('show', 'HEAD:docs/'+WINDOWS+'manifest.json')), native, inventory[native])
+    resources = installer.resources(pack, VERSION)
+    files = git('ls-tree', '-r', '--name-only', 'HEAD:docs', 'downloads').decode().splitlines()
+    require(set(files) == {WINDOWS+k for k in resources}, 'Only the installer resources belong in docs/downloads')
+    for name, data in resources.items():
+        require(git('show', 'HEAD:docs/'+WINDOWS+name) == data, 'Outdated installer resource '+name)
     for name in inventory:
         require(home.count('href="'+asset_url(name)+'"') == 1, 'Check the homepage link for '+name)
     with tempfile.TemporaryDirectory(prefix='sunskim-pages-') as temp:
         env['GIT_INDEX_FILE'] = str(Path(temp)/'index')
         git('read-tree', 'HEAD:docs')
-        allowed = {PREFIX+n for n in PAGE_FILES}
+        allowed = set()
+
+        def add(dest, data):
+            require(len(data) < 100*1024*1024, 'Oversized download')
+            allowed.add(dest)
+            blob = git('hash-object', '-w', '--stdin', data=data).decode('ascii').strip()
+            git('update-index', '--add', '--cacheinfo', '100644,'+blob+','+dest)
+
         for prefix, subtree in ARCHIVE.items():
             git('read-tree', '--prefix='+prefix, subtree)
             allowed.update(prefix+n for n in git('ls-tree','-r','--name-only',subtree).decode().splitlines())
@@ -53,9 +69,24 @@ def tree(downloads, reuse=False):
                 data = path.read_bytes()
             require(len(data) == item['bytes'] and sha256(data).hexdigest() == item['sha256'],
                     'Content differs from the committed release inventory for '+name)
-            blob = git('hash-object', '-w', '--stdin', data=data).decode('ascii').strip()
-            git('update-index', '--add', '--cacheinfo', '100644,'+blob+','+dest)
+            add(dest, data)
+        if reuse:
+            total = sha256()
+            for part in pack['parts']:
+                path = WINDOWS+part['name']
+                block = git('show', 'origin/gh-pages:'+path)
+                require(len(block) == part['size'] and sha256(block).hexdigest() == part['sha256'],
+                        'Changed Windows ZIP part '+path)
+                total.update(block)
+                add(path, block)
+            require(total.hexdigest() == pack['sha256'], 'Invalid Windows download')
+        else:
+            require((downloads/native).is_file() and not (downloads/native).is_symlink(), 'Missing Windows ZIP')
+            for name, block in installer.chunks(downloads/native, pack):
+                add(WINDOWS+name, block)
         result = git('write-tree').decode('ascii').strip()
+        sizes = git('ls-tree', '-r', '-l', result).splitlines()
+        require(sum(int(row.split()[3]) for row in sizes) < 1_000_000_000, 'Published tree too large')
     changed = git('diff-tree', '--no-renames', '-r', '--name-only', '-z', 'HEAD:docs', result)
     require(set(changed.decode('utf-8').rstrip('\0').split('\0')) == allowed,
             'Unexpected files in deployment')

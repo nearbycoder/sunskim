@@ -20,7 +20,7 @@ SUNSKIM is an original game. The Windows edition uses Unreal Engine 5.9. The ful
 | [Android](Platforms/Android/README.md) | Install the signed APK on Android 8.0+ with OpenGL ES 3.0 and a current WebGL 2 WebView. | Solo |
 | [iPhone and iPad](Platforms/Apple/README.md#sign-the-downloaded-ipa-for-your-own-device) | Open the game in Safari and use Share → Add to Home Screen. The separate iOS 17+ IPA is unsigned and needs personal signing on a Mac. | Solo in the IPA |
 
-The [current patch](ReleaseNotes.md) is 2.0.2 for the browser and portable apps. It keeps buttons in place when you switch controls, lets you pause while holding RT and prepares the conveyor graphics during loading. Windows Unreal remains on 2.0.0.
+The [current release](ReleaseNotes.md) is **2.1.0** for all editions. The workshop shows the cost of each plan and which ranks it will fit. Follow the dust countdown to your next blueprint, remote shipping at 97% and the final orbital sweep at 99%.
 
 All six [downloads and checksums](https://nearbycoder.github.io/sunskim/#download) are free. The browser and portable apps can exchange `.sunskim` files via **Campaign saves**. Export a backup before clearing site data or removing an app. The Unreal edition has its own terrain and saves in `%LOCALAPPDATA%\Sunskim\Saved\SaveGames\Vesper2.sun`. Keep the entire folder when moving to another PC. Version 2 leaves your [original moon](https://github.com/nearbycoder/sunskim/releases/tag/v1.0.0) in its own save slot.
 
@@ -28,7 +28,7 @@ All six [downloads and checksums](https://nearbycoder.github.io/sunskim/#downloa
 
 1. Move through rose dust and sweep. Watch for the blue strip left under your boots. If you run out of fresh ground, use the scanner.
 2. Carry up to **6,200 dust** to a relay. The shuttle takes you there with your load. Dispatch the courier, then take the empty shuttle back to the same strip.
-3. Spend your credits in the workshop. Try a wider brush or a larger tank. One full load buys three tuning ranks. **Fit evenly** spends the available budget once. **Auto-fit** can keep doing it for you.
+3. Spend your credits in the workshop. Try a wider brush or a larger tank. One full load buys three tuning ranks. Preview **Wide passes**, **Long hauls**, **Scouting** or **Fit evenly** before buying. **Auto-fit** keeps your lowest tracks moving up as you earn ranks.
 4. Try a conveyor on clear ground 15–45 m from the depot. Load its hopper and head back to work. Payment arrives when the cargo reaches the relay.
 5. Look for the Split broom at the first blueprint, jet boots at the second and a deployable relay at the third. Recover a core to unlock your first paint finish.
 
@@ -48,6 +48,8 @@ All six [downloads and checksums](https://nearbycoder.github.io/sunskim/#downloa
 | Camera | C | D-pad right | Eye |
 | Remote shipment at 97% | V | Click right stick | Rocket |
 | Pause | P | Menu | Pause |
+
+In the Unreal workshop, press C or click the right stick to cycle plans. Press B on the keyboard or RB on the controller to fit the plan once. With touch, tap the plan name to cycle, then tap the gold price. In the browser and portable editions, select one of the four plan buttons, then choose **Fit**.
 
 Button prompts follow the active input. The [play guide](Play%20guide.txt) and the in-game handbook cover the settings and shortcuts for each edition.
 
@@ -84,7 +86,7 @@ Use a short local path. Install Unreal Engine 5.9, Visual Studio 2022 C++ Build 
 
 If UnrealBuildTool reports a missing NETFXSDK, run `.\StageSdk.ps1`. It downloads and verifies Microsoft's .NET Framework 4.6.2 SDK components and stages the headers and libraries under `Tools\AutoSDK` for the build process. This makes no system-wide installation.
 
-Open `Sunskim\Sunskim.uproject` after building the editor target. The startup level is Unreal's Entry map. C++ builds the terrain, lights, equipment and UI at runtime. Development output is under `TestBuild\Windows`. Shipping goes to `Release\2.0.0\Windows`. Packaging the ZIP requires 7-Zip. Ready-to-cook assets are included.
+Open `Sunskim\Sunskim.uproject` after building the editor target. The startup level is Unreal's Entry map. C++ builds the terrain, lights, equipment and UI at runtime. Development output is under `TestBuild\2.1.0\Windows`. Shipping goes to `Release\2.1.0\Windows`. Packaging the ZIP requires 7-Zip. Ready-to-cook assets are included.
 
 For the web and portable editions, follow the [browser build instructions](Web/README.md). Prepare a shared offline asset tree with `python Platforms/prepare.py` and follow the guides for [desktop](Platforms/Desktop/README.md), [Android](Platforms/Android/README.md) and [Apple](Platforms/Apple/README.md).
 
@@ -94,6 +96,7 @@ For the web and portable editions, follow the [browser build instructions](Web/R
 | --- | --- |
 | Equipment, grade thresholds, paint and survey routes | [Campaign](Campaign) |
 | Terrain, movement, vehicles and brush reach | [Unreal C++](Sunskim/Source/Sunskim) · [Web modules](Web/src) |
+| Workshop priorities and prices | [Shared weights](Campaign/plans.js) · [Unreal](Sunskim/Source/Sunskim/Economy.cpp) · [Browser](Web/src/tuning.js) |
 | Delivery, routing and credits | [Logistics.cpp](Sunskim/Source/Sunskim/Logistics.cpp) · [freight.js](Web/src/freight.js) |
 | Saves and recovery | [Profile.cpp](Sunskim/Source/Sunskim/Profile.cpp) · [save.js](Web/src/save.js) · [storage.js](Web/src/storage.js) |
 | Shared crew state | [Network.cpp](Sunskim/Source/Sunskim/Network.cpp) · [StateSync.cpp](Sunskim/Source/Sunskim/StateSync.cpp) · [crew.js](Web/src/crew.js) |

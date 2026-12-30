@@ -1,3 +1,6 @@
+import {plans} from '../../Campaign/plans.js';
+import {quote} from './tuning.js';
+import {pct,nextGoal} from './progress.js';
 import {finishes,progress,owned,earned,worn} from '../../Campaign/paint.js';
 import {course,lapClock} from './circuits.js';
 import {sectors,cores} from './world.js';
@@ -9,7 +12,7 @@ export const icon=name=>'<img alt="" src="./assets/'+name+'.png">';
 export const cutout=name=>'<img alt="" class="cutout" src="../assets/'+name+'.webp">';
 const kits=['tool0','tool1','tool2','tool3','tool4','tool5','tool6','tool7','rover','glider','scout','hauler','combine','skimmer'];
 const symbols=['brush','upgrade','pack','ride','jump','next','switch','radar','relay','run','home','eye'];
-export const pct=n=>n>=100?'100%':Math.min(n<1?.99:99.9,n).toFixed(n>0&&n<1?2:1)+'%';
+export {pct};
 export const card=(act,body,cls='')=>`<button data-act="${act}" class="${cls}">${body}</button>`;
 export const row=(act,image,label,cls='')=>card(act,icon(image)+label,cls);
 export const cost=n=>icon('coin')+digits(n);
@@ -52,10 +55,15 @@ function offer(s,i,limit) {
   }
   return {price,q};
 }
-export function workshop(s,amount) {
+export function workshop(s,amount,priority=0) {
   const next=Math.min(s.grade+1,GRADES),[title,desc]=milestones[next];
-  const balance=offer(s,-1,RANKS);
-  const buy=balance.q?`Fit ${balance.q} ranks`:'Balance ranks';
+  const plan=quote(s,priority),goal=nextGoal(s);
+  const allocation=plan.levels.map((n,i)=>n>s.ranks[i]?tracks[i][0]+' +'+(n-s.ranks[i]):'').filter(Boolean);
+  const planTabs=plans.map(([name],i)=>'<button data-act="priority:'+i+'" class="'+(priority===i?'chosen':'')+
+    '" aria-pressed="'+(priority===i)+'">'+name+'</button>').join('');
+  const fitLabel='Fit '+plan.canFit+(plan.canFit===1?' rank':' ranks')+'  ·  '+digits(plan.cost)+' cr';
+  const feedback=s.purchased===RANKS?'All ranks fitted.':s.autoFit?'Auto-fit spends credits evenly. Switch it off to save up for a plan.':
+    s.available?'Deliver '+digits(s.price-s.credits)+' more dust for a rank.':'Sweep to earn ranks. Deliver cargo to pay for them.';
   const purchases=[1,8,RANKS].map(n=>card('amount:'+n,n===RANKS?'Max':'×'+n,n===amount?'chosen':'')).join('');
   const list=s.offered.map(({id,title,level,max,copy})=>{
     const {price,q}=offer(s,id,amount);
@@ -71,17 +79,24 @@ export function workshop(s,amount) {
     <div class="next-plan">
       <div class="picture">${reward(next)}</div>
       <div class="entry"><em>${s.done?'Final grade':'Grade '+next+'  /  '+pct(100*s.progress)}</em><strong>${title}</strong>
-        <small>${desc}</small>${bar(s.progress)}</div>
+        <small>${desc}</small>${bar(s.progress)}
+        ${s.done?'':'<small class="until">'+digits(goal.remaining)+' dust to '+(goal.name||title)+'</small>'}</div>
       ${row('blueprints','book','Blueprints')}
     </div>
     <div class="workbar">
       <div><strong>${digits(s.available)} ready</strong><small>${digits(s.purchased)} / 2,304 fitted</small></div>
       <div class="switches">${purchases}</div>
-      ${card('balance',buy,balance.q?'gold':'')}
-      ${card('auto','Auto  '+on(s.autoFit),s.autoFit?'chosen':'')}
+      ${card('auto','Auto-fit  '+on(s.autoFit),s.autoFit?'chosen':'')}
+    </div>
+    <div class="fit-plan">
+      <div class="priorities" role="group" aria-label="One-time tuning priority">${planTabs}</div>
+      <div class="fit-quote"><div><strong>${plans[priority][1]}</strong>
+        <small aria-live="polite">${allocation.join('  ·  ')||feedback}</small></div>
+        ${plan.canFit?card('fit:'+plan.order,fitLabel,'gold'):''}
+      </div>
     </div>
     <div class="offers tuning">${list}</div>
-    ${note('Sweeping earns ranks. Deliveries pay for fitting them. Choose a track or balance ranks across your lowest levels. Auto fits them as you earn credits. Flight and drone tuning apply once the gear unlocks.')}`];
+    ${note('Sweeping earns ranks. Deliveries pay for fitting them. Choose a track or preview a one-time plan. Auto-fit always balances your lowest levels. Flight and drone tuning apply once the gear unlocks.')}`];
 }
 export function blueprints(s,tab='') {
   const chapter=tab===''?Math.min(5,Math.floor(s.grade/12)):Number(tab);

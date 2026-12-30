@@ -1,7 +1,7 @@
 # Isolated loopback load test using the packaged development game without graphics or audio.
 param([ValidateRange(2,16)][int]$Players=4,[ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label='Fleet')
 $ErrorActionPreference='Stop'
-$Bin=Join-Path $PSScriptRoot 'TestBuild\Windows\Sunskim\Binaries\Win64\Sunskim.exe'
+$Bin=Join-Path (& "$PSScriptRoot\BuildPaths.ps1").Development 'Windows\Sunskim\Binaries\Win64\Sunskim.exe'
 $Logs=Join-Path $PSScriptRoot "BuildLogs\$Label$Players"
 $QA=Join-Path $PSScriptRoot "QA\$Label$Players"
 New-Item -ItemType Directory -Path $Logs,$QA -Force|Out-Null

@@ -2,8 +2,9 @@
 param([ValidateSet('All','Game','Source')][string]$Mode='All')
 $ErrorActionPreference='Stop'
 $Root=(Resolve-Path -LiteralPath $PSScriptRoot).Path
-$Version='2.0.0'
-$Stage=Join-Path $Root "Release\$Version"
+$Paths=& "$PSScriptRoot\BuildPaths.ps1"
+$Version=$Paths.Version
+$Stage=$Paths.Shipping
 $Release=Join-Path $Stage 'Downloads'
 $Run=Join-Path $Stage 'Windows'
 New-Item -ItemType Directory -Force -Path $Release | Out-Null

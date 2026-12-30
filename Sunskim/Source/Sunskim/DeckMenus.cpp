@@ -32,7 +32,7 @@ void FFlightDeck::Title()
         Label(TEXT("Clean the moon. Bring back the light."),CX,Upper+167,25,White,0,1,true);
         for(int i=0;i<5;++i) Row(i,Icons[i],Words[i],CX-250,Start+81*i,500,69,true);
         if(P.bExists)
-            Label(FString::Printf(TEXT("VESPER   /   %.2f%% RESTORED"),Orb.Progress()*100),CX,H-51,21,Mint,1,1,true);
+            Label(FString::Printf(TEXT("VESPER   /   %s RESTORED"),*ProgressPercent(Orb.Cleaned(),Orb.Total)),CX,H-51,21,Mint,1,1,true);
         else if(P.Device==EDevice::Fingers) Label(TEXT("Tap to choose"),CX,H-51,21,Dull,0,1);
         else
         {
@@ -73,7 +73,7 @@ void FFlightDeck::Title()
         Box(X0,H-113,275,78,A(Deep,.86f),18);
         Badge("Sun",X0+42,H-74,52,Gold);
         Label(TEXT("VESPER RESTORED"),X0+80,H-90,15,Dull,1);
-        Label(FString::Printf(TEXT("%.2f%%"),Orb.Progress()*100),X0+80,H-62,28,White,1);
+        Label(ProgressPercent(Orb.Cleaned(),Orb.Total),X0+80,H-62,28,White,1);
     }
     if(P.Device==EDevice::Fingers) Label(TEXT("Tap to choose"),X+13,H-37,19,White,0,0,true);
     else

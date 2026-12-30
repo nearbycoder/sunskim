@@ -36,7 +36,7 @@ const controls={
 export function panel(name,s,prefs,device,available,tab,ui={}) {
   const {amount=1,crew,prepared}=ui;
   if(name==='settings') return settings(prefs);
-  if(name==='shop') return workshop(s,amount);
+  if(name==='shop') return workshop(s,amount,ui.priority);
   if(name==='blueprints') return blueprints(s,tab);
   if(name==='map') return chart(s,tab,prefs,device==='touch'?'':key(device==='pad'?'Y':'T'));
   if(name==='garage') return garage(s,prefs);
@@ -57,6 +57,7 @@ export function panel(name,s,prefs,device,available,tab,ui={}) {
       <div class="switches">${tabs}</div>
       <dl class="guide">${list}</dl>
       <p>${extra}</p>
+      <p>In the workshop, choose a plan to preview which ranks your credits can buy. Fit the plan once or pick individual tracks. Turn on Auto-fit for ongoing balanced upgrades.</p>
       <p>Scan for fresh dust and sun cores. Each core pays 12,500 credits. Find six cores in a sector to earn its paint in Garage → Paint shop. The map has 72 worksites. Unload before travelling.</p>
       <p>Mark a survey route under the globe. Cross 12 arches and return to the first one, on foot or in any vehicle. You can keep sweeping. Travel resets the lap. Personal bests stay on this device.</p>
       <p>Build a conveyor to the nearest station. Drop dust at the intake and follow the moving load. Credits arrive when it reaches a relay. Remote shipping opens at 97% and pays 80%. The orbital array clears the final 1%.</p>`];

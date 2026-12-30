@@ -2,6 +2,20 @@
 
 **[Play in your browser](https://nearbycoder.github.io/sunskim/play/)** · **[Download SUNSKIM](https://nearbycoder.github.io/sunskim/#download)** · [Watch the gameplay trailer](https://nearbycoder.github.io/sunskim/assets/sunskim-trailer.mp4)
 
+## 2.1.0 for every edition
+
+### Plan a loadout
+
+Your first full tank pays for three tuning ranks. Open the workshop and choose how to spend them. **Wide passes** gives you two ranks of brush span and one of filter mesh. **Long hauls** starts with cargo capacity, belt reach and roller speed. **Scouting** invests in movement, flight and scanning. **Fit evenly** brings up the lowest tracks first.
+
+Preview the exact price and each rank change. Buy the plan once, spend on individual tracks or turn on **Auto-fit** for ongoing balanced upgrades. When a crewmate spends the shared credits on a different upgrade, the old quote expires. In Unreal, cycle plans with C or a right-stick click and confirm with B on the keyboard or RB on the controller.
+
+### Know how far you have to go
+
+The workshop counts down to your next blueprint. On the last grade it counts down to remote shipping, then the orbital array. Small sweeps register immediately. The percentage stays below 97% until the remote is available.
+
+The Windows Unreal download checks each file as it arrives and saves a single ZIP. The [individual files](https://nearbycoder.github.io/sunskim/downloads/2.1.0/windows/#files) are available if you prefer to use 7-Zip. [SHA-256 checksums](https://nearbycoder.github.io/sunskim/downloads/2.1.0/SHA256SUMS.txt) cover the six game packages and the original 2.0.0 trailer. Existing 2.0 campaigns carry forward in their respective editions.
+
 ## 2.0.2 for browsers and portable apps
 
 - **Touch and mouse** — Menu buttons stay where you pressed them when the control hints change. The touch footer shows how to select and scroll.
@@ -9,11 +23,12 @@
 - **Graphics** — The game prepares the conveyor shader during loading to avoid a pause when the first belt comes into view.
 - **Offline play** — A temporary connection failure during installation gets one retry. A file with the wrong checksum still cancels the update and keeps your installed version.
 
-Your campaign, tuning and balance carry forward. Windows Unreal remains on 2.0.0. The [2.0.2 checksums](https://nearbycoder.github.io/sunskim/downloads/2.0.2/SHA256SUMS.txt) cover the current six packages and full-resolution trailer.
+This patch preserved existing campaigns. Windows Unreal stayed on 2.0.0 for this release. The [2.0.2 checksums](https://nearbycoder.github.io/sunskim/downloads/2.0.2/SHA256SUMS.txt) cover the six packages and full-resolution trailer from that release.
 
 ## Updating your game
 
 - **Browser** — Finish your current shift, close every SUNSKIM tab and reopen the game online. Wait for **Offline ready** before going offline. The previous version keeps running until you close the last open game.
+- **Windows Unreal** — Extract the new ZIP to a separate folder. Keep the saves in `%LOCALAPPDATA%\Sunskim\Saved\SaveGames`. Ask everyone in your LAN crew to use the same build.
 - **Portable** — Back up your shift from **Campaign saves**, then get the updated package from the [download page](https://nearbycoder.github.io/sunskim/#download). On Android, update the existing installation so it keeps your data.
 - **Field guide** — Browse [all 72 blueprints](https://nearbycoder.github.io/sunskim/guide/), compare upgrades or choose an exported save to find your next worksite. The guide reads a copy locally. Your save stays on your device.
 

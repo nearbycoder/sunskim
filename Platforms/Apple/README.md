@@ -1,11 +1,11 @@
-# SUNSKIM 2.0 for Apple devices
+# SUNSKIM 2.1 for Apple devices
 
-Both apps run the portable solo campaign in the system WKWebView. The game, models, fonts, textures, audio and license notices travel with the app. The bundle ID is `com.nearbycoder.sunskim`, the version is `2.0.2` and the build number is `202`.
+Both apps run the portable solo campaign in the system WKWebView. The game, models, fonts, textures, audio and license notices travel with the app. The bundle ID is `com.nearbycoder.sunskim`, the version is `2.1.0` and the build number is `210`.
 
 | Download | Target | Signing and installation |
 | --- | --- | --- |
-| `Sunskim-2.0.2-macOS-universal.zip` | macOS 14 or newer, Intel and Apple silicon | Contains `SUNSKIM.app`. The local build has an ad-hoc signature and a resource seal. It lacks Developer ID signing and notarization. Gatekeeper can block a downloaded copy. A local Xcode build is available below. |
-| `Sunskim-2.0.2-iOS-unsigned.ipa` | iOS or iPadOS 17 or newer, arm64 devices | Contains `Payload/SUNSKIM.app`. It has no code signature or provisioning profile. Each player needs personal development signing and a registered device. A website download alone cannot install it. |
+| `Sunskim-2.1.0-macOS-universal.zip` | macOS 14 or newer, Intel and Apple silicon | Contains `SUNSKIM.app`. The local build has an ad-hoc signature and a resource seal. It lacks Developer ID signing and notarization. Gatekeeper can block a downloaded copy. A local Xcode build is available below. |
+| `Sunskim-2.1.0-iOS-unsigned.ipa` | iOS or iPadOS 17 or newer, arm64 devices | Contains `Payload/SUNSKIM.app`. It has no code signature or provisioning profile. Each player needs personal development signing and a registered device. A website download alone cannot install it. |
 
 ## Refresh both downloads on Windows
 
@@ -43,16 +43,16 @@ Use `--platform macos` or `--platform ios` for a single target. An existing Mac 
 
 On a Mac, use your own Apple development team and a device registered to that team. An Apple Development identity with its private key must already be in your Keychain. Use a valid iOS development provisioning profile for that identity and device. A personal team may need its own unique bundle ID. Use the ID covered by your profile consistently to retain the same app container across updates.
 
-The standalone `sign_ios.py` script uses Python 3.9 or newer and Apple's local tools. It does not need the game source or Pillow. Verify the download against the [published SHA-256](https://nearbycoder.github.io/sunskim/downloads/2.0.2/SHA256SUMS.txt). You can pass the expected digest with `--sha256`.
+The standalone `sign_ios.py` script uses Python 3.9 or newer and Apple's local tools. It does not need the game source or Pillow. Verify the download against the [published SHA-256](https://nearbycoder.github.io/sunskim/downloads/2.1.0/SHA256SUMS.txt). You can pass the expected digest with `--sha256`.
 
 ~~~sh
-python3 sign_ios.py Sunskim-2.0.2-iOS-unsigned.ipa \
+python3 sign_ios.py Sunskim-2.1.0-iOS-unsigned.ipa \
   --profile /path/to/your-development.mobileprovision \
   --ios-identity "Apple Development: Your Name (XXXXXXXXXX)" \
   --ios-id com.example.your-sunskim
 ~~~
 
-The script checks the unsigned archive layout, profile expiration, device registration list, bundle ID and signing certificate. It creates a separate `Sunskim-2.0.2-iOS-development.ipa`. To rebuild and sign in one step, pass the same three options to `build.py /path/to/portable-root --xcode --platform ios`. Install the development build with Xcode's Devices and Simulators window on a device covered by your profile. Follow Apple's prompts for device trust and Developer Mode. Development profiles expire and may require a new build. This flow does not provide public distribution, TestFlight or over-the-air installation.
+The script checks the unsigned archive layout, profile expiration, device registration list, bundle ID and signing certificate. It creates a separate `Sunskim-2.1.0-iOS-development.ipa`. To rebuild and sign in one step, pass the same three options to `build.py /path/to/portable-root --xcode --platform ios`. Install the development build with Xcode's Devices and Simulators window on a device covered by your profile. Follow Apple's prompts for device trust and Developer Mode. Development profiles expire and may require a new build. This flow does not provide public distribution, TestFlight or over-the-air installation.
 
 ## Runtime behavior
 

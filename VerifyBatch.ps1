@@ -5,7 +5,7 @@ param(
     [switch]$SkipMain
 )
 $ErrorActionPreference='Stop'
-$Bin=Join-Path $PSScriptRoot 'TestBuild\Windows\Sunskim\Binaries\Win64\Sunskim.exe'
+$Bin=Join-Path (& "$PSScriptRoot\BuildPaths.ps1").Development 'Windows\Sunskim\Binaries\Win64\Sunskim.exe'
 if(!(Test-Path -LiteralPath $Bin)){throw 'Run Build.ps1 -Mode DevPackage first.'}
 $Logs=Join-Path $PSScriptRoot 'BuildLogs'
 New-Item -ItemType Directory -Path $Logs -Force | Out-Null

@@ -1,4 +1,4 @@
-SUNSKIM 2.0.0
+SUNSKIM 2.1.0
 Clean the moon. Bring back the light.
 
 https://nearbycoder.github.io/sunskim/
@@ -23,8 +23,10 @@ FIRST SHIPMENT
 3. Open the workshop with Q. Clean ground makes tuning ranks available.
    Spend the delivery credits to fit them. A full first tank is enough for
    three ranks. Try brush span for a wider pass or cargo for longer trips.
-   Fit evenly spends the available budget once. Auto-fit keeps doing this
-   as you earn more. It is optional.
+   Press C or click the right stick to preview Fit evenly, Wide passes,
+   Long hauls or Scouting. The gold numbers show which tracks will gain
+   ranks. Press B or RB to buy the displayed plan once. Auto-fit spreads
+   future ranks evenly. Turn it off to save up for a specific plan.
 
 4. Try building a conveyor with G. Pick a clear stretch 15 to 45 m from
    the depot. Face open ground and choose the conveyor. Take a load to its
@@ -61,7 +63,8 @@ Select or go back            Click or Enter, Esc         A, B
 Map - switch sectors         A and D or Page Up/Down     LB and RB
 Map - mark or end a route    T                           Y
 Workshop - max selected      X                           X
-Workshop - fit evenly        B                           RB
+Workshop - cycle plan        C                           Click right stick
+Workshop - fit plan once     B                           RB
 Workshop - toggle auto-fit   T                           Y
 Workshop - blueprints        J                           LB
 

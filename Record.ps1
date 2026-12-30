@@ -2,9 +2,10 @@
 param([ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label='Reel',[switch]$EncodeOnly)
 $ErrorActionPreference='Stop'
 $Frames=Join-Path $PSScriptRoot "QA\$Label"
-$Output=Join-Path $PSScriptRoot 'Release\2.0.0\Downloads'
-$Preview=Join-Path $Output "Sunskim-2.0.0-Gameplay.stage.mp4"
-$Final=Join-Path $Output "Sunskim-2.0.0-Gameplay.mp4"
+$Paths=& "$PSScriptRoot\BuildPaths.ps1"
+$Output=Join-Path $Paths.Shipping 'Media'
+$Preview=Join-Path $Output "Sunskim-$($Paths.Version)-Gameplay.stage.mp4"
+$Final=Join-Path $Output "Sunskim-$($Paths.Version)-Gameplay.mp4"
 $Audio=Join-Path $Frames 'GameMix.wav'
 New-Item -ItemType Directory -Path $Output -Force|Out-Null
 Get-Command ffmpeg.exe,ffprobe.exe -ErrorAction Stop | Out-Null

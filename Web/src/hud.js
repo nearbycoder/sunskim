@@ -1,6 +1,7 @@
 import { sectors, cores, distance, clamp } from './world.js';
 import { digits, milestones } from './shift.js';
 import {reward} from './panels.js';
+import {nextGoal,firstRank} from './progress.js';
 import {Radar} from './radar.js';
 import { $, $$, key, pct } from './menus.js';
 
@@ -65,7 +66,16 @@ export class HUD {
       if(this.deviceName==='pad') return 'Move with the left stick and hold RT to sweep';
       return 'Move with WASD and hold left click to sweep';
     }
-    if(!s.purchased&&s.available>0&&s.credits>=s.price) return p.shop+'  ·  Fit your first tuning ranks';
+    if(!s.purchased) {
+      if(s.available>0&&s.credits>=s.price) return p.shop+'  ·  Fit your first tuning ranks';
+      if(s.grade===0&&!s.available&&s.load&&(!s.working||s.elapsed-s.lastGain<1.85))
+        return digits(firstRank(s))+' dust to your first rank';
+    }
+    if(s.grade===71&&!s.done) {
+      const goal=nextGoal(s);
+      if(goal.remaining<=10000) return digits(goal.remaining)+' dust to '+goal.name.toLowerCase();
+      if(s.remoteReady&&s.load&&!s.near&&!s.working) return p.remote+'  ·  Send for '+digits(s.remoteValue)+' credits (80%)';
+    }
     if(s.near&&!s.load&&s.bookmark) return p.home+'  ·  Return to the last strip';
     if(s.scanTime>0||s.working&&s.elapsed-s.lastGain<1.85) return '';
     if(s.working&&s.elapsed-s.lastGain>1.85) return p.scan+'  ·  Find a fresh strip';
@@ -124,9 +134,16 @@ export class HUD {
     }
     text(node.sector,sectors[s.face]);
     const next=Math.min(72,s.grade+1);
-    text(node.grade,s.done?'Grade 72':'Next '+next);
-    text(node['unlock-title'],s.done?'Restored':milestones[next][0]);
-    width(node['unlock-progress'],s.progress);
+    if(s.grade===71&&!s.done) {
+      const target=nextGoal(s);
+      text(node.grade,s.remoteReady?'99%':'97%');
+      text(node['unlock-title'],target.name);
+      width(node['unlock-progress'],target.ratio);
+    } else {
+      text(node.grade,s.done?'Grade 72':'Next '+next);
+      text(node['unlock-title'],s.done?'Restored':milestones[next][0]);
+      width(node['unlock-progress'],s.progress);
+    }
     this.unlockTime-=dt;
     node.milestone.hidden=this.unlockTime<=0;
     node.fps.hidden=!stage.prefs.fps;

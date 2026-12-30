@@ -1,9 +1,16 @@
-# SUNSKIM 2.0 Android validation
+# SUNSKIM Android validation
 
-The published build and two earlier test snapshots ran in a disposable
-offline Android guest. The launch build used the same 82 gameplay files
-checked in the desktop and Apple packages. Its application ID is
-`com.nearbycoder.sunskim`, version 2.0.0, build 20000.
+Tests use a disposable Android 13 guest with no external network. The launch build and later APKs use the application ID `com.nearbycoder.sunskim`. The launch build was 2.0.0, code 20000. Each edition packages the same 82 gameplay files as the corresponding desktop and Apple downloads.
+
+## Version 2.0.2
+
+The public APK had SHA-256 `ed3915e8e2167e32550a54e5b0aafc39e5752012c7accc31ca19c3e4fb19a53e`. Holding the right trigger and moving the left stick while pressing Menu paused the game. D-pad, A and B opened and closed the handbook. Sweeping continued after resuming and reached 409 dust. Disconnecting the simulated pad paused the game. A tap seven pixels inside the handbook row opened the touch instructions. Moving and sweeping by touch took the load to 717. A physical delivery, force stop and cold launch in portrait restored the same 717 credits.
+
+A freight pilot created [two endgame checkpoints](../../Web/test/endgame.mjs). The first had 17,815,326 cleared and 130,078 aboard. It was 1,890 dust short of the remote unlock. The rocket was correctly hidden, but rounding displayed 97.0% early. Sweeping to 133,502 aboard unlocked the rocket. The remote shipment earned 106,801 credits, taking the balance from 4,668,099 to 4,774,900.
+
+The other checkpoint started 1,859 dust short of the orbital sweep with 2,303 ranks. Finishing by touch brought the victory screen, 254 shipments, 70 cores and 2,304 ranks. A second cold start restored 100% and 5,122,099 credits. The displayed time of 9 h 18 min 39 s includes the simulated pilot's earlier work. It is not a nine-hour Android performance test. The 2.1.0 display changes address the early rounding at both milestones.
+
+[Xbox sweep](../../QA/Evidence/Android202Sweep.webp) · [Touch controls](../../QA/Evidence/Android202TouchHelp.webp) · [717 credits](../../QA/Evidence/Android202ResumePortrait.webp) · [Locked](../../QA/Evidence/Android202Locked.webp) · [Unlocked](../../QA/Evidence/Android202Unlock97.webp) · [Remote payment](../../QA/Evidence/Android202RemotePaid.webp) · [Victory](../../QA/Evidence/Android202Closing2.webp) · [Cold restore](../../QA/Evidence/Android202FinalRestored.webp)
 
 ## Updating to 2.0.1
 

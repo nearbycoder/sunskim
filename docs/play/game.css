@@ -778,3 +778,28 @@ kbd.cross span{color:var(--mint)}
   .paint-link .visor{width:44px}
   .paint-link small{font-size:13px}
 }
+
+/* One-time workshop plans leave automatic tuning and individual offers available. */
+.next-plan .entry .until{color:var(--sun);font-variant-numeric:tabular-nums}
+.fit-plan{padding:10px;border:1px solid var(--hair);border-radius:18px;background:#091c33;margin:0 0 16px}
+.priorities{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.priorities button,.fit-quote button{font-size:16px;min-height:45px;padding:10px 12px}
+.priorities button{border-radius:11px}
+.priorities button.chosen{background:var(--mint);color:var(--ink)}
+.fit-quote{display:flex;align-items:center;gap:12px;padding:12px 5px 3px}
+.fit-quote>div{flex:1;font-size:15px;line-height:1.3}
+.fit-quote small{display:block;color:#bcd9ed;margin-top:4px;font-size:14px;text-wrap:pretty}
+.fit-quote button{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:720px),(max-height:620px){
+  .fit-plan{margin:0 0 10px;padding:7px}
+  .fit-quote>div,.priorities button,.fit-quote button{font-size:14px}
+  .priorities button,.fit-quote button{padding:7px 4px;min-height:40px}
+  .fit-quote{padding:9px 5px 2px;gap:8px}
+  .fit-quote small{font-size:13px}
+}
+.workbar .switches button,.workbar>button,.priorities button,.fit-quote button{min-width:44px;min-height:44px}
+@media(max-width:510px){
+  .workbar .switches{order:1;flex-basis:100%}
+  .priorities{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fit-quote{display:grid}
+}

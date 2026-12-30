@@ -1,4 +1,5 @@
 import {CORE_COUNT,RANKS} from '../../Campaign/rules.js';
+import {plans} from '../../Campaign/plans.js';
 import {Shift} from './shift.js';
 import {finishes,progress,owned,worn} from '../../Campaign/paint.js';
 import {Profile,encode,inspect,applySave,MAX_BYTES} from './save.js';
@@ -15,7 +16,7 @@ const canvas=$('#world'),hud=new HUD(),profile=new Profile();
 const prefs=profile.preferences(),sound=new Sound(prefs),game=new Shift(event);
 const circuit=game.circuit=new Circuit(prefs.circuits);
 const title=$('#title'),shade=$('#shade'),contents=$('#contents'),toast=$('#toast'),fileInput=$('#import-save');
-let stage,screen='title',lastSave=0,modalStack=[],tab='',device='keys',amount=8,prepared=null;
+let stage,screen='title',lastSave=0,modalStack=[],tab='',device='keys',amount=8,prepared=null,priority=0;
 let paintMask=-1,paintCode=0;
 let toastTimer,winPending=false,input,failed=false,criticalSave=false,showGrade=false;
 const live=()=>screen==='game';
@@ -84,7 +85,7 @@ function updateTitle() {
 }
 function renderMenu(focus) {
   const scroll=focus?contents.scrollTop:0;
-  const [name,label,body]=panel(screen,game,prefs,device,profile.available,tab,{amount,crew,prepared});
+  const [name,label,body]=panel(screen,game,prefs,device,profile.available,tab,{amount,crew,prepared,priority});
   $('#panel-title').textContent=name;
   $('#section-label').innerHTML=label;
   contents.innerHTML=body;
@@ -195,6 +196,11 @@ fileInput.addEventListener('change',async()=>{
   } catch {message('Choose a valid SUNSKIM 2 campaign file, up to 4 MiB.','error');}
 });
 function afterCommand(cmd,ok) {
+  if(cmd==='fit'&&screen==='shop') {
+    renderMenu('priority:'+priority);
+    if(!ok) message('The workshop changed. Check the updated plan.','error');
+    return;
+  }
   if(!ok) return;
   if(['gear','travel','place'].includes(cmd)||cmd==='home'&&!live()) {
     setScreen('game');
@@ -277,6 +283,12 @@ function action(raw) {
       message(f.name+' finish applied');
       return;
     }
+    if(cmd==='priority'&&screen==='shop') {
+      const index=Number(arg);
+      if(Number.isInteger(index)&&plans[index]) {priority=index;renderMenu(raw);}
+      return;
+    }
+    if(cmd==='fit'&&screen==='shop') return send('fit',priority,Number(arg));
     if(cmd==='amount') {amount=Number(arg);renderMenu(raw);return;}
     if(cmd==='locked') {
       open('blueprints');tab=String(Math.floor((Number(arg)-1)/12));
@@ -304,6 +316,7 @@ function action(raw) {
 }
 function resetEffects() {
   circuit.clear();
+  priority=0;
   paintMask=-1;
   hud.gain=hud.spark=hud.unlockTime=0;
   winPending=showGrade=criticalSave=false;

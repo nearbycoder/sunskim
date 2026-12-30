@@ -9,7 +9,9 @@ void FFlightDeck::Atlas()
     if(Tall) Shade(Y-211,H-Y+211,true,.96f);
     else Pic("Fade",0,0,1080,H,A(Deep,.97f));
     const int Face=P.Focus;
-    Header("Globe",FString::Printf(TEXT("SECTOR %02d   /   %.2f%% RESTORED"),Face+1,100.*Orb.Progress(Face)),SectorName(Face),X,Y,Span);
+    const auto& Sector=Orb.Parts[Face];
+    Header("Globe",FString::Printf(TEXT("SECTOR %02d   /   %s RESTORED"),Face+1,
+        *ProgressPercent(Sector.MaxCount-Sector.Left,Sector.MaxCount)),SectorName(Face),X,Y,Span);
     const float Step=Span/6.f;
     for(int I=0;I<Sectors;++I)
     {
@@ -30,7 +32,8 @@ void FFlightDeck::Atlas()
         Label(FString::Printf(TEXT("%02d"),Id+1),X+16,Top+19,17,Selected?Deep:Dull,1);
         Label(Campaign::SiteName[Id],X+58,Top+19,21,Selected?Deep:White,1,0,false,197);
         Bar(X+268,Top+17,Span-436,5,F,Selected?Deep:Mint);
-        Label(FString::Printf(TEXT("%.2f%%"),F*100),X+Span-68,Top+19,18,Selected?Deep:Mint,1,2);
+        const auto& Site=Orb.Sites[Id];
+        Label(ProgressPercent(Site.MaxCount-Site.Left,Site.MaxCount),X+Span-68,Top+19,18,Selected?Deep:Mint,1,2,false,95);
         Icon(Orb.Gear.Found(Id)?"Check":"Core",X+Span-31,Top+19,20,Selected?Deep:Orb.Gear.Found(Id)?Mint:Gold);
         Hit(X,Top,Span-6,36,I);
     }

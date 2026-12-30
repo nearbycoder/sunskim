@@ -86,7 +86,7 @@ def unpack(ipa: Path, app: Path):
     info = plistlib.loads((app / "Info.plist").read_bytes())
     if (info.get("CFBundleIdentifier") != "com.nearbycoder.sunskim"
             or info.get("CFBundleExecutable") != "Sunskim"
-            or info.get("CFBundleShortVersionString") not in ("2.0.0", "2.0.1", "2.0.2")
+            or info.get("CFBundleShortVersionString") not in ("2.0.0", "2.0.1", "2.0.2", "2.1.0")
             or info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]
             or not (app / "Site/play/index.html").is_file()):
         raise ValueError("Expected an unsigned SUNSKIM 2.0 iPhone/iPad package")

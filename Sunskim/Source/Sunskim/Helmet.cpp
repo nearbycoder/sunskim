@@ -84,11 +84,9 @@ void FFlightDeck::InGame()
     Icon("Emblem",77,75,66,Ink::White);
     Label(SectorName(FaceAt(Pilot.Up)),125,55,25,White,1);
     Label(FString::Printf(TEXT("GRADE %02d"),G.Grade),126,87,15,Dull,1);
-    Label(FString::Printf(TEXT("%.2f%%"),100.f*Orb.Progress()),323,84,20,Mint,1,2);
-    const int GradeStart=Campaign::Threshold(Orb.Total,G.Grade);
-    const int GradeEnd=Campaign::Threshold(Orb.Total,G.Grade+1);
-    const float GradeProgress=GradeEnd==GradeStart?1.f:float(Orb.Cleaned()-GradeStart)/float(GradeEnd-GradeStart);
-    Bar(125,102,196,4,GradeProgress,Mint);
+    Label(ProgressPercent(Orb.Cleaned(),Orb.Total),323,84,20,Mint,1,2);
+    const FGoal Goal=Orb.NextGoal();
+    Bar(125,102,196,4,Goal.Progress(Orb.Cleaned()),Mint);
     if(P.GetNetMode()!=NM_Standalone)
     {
         Box(34,132,143,39,A(Deep,.85f),12);
@@ -150,6 +148,10 @@ void FFlightDeck::InGame()
     else if(P.Lap.Active()) { /* The gate marker takes the place of tutorial prompts. */ }
     else if(Garage&&!Dock) { Action=TEXT("Inspect vehicle");Desk=TEXT("E");Gamepad=TEXT("X");TapAction=Cmd::Use; }
     else if(Pilot.Lift>Pilot.MaxLift()) {Action=TEXT("Move closer to the surface");}
+    else if(G.Grade==Campaign::Grades-1&&Goal.Left(Orb.Cleaned())<=10000)
+    {
+        Action=Digits(Goal.Left(Orb.Cleaned()))+TEXT(" dust to ")+FString(Goal.Name).ToLower();
+    }
     else if(P.EmptySweep>.75f&&Orb.Remaining)
     {
         if(Pilot.Velocity.SizeSquared()<3600.)
@@ -163,6 +165,8 @@ void FFlightDeck::InGame()
         }
     }
     else if(!G.Trips&&!Pilot.Load&&!Pilot.bWorking&&Orb.Remaining) { Action=Touch?TEXT("Tap the brush to sweep"):TEXT("Hold to sweep");Desk=TEXT("LMB");Gamepad=TEXT("RT");TapAction=Cmd::Work; }
+    else if(!G.Grade&&Pilot.Load&&Orb.FirstRankLeft()>0)
+    {Action=Digits(Orb.FirstRankLeft())+TEXT(" dust to your first rank");}
     else if(!G.Trips&&Pilot.Load&&!Dock&&!Pilot.bWorking)
     {Action=TEXT("Keep sweeping as you move");Desk=TEXT("RMB");Gamepad=TEXT("LT");TapAction=Cmd::Work;}
     else if(!G.bAuto&&Orb.Available()>0&&G.Credits>=Orb.Price()&&G.Purchased()==0) {Action=TEXT("Fit your first tuning rank");Desk=TEXT("Q");Gamepad=TEXT("Y");TapAction=Cmd::Shop;}
@@ -187,7 +191,7 @@ void FFlightDeck::InGame()
         }
         else
         {
-            Label(Action,CX,Y+26,22,TextInk,1,1);
+            Label(Action,CX,Y+26,22,TextInk,1,1,false,334);
             if(TapAction>=0) Hit(L,Y,358,54,TapAction);
         }
     }
@@ -309,7 +313,8 @@ void FFlightDeck::Feedback()
         Label(FString::Printf(TEXT("GRADE %02d    /    %s"),G,Campaign::Title[G]),CX-205,149,24,A(Gold,Alpha),1,0,false,472);
         Label(Campaign::Info[G],CX-205,185,20,A(White,Alpha),0,0,false,471);
     }
-    if(P.ToastLeft<=0||P.Toast.IsEmpty()) return;
+    // Workshop feedback uses the reserved hint area below the controls.
+    if(P.Screen==EScreen::Workshop||P.ToastLeft<=0||P.Toast.IsEmpty()) return;
     float Alpha=FMath::Clamp(P.ToastLeft*4.f,0.f,1.f);
     float Y=P.Screen==EScreen::Play?126:32;
     float Width=FMath::Clamp(54+P.Toast.Len()*11,270,640);

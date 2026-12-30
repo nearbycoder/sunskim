@@ -17,7 +17,7 @@ if($LongShift) { $Option='SolarStress'; $Extra+=' -LongShift' }
 if ($Option -eq 'SolarScore') { $Option='SolarCheck'; $Extra+=' -SolarScore'; $Audio=$true }
 if ($Option -eq 'SolarCovers') { $Option='SolarCheck'; $Extra+=' -SolarCovers' }
 if ($Packaged) {
-    $Exe=Join-Path $PSScriptRoot 'TestBuild\Windows\Sunskim\Binaries\Win64\Sunskim.exe'
+    $Exe=Join-Path (& "$PSScriptRoot\BuildPaths.ps1").Development 'Windows\Sunskim\Binaries\Win64\Sunskim.exe'
     $ProjectArgs=''
 } else {
     $Exe=Join-Path $Engine 'Engine\Binaries\Win64\UnrealEditor.exe'

@@ -25,13 +25,16 @@ def release_id(root):
     return re.search(r"const BUILD_ID='([a-f0-9]{20})';", body)[1]
 
 
-def exercise(shell, root, transfer=None, returned=None, previous=None, inputs=False, transient=False):
+def exercise(shell, root, transfer=None, returned=None, previous=None, inputs=False, transient=False, plans=False):
     root = root.resolve(strict=True)
     installed = Event()
     fallback = []
     fixture = (HERE / 'offline-play.html').read_bytes()
     if inputs:
         fixture = fixture.replace(b'</script>', (HERE / 'input-swap.js').read_bytes() + b'</script>')
+    if plans:
+        fixture = fixture.replace(b'const firstLoad=325', b'const firstLoad=6200')
+        fixture = fixture.replace(b'</script>', (HERE / 'plan-layout.js').read_bytes() + b'</script>')
     endpoint = '/save-' + secrets.token_hex(24)
     update = Event()
     interrupt = Event()
@@ -135,7 +138,7 @@ def exercise(shell, root, transfer=None, returned=None, previous=None, inputs=Fa
             opts = {'creationflags':subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
             p = subprocess.Popen(args, stdout=stream, stderr=stream, **opts)
             try:
-                stop = time.monotonic()+190
+                stop = time.monotonic()+(390 if plans else 190)
                 done = set()
                 while time.monotonic()<stop:
                     lines = log.read_text('utf8', errors='replace').splitlines()
@@ -181,10 +184,11 @@ if __name__ == '__main__':
     parser.add_argument('--docs', type=Path, default=HERE.parents[1] / 'docs')
     parser.add_argument('--transient', action='store_true', help='Interrupt a model fetch with a temporary 503')
     parser.add_argument('--inputs', action='store_true', help='Exercise keyboard, gamepad and touch transitions')
+    parser.add_argument('--plans', action='store_true', help='Deliver a full load and exercise the four workshop plans offline')
     parser.add_argument('--previous', type=Path, help='Test an old site upgrading to --docs with a failed first attempt')
     parser.add_argument('--transfer', type=Path, help='Optional disposable solo test save, on foot with an empty tank')
     parser.add_argument('--returned', type=Path, help='New file to receive the resumed browser campaign')
     args = parser.parse_args()
     if args.returned and not args.transfer:
         parser.error('--returned requires --transfer')
-    exercise(args.shell.resolve(strict=True), args.docs, args.transfer, args.returned, args.previous, args.inputs, args.transient)
+    exercise(args.shell.resolve(strict=True), args.docs, args.transfer, args.returned, args.previous, args.inputs, args.transient, args.plans)

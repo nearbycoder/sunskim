@@ -39,6 +39,7 @@ const TCHAR* ToolName(int Tool);
 const TCHAR* VehicleName(int Vehicle);
 FString SiteName(int Site);
 FString Digits(int Credits);
+FString ProgressPercent(int Cleared,int Total);
 FVector FaceDir(int Face,double U,double V);
 int FaceAt(const FVector& P);
 FVector2D UV(int Face,const FVector& Dir);
@@ -140,6 +141,23 @@ struct FEquipment
     FString NextGoal() const;
     void Serialize(FArchive& Ar);
     bool Valid() const;
+};
+
+// Preview a single workshop purchase. The host verifies the paid rank and
+// quantity against the authoritative equipment before committing any debit.
+struct FTuningPlan
+{
+    int Levels[ShopItems]={};
+    int Priority=0,Paid=0,Count=0,Cost=0;
+    int Order() const;
+};
+
+struct FGoal
+{
+    int Start=0,Target=0;
+    const TCHAR* Name=TEXT("");
+    int Left(int Cleaned) const {return FMath::Max(0,Target-Cleaned);}
+    float Progress(int Cleaned) const {return Target>Start?FMath::Clamp(float(Cleaned-Start)/(Target-Start),0.f,1.f):1.f;}
 };
 
 struct FDrive
@@ -274,6 +292,10 @@ struct FOrbit
     bool RemoteReady() const {return Total>0 && Campaign::Remote(Total,Cleaned());}
     int Available() const {return Campaign::RanksFor(Total,Cleaned())-Gear.Purchased();}
     int Price() const;
+    FTuningPlan Quote(int Priority,int Limit=Campaign::Ranks) const;
+    int Fit(int Order);
+    FGoal NextGoal() const;
+    int FirstRankLeft() const;
     int Buy(int Track,int Limit=1);
     float Progress(int Part=-1) const;
     float SiteProgress(int Site) const;

@@ -15,14 +15,15 @@ import tempfile
 import zipfile
 
 from Desktop.build import prepare_entry
+from Pages import installer
 from prepare import contents, inputs, ROOT, DOCS
 
 
-VERSION = '2.0.2'
-NATIVE_VERSION = '2.0.0'
-RELEASE_KEYS = {'unreal', 'trailer'}
+VERSION = NATIVE_VERSION = '2.1.0'
+TRAILER_VERSION = '2.0.0'
+RELEASE_KEYS = {'trailer'}
 DEST = ROOT / 'Release' / VERSION / 'Downloads'
-FILES = {key: f'Sunskim-{NATIVE_VERSION if key in RELEASE_KEYS else VERSION}-{suffix}' for key, suffix in {
+FILES = {key: f'Sunskim-{TRAILER_VERSION if key in RELEASE_KEYS else VERSION}-{suffix}' for key, suffix in {
     'unreal': 'Windows-UE5.9-x64.zip',
     'windows': 'Windows-x64.zip',
     'mac': 'macOS-universal.zip',
@@ -32,15 +33,18 @@ FILES = {key: f'Sunskim-{NATIVE_VERSION if key in RELEASE_KEYS else VERSION}-{su
     'trailer': 'Gameplay.mp4',
 }.items()}
 SUMS = 'SHA256SUMS.txt'
-BASE = f'https://github.com/nearbycoder/sunskim/releases/download/v{NATIVE_VERSION}/'
+BASE = f'https://github.com/nearbycoder/sunskim/releases/download/v{TRAILER_VERSION}/'
 SITE = 'https://nearbycoder.github.io/sunskim/'
 PREFIX = f'downloads/{VERSION}/'
 INVENTORY = ROOT/'Platforms/Pages/downloads.json'
 RELEASE_FILES = {FILES[k] for k in RELEASE_KEYS}
-PAGE_FILES = (set(FILES.values()) - RELEASE_FILES) | {SUMS}
+WINDOWS = PREFIX + 'windows/'
+PAGE_FILES = (set(FILES.values()) - RELEASE_FILES - {FILES['unreal']}) | {SUMS}
 
 
 def asset_url(name):
+    if name == FILES['unreal']:
+        return SITE + WINDOWS
     require(name in PAGE_FILES or name in RELEASE_FILES, 'Unknown download')
     return (BASE if name in RELEASE_FILES else SITE+PREFIX) + name
 
@@ -214,7 +218,11 @@ def render_site(paths, page):
         page, count = re.subn(re.escape(tag) + '[^<]*</small>', tag+size+'</small>', page)
         require(count == 1, f'Size field missing for {key}')
     require(f'href="{asset_url(SUMS)}"' in page, 'Missing checksum link')
-    require(f'Web &amp; portable {VERSION} · Unreal {NATIVE_VERSION}' in page, 'Wrong version label')
+    require(f'All editions {VERSION}' in page, 'Wrong version label')
+    require(page.count('id="transfer"') == 1 and installer.dialog(VERSION, './'+WINDOWS+'#files') in page,
+            'Missing or stale Windows download dialog')
+    for filename in ('download.js', 'transfer.css'):
+        require(page.count('./'+WINDOWS+filename+'"') == 1, 'Missing download resource '+filename)
     require('v1.0.0/' not in page, 'An old download is still linked on the homepage')
     return page
 
@@ -242,6 +250,14 @@ def audit(folder, unrealpak, write=False):
     records[SUMS] = {'bytes': len(sums), 'sha256': sha256(sums).hexdigest()}
     index = DOCS/'index.html'
     body = render_site(paths, index.read_text(encoding='utf-8'))
+    pack = installer.describe(paths['unreal'], records[FILES['unreal']]['sha256'])
+    windows = DOCS/WINDOWS
+    if write:
+        windows.mkdir(parents=True, exist_ok=True)
+    resources = installer.resources(pack, VERSION)
+    for name, data in resources.items():
+        emit(windows/name, data, write)
+    require({p.name for p in windows.iterdir()} == resources.keys(), 'Unexpected Windows resources')
     emit(folder/SUMS, sums, write)
     emit(INVENTORY, (json.dumps(records, sort_keys=True, indent=2)+'\n').encode('ascii'), write)
     published_files()

@@ -7,8 +7,9 @@ param(
 )
 $ErrorActionPreference='Stop'
 if(!$Directory){
-    $Directory=Join-Path $PSScriptRoot 'Release\2.0.0\Windows'
-    if($Development){$Directory=Join-Path $PSScriptRoot 'TestBuild\Windows'}
+    $Paths=& "$PSScriptRoot\BuildPaths.ps1"
+    $Base=if($Development){$Paths.Development}else{$Paths.Shipping}
+    $Directory=Join-Path $Base 'Windows'
 }
 $Directory=(Resolve-Path -LiteralPath $Directory).Path
 $Output=Join-Path $PSScriptRoot "QA\$Label"

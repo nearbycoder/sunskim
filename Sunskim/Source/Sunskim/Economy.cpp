@@ -16,6 +16,28 @@ FString Digits(int Value)
     for(int I=D.Len()-3;I>0;I-=3) D.InsertAt(I,TEXT(','));
     return D;
 }
+FString ProgressPercent(int Cleared,int Total)
+{
+    if(Cleared<=0||Total<=0) return TEXT("0%");
+    if(Cleared>=Total) return TEXT("100%");
+    const int Hundredths=int(int64(Cleared)*10000/Total);
+    if(!Hundredths) return TEXT("<0.01%");
+    return FString::Printf(TEXT("%d.%02d%%"),Hundredths/100,Hundredths%100);
+}
+FGoal FOrbit::NextGoal() const
+{
+    const int Grade=Gear.Grade;
+    const int Start=Campaign::Threshold(Total,Grade),End=Campaign::Threshold(Total,Grade+1);
+    if(Grade==Campaign::Grades) return {Total,Total,TEXT("Restored")};
+    if(Grade!=Campaign::Grades-1) return {Start,End,Campaign::Title[Grade+1]};
+    const int Remote=int((int64(Total)*97+99)/100);
+    if(Cleaned()<Remote) return {Start,Remote,TEXT("Remote shipping")};
+    return {Remote,End,TEXT("Orbital array")};
+}
+int FOrbit::FirstRankLeft() const
+{
+    return FMath::Max(0,(Campaign::Threshold(Total,1)+Campaign::PerGrade-1)/Campaign::PerGrade-Cleaned());
+}
 int FEquipment::Relics() const
 {
     int Count=0;
@@ -61,6 +83,51 @@ bool FEquipment::Valid() const
         &&(Cores[2]>>(RelicCount-64))==0;
 }
 int FOrbit::Price() const {return Campaign::RankCost(Total,Gear.Purchased());}
+// Encode the displayed order in the existing integer RPC payload. Only
+// the host calculates the exact cost and the resulting allocation.
+static constexpr int OrderBase=Campaign::Ranks+1;
+static_assert(int64(Campaign::PlanCount)*OrderBase*OrderBase<=MAX_int32);
+int FTuningPlan::Order() const
+{
+    return Count>0?(Priority*OrderBase+Paid)*OrderBase+Count:0;
+}
+FTuningPlan FOrbit::Quote(int Priority,int Limit) const
+{
+    FTuningPlan Plan;
+    Plan.Paid=Gear.Purchased();
+    for(int I=0;I<ShopItems;++I) Plan.Levels[I]=Gear.R[I];
+    if(Total<=0||Priority<0||Priority>=Campaign::PlanCount||Limit<=0) return Plan;
+    Plan.Priority=Priority;
+    const int Budget=FMath::Min(Limit,Campaign::RanksFor(Total,Cleaned())-Plan.Paid);
+    const auto& Weights=Campaign::PlanWeights[Priority];
+    for(;Plan.Count<Budget;++Plan.Count)
+    {
+        const int Cost=Campaign::RankCost(Total,Plan.Paid+Plan.Count);
+        if(Cost<=0||Plan.Cost+Cost>Gear.Credits) break;
+        int Pick=INDEX_NONE;
+        for(int I=0;I<ShopItems;++I)
+        {
+            if(Plan.Levels[I]>=Campaign::RankCap) continue;
+            if(Pick<0||(Plan.Levels[I]+1)*Weights[Pick]<(Plan.Levels[Pick]+1)*Weights[I]) Pick=I;
+        }
+        if(Pick<0) break;
+        ++Plan.Levels[Pick];
+        Plan.Cost+=Cost;
+    }
+    return Plan;
+}
+int FOrbit::Fit(int Order)
+{
+    if(Order<=0) return 0;
+    const int Priority=Order/OrderBase/OrderBase,Paid=Order/OrderBase%OrderBase,Count=Order%OrderBase;
+    if(Priority>=Campaign::PlanCount||Paid!=Gear.Purchased()||!Count||Count>Available()) return 0;
+    const FTuningPlan Plan=Quote(Priority,Count);
+    if(Plan.Count!=Count) return 0;
+    for(int I=0;I<ShopItems;++I) Gear.R[I]=Plan.Levels[I];
+    Gear.Credits-=Plan.Cost;
+    ++Event;
+    return Plan.Count;
+}
 int FOrbit::Buy(int Track,int Limit)
 {
     if(Track<INDEX_NONE||Track>=ShopItems||Limit<=0||Total<=0) return 0;
