@@ -1,0 +1,31 @@
+:root{--sun-depth:#0b1d38}
+#transfer{width:min(92vw,545px);border:1px solid #96d3ff42;overflow:auto;background:radial-gradient(ellipse at 85% 0%,#163655,transparent 68%),var(--navy);border-radius:25px;box-shadow:0 14px 75px #0007;max-height:90vh;max-height:90dvh}
+#transfer [hidden]{display:none}
+.transfer-card{padding:clamp(22px,5.3vw,44px)}
+.transfer-card h2{font-size:clamp(31px,5vw,44px)}
+.transfer-card .readout{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:29px 0 8px;font-size:16px;color:var(--muted)}
+#transfer-amount{color:var(--mint);font-variant-numeric:tabular-nums}
+#transfer-meter{display:block;width:100%;height:11px;accent-color:var(--mint);background:#020a19;border-radius:9px;overflow:hidden;border:none}
+#transfer-meter::-webkit-progress-bar{background:#020a19}
+#transfer-meter::-webkit-progress-value{background:var(--mint);border-radius:9px}
+#transfer-meter::-moz-progress-bar{background:var(--mint);border-radius:9px}
+#transfer-status{margin-top:12px;min-height:3.1em;line-height:1.4;font-size:17px}
+.transfer-actions{display:flex;flex-wrap:wrap;gap:14px;margin:19px 0 24px}
+.transfer-actions .cta{min-height:46px;padding:0 21px;font-size:17px}
+#transfer .text-link{font-size:16px;line-height:1.25}
+#manual{background:radial-gradient(ellipse at 46% 15%,#102953 0,transparent 58%);min-height:100vh;padding:42px 0 72px}
+#manual .wrap{width:min(88vw,835px)}
+#manual .brand img{max-height:42px}
+#manual h1{font:italic 900 clamp(43px,7.7vw,88px)/.95 Barlow,Arial,sans-serif;letter-spacing:-.029em;text-transform:uppercase;margin:1em 0 .29em}
+#manual h1 em{color:var(--sun)}
+#manual p{margin:15px 0 26px;color:var(--muted);max-width:680px}
+#manual strong{color:var(--text)}
+#manual a.cta{margin:0 20px 12px 0}
+#manual h2{margin-top:48px;font-size:clamp(27px,4vw,36px)}
+#manual .files{display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:10px;margin:20px 0 34px}
+#manual .files a{padding:14px 20px;border:1px solid var(--line);border-radius:13px;background:var(--sun-depth);color:var(--mint);font-weight:800}
+#manual .files a:hover{border-color:var(--mint)}
+#manual small{display:block;color:var(--muted);font-size:14px}
+#manual code{overflow-wrap:anywhere;color:var(--muted);font-size:.84em}
+#manual .checksum{font-size:16px;margin:15px 0}
+#manual .outro{border-top:1px solid var(--line);padding-top:26px}
