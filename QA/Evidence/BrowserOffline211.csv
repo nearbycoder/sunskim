@@ -1,4 +1,4 @@
 engine,cacheFiles,crewOption,stableMenuPoints,planPreviews,tapPoints,price,credits,padPresses,padTargets,worksites,padParcel,padCredits,gear,importedBelts,retainedCredits,exportedLoad,restartHeldReads,acceptHeldReads
-Chromium,86,True,948,44,798,4626,1574,328,134,72,338,1912,14,39,3737568,194,4152,5548
-Firefox,86,True,948,44,798,4626,1574,328,134,72,330,1904,14,39,3737568,210,2911,2718
-WebKitGTK,86,False,882,44,798,4626,1574,327,134,72,328,1902,14,39,3737568,101,2376,2251
+Chromium,86,True,948,44,798,4626,1574,328,134,72,338,1912,14,39,3737568,194,3596,4316
+Firefox,86,True,948,44,798,4626,1574,328,134,72,331,1905,14,39,3737568,209,3013,2740
+WebKitGTK,86,False,882,44,798,4626,1574,327,134,72,329,1903,14,39,3737568,218,2382,2357
