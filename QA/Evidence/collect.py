@@ -631,6 +631,122 @@ def touch_purchases(events, total):
     return orders
 
 
+def peer_row(record, initial=0):
+    """Check a WebRTC checkpoint against the cargo, earnings and filtration rules."""
+    total = 18368263
+    cuts, prices = campaign_costs(total)
+    keys = ('grade wall elapsed cleaned sent held freight locker trips fees credits ranks '
+            'cores lines relays blocked rejoins saves').split()
+    row = {k:record[k] for k in keys}
+    for k in ('swept','orders'):
+        check(len(record[k])==3,'Missing peer measurements')
+        row.update({k+str(i):v for i,v in enumerate(record[k],1)})
+    for k,v in row.items():
+        kinds = (float,int) if k in ('wall','elapsed') else (int,)
+        check(type(v) in kinds and math.isfinite(v) and v>=0,'Invalid peer measurement '+k)
+    g,n = row['grade'],row['cleaned']
+    check(g<=72 and (n==total if g==72 else cuts[g]<=n<cuts[g+1]),'Unexpected peer grade')
+    check(row['elapsed']+.1>=420*g and row['held']>=row['locker'] and row['fees']<=row['sent'] and
+          row['lines']<=64 and row['relays']<=24 and row['cores']<=72,'Invalid shared state')
+    check(n==row['sent']+row['held']+row['freight'] and
+          sum(record['swept'])+initial==(cuts[72] if g==72 else n),'Crew cargo imbalance')
+    check(not row['fees'] or n*100>=total*97,'Early remote credit')
+    earned = 2304 if g==72 else g*32+(n-cuts[g])*32//(cuts[g+1]-cuts[g])
+    check(row['ranks']<=earned,'Unearned ranks')
+    base = row['sent']-row['fees']+row['cores']*12500-sum(prices[:row['ranks']])
+    sectors = row['credits']-base
+    check(sectors in range(0,6*35000+1,35000) and (g<72 or sectors==6*35000),'Invalid credits')
+    return row
+
+
+def peer_sessions(paths):
+    """Reduce short WebRTC routes and, if supplied, the full three-player session."""
+    sources = [ROOT/'Web/test/crew-shift.fixture.js', ROOT/'Web/test/peers.js',ROOT/'Web/bun.lock',
+               *(ROOT/'Web/src').glob('*.js'),*(ROOT/'Campaign').glob('*.js')]
+    expected = {f.relative_to(ROOT).as_posix():sha256(f.read_bytes()).hexdigest() for f in sources}
+    names = ['first','late','remote','finale','campaign']
+    fixtures = dict(late='FleetTest',remote='Approach97',finale='Approach99')
+    data = [json.loads(read(p)) for p in paths]
+    check(len(data) in (4,5) and [d['case'] for d in data]==names[:len(data)],
+          'Supply first, late, remote and finale in order, then optionally a full campaign')
+    check(len({d['fixtureSha256'] for d in data})==1,'Different WebRTC drivers')
+    catalog = json.loads(read(ROOT/'docs/equipment.js').split('const sunskimKits=')[1].strip().removesuffix(';'))
+    gear = {item['name'] for item in catalog['tools']+catalog['vehicles']}
+    total = 18368263
+    results = []
+    for d in data:
+        case = d['case']
+        check(d['hashes']==expected and d['renderer']=='WebRTC loopback, three peers, no renderer',
+              'Unrecognised peer test')
+        init = d['initial']
+        check(init['total']==total and 0<d['longestStep']<=.1 and d['steps']>0 and
+              0<=d['elapsed']-init['elapsed']<=d['wall']+.02<=d['processSeconds']+1,'Inconsistent peer clock')
+        if case in fixtures:
+            body = (LOGS/(fixtures[case]+'.sunskim')).read_bytes()
+            check(d['saveSha256']==sha256(body).hexdigest(),'Unexpected test save')
+            start = json.loads(body)['data']
+            check(all(start[k]==init[k] for k in ['grade','cleaned','trips','fees','total']) and
+                  abs(start['elapsed']-init['elapsed'])<.001,'Bad starting state')
+        else:
+            check(not any(init[k] for k in ['grade','cleaned','elapsed','trips','fees']),'Expected fresh start')
+        summary = peer_row(d,init['cleaned'])
+        check(len(d['events'])==d['rejoins'] and d['soloRestores']==2+d['rejoins'] and
+              d['locker']<=d['hostLocker']<=d['held'],'Invalid solo or host recovery')
+        for evt in d['events']:
+            check(evt['kind']=='rejoin' and 0<evt['cargo']<=evt['locker']<=evt['held'] and
+                  evt['pilot'] in (2,3),'Bad guest cargo at rejoin')
+        for i,p in enumerate(d['stats']):
+            check(p['pilot']==i+1 and p['sweeps']==d['swept'][i]>0 and p['orders']==d['orders'][i] and
+                  set(p['kits'])<=gear and all(type(p[k]) is int and p[k]>=0 for k in
+                  ['local','belts','remote','misses']),'Invalid peer controls')
+        check(len(d['stats'])==3,'Expected three players')
+        row = dict(test=case,startingGrade=init['grade'],startingDust=init['cleaned'],**summary,
+                   soloRestores=d['soloRestores'],hostLocker=d['hostLocker'])
+        if case in ('first','late'):
+            check(d['rejoins']==1 and d['blocked']==1 and d['trips']-init['trips']>=3 and
+                  all(p['belts'] or p['local'] for p in d['stats']),'Guest recovery or delivery missing')
+        if case in ('remote','campaign'):
+            check(d['previous']*100<total*97<=d['remoteAt']*100 and d['fees']>init['fees'] and
+                  0<d['remoteAt']-d['previous']<=110 and d['blocked']>0,'Remote threshold')
+        if case in ('finale','campaign'):
+            check(d['grade']==72 and d['ranks']==2304 and d['elapsed']>=d['completedAt']>=72*420,
+                  'Early or incomplete finish')
+        if case!='campaign':
+            results.append(row)
+            continue
+        check(d['rejoins']==2 and [e['grade'] for e in d['events']]==[24,48] and
+              [e['pilot'] for e in d['events']]==[2,3] and d['saves']==14 and d['blocked']>=71,
+              'Missing WebRTC checkpoints')
+        check(len(d['records'])==72 and len(d['samples'])>=504,'Incomplete long shift')
+        grades, samples = [], []
+        prev = dict(wall=0,elapsed=0)
+        for i,record in enumerate(d['records'],1):
+            g = peer_row(record)
+            check(g['grade']==i and g['wall']+.01>=g['elapsed'] and g['elapsed']-prev['elapsed']>=419.89 and
+                  abs(g['wall']-prev['wall']-record['wallInterval'])<.003,'WebRTC grade time')
+            check(record['kit'] in gear and all(g[k]>=prev.get(k,0) for k in
+                  ['sent','trips','ranks','swept1','swept2','swept3','fees','lines','relays','cores']),
+                  'Regression in crew progress')
+            grades.append(dict(**g,kit=record['kit'],wallInterval=record['wallInterval']))
+            prev = g
+        for i,sample in enumerate(d['samples'],1):
+            g = peer_row(sample)
+            check(0<=g['wall']-60*i<20 and g['elapsed']<=g['wall']+.01,'Invalid minute sample')
+            samples.append(g)
+        check(abs(d['wall']-grades[-1]['wall'])<10 and abs(d['wall']-samples[-1]['wall'])<=61,
+              'Missing finale')
+        check(set().union(*(p['kits'] for p in d['stats']))==gear,'Missing equipment')
+        summary = dict(**row,previous=d['previous'],remoteAt=d['remoteAt'],completedAt=d['completedAt'],
+                       minInterval=min(g['wallInterval'] for g in grades),maxInterval=max(g['wallInterval'] for g in grades),
+                       rejoinedCargo=[e['cargo'] for e in d['events']],driver=expected['Web/test/crew-shift.fixture.js'],
+                       channels=expected['Web/src/crew.js'])
+        emit('WebRTCShift.json',json.dumps(summary,indent=2))
+        table('WebRTCGrades.csv',grades)
+        table('WebRTCMinutes.csv',samples)
+    table('WebRTCRoutes.csv',results)
+    print('PASS',len(data),'three-player WebRTC sessions')
+
+
 def crew_campaigns(paths):
     """Measure one shared campaign budget. Network fidelity is checked separately."""
     total = 18368263
@@ -1689,6 +1805,7 @@ def main():
     parser.add_argument('--touch-hud',type=Path,help='Complete offline HUD route using synthetic touch contacts')
     parser.add_argument('--play-site',type=Path,default=ROOT/'docs',help='Matching production site for offline HUD runs')
     parser.add_argument('--pilot-dir',type=Path,default=ROOT/'Web/test',help='Pilot sources used to drive the offline site')
+    parser.add_argument('--peer-sessions',nargs='+',type=Path,help='WebRTC first, late, remote, finale and optional campaign')
     parser.add_argument('--teams',nargs='+',type=Path,help='Team runs at 2, 4, 8, 16 pilots and optional live 16')
     parser.add_argument('--touch-cases',nargs=16,type=Path,help='Four short touch reports for each pad and orientation')
     parser.add_argument('--frames',nargs='+',type=Path,help='Browser performance data in run order')
@@ -1760,6 +1877,8 @@ def main():
         stick_preview(args.sticks,args.play_site)
     if args.touch_hud:
         hud_campaign(args.touch_hud,args.play_site,args.pilot_dir,touch=True)
+    if args.peer_sessions:
+        peer_sessions(args.peer_sessions)
     if args.teams:
         crew_campaigns(args.teams)
     if args.touch_cases:

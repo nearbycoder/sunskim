@@ -52,6 +52,8 @@ The [sweep map](https://nearbycoder.github.io/sunskim/guide/#survey) passed in C
 
 ## Shared campaign pacing
 
+In [four WebRTC tests](QA/Evidence/WebRTCRoutes.csv) a host and two guests each steered from their own copy of the game. At the start and at grade 60, a guest left and rejoined with 192 and 1,192 dust respectively. The host held that cargo for pickup, the returning tank was empty, and the full amount was delivered once. The other two tests crossed the 97% threshold and finished from just below 99%. Both guests saw the finale and recovered their separate solo campaigns after disconnection. The [test](Web/test/crew-shift.fixture.js) used local data channels without graphics.
+
 A [real-time crew of 16](QA/Evidence/CrewCampaigns.json) finished in **8 h 24 min 2.4 s** on the wall clock, compared with 8 h 24 min 2.0 s on the simulation clock. All 72 wall intervals were between 419.7 and 421.9 seconds. The team made 158 relay deliveries, 52 conveyor deliveries and 16 remote shipments. The host rejected 72 early remote attempts, restored 12 checkpoints and accounted for every pilot’s cargo. This test measured a shared campaign on a single host without graphics or network latency. The rows labelled `wall-16` give the [timing](QA/Evidence/CrewGrades.csv) and [contribution of each pilot](QA/Evidence/CrewPilots.csv).
 
 These four accelerated [crew runs](QA/Evidence/CrewCampaigns.json) spread the pilots across the moon so they could keep the shared filter full. They used one host simulation without rendering or network delay. Each run started fresh, used all 14 tools and vehicles, recovered all 72 cores and spent 14,182,912 credits on 2,304 ranks. The pilots swept 18,184,580 cells and the orbital array polished the remaining 183,683.

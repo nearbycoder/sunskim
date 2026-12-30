@@ -69,6 +69,18 @@ python QA/Evidence/collect.py --supplement-only --teams BuildLogs/Pair.json Buil
 
 Use unique report names. For a wall-clock replay, run `bun Web/simulation/team.mjs 16 SixteenLive --realtime` and append `BuildLogs/SixteenLive.json` to the four inputs above. The pilot waits after each 100 ms of simulated play. Each interval includes six movement and sweeping steps.
 
+For an actual data channel test, the [three-player pilot](test/crew-shift.fixture.js) uses the same WebRTC guest and host code as the game. Each guest follows its own scanner and sends orders over the channel. This fixture runs separate game states in the same disposable Headless Shell without graphics. The first and grade 60 routes disconnect and rejoin a loaded pilot. The two late routes check the 97% threshold and shared finale. Run from the repository root with the test saves from `bun Web/test/late-game.mjs` and `bun Web/test/endgame.mjs`. Use fresh report paths.
+
+~~~sh
+python Web/test/crew-shift.py /path/to/chrome-headless-shell BuildLogs/PeerStart.json --case first
+python Web/test/crew-shift.py /path/to/chrome-headless-shell BuildLogs/PeerFleet.json --case late
+python Web/test/crew-shift.py /path/to/chrome-headless-shell BuildLogs/PeerRemote.json --case remote
+python Web/test/crew-shift.py /path/to/chrome-headless-shell BuildLogs/PeerFinish.json --case finale
+python QA/Evidence/collect.py --supplement-only --peer-sessions BuildLogs/PeerStart.json BuildLogs/PeerFleet.json BuildLogs/PeerRemote.json BuildLogs/PeerFinish.json
+~~~
+
+For a fresh campaign at normal speed, run `python Web/test/crew-shift.py /path/to/chrome-headless-shell BuildLogs/PeerCampaign.json --case campaign` and append that report to the four collector inputs. Allow at least 8 h 24 min. This test checks each grade, compares replicas at six-grade intervals, validates the host’s save after a sync, and tests leave and rejoin at grades 24 and 48. Private session codes stay inside the fixture.
+
 The following optional checks use Python 3.12 and a standalone Chrome Headless Shell executable. Each check creates a disposable profile. The offline test boots the minified release, installs the service worker and cuts off access to the game origin during reload.
 
 ~~~sh
