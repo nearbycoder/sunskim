@@ -11,8 +11,8 @@
   <link rel="icon" href="../assets/favicon.png">
   <link rel="preload" href="../assets/Barlow-BlackItalic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../site.css?v=201">
-  <link rel="stylesheet" href="./guide.css?v=201">
-  <script src="./guide.js?v=210" defer></script>
+  <link rel="stylesheet" href="./guide.css?v=211">
+  <script src="./guide.js?v=211" defer></script>
 </head>
 <body>
   <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -99,9 +99,21 @@
             <select id="kit"></select>
             <div id="kit-art" aria-hidden="true"></div>
             <dl class="facts" id="spec"></dl>
+            <div id="accounts" hidden>
+              <label for="funding">Workshop budget</label>
+              <select id="funding"></select>
+              <p class="meta" id="settlement"></p>
+            </div>
             <label for="strategy">Tuning priority</label>
             <select id="strategy"></select>
             <p id="recommend" class="meta"></p>
+            <div id="pass" aria-live="polite" aria-atomic="true" hidden>
+              <span class="kicker">Next solo pass</span>
+              <h3 id="destination"></h3>
+              <dl class="facts" id="pace"></dl>
+              <p id="rank-goal"></p>
+              <p class="meta" id="pace-note"></p>
+            </div>
           </div>
           <div class="workshop">
             <h3 id="plan-total"></h3>
@@ -134,7 +146,7 @@
   <footer class="wrap">
     <a class="brand" href="../"><img src="../assets/emblem.png" alt="">SUNSKIM</a>
     <div><a href="../#controls">Controls</a><a href="../#faq">FAQ</a><a href="https://github.com/nearbycoder/sunskim">GitHub</a></div>
-    <p>Field guide for SUNSKIM 2.0. Save previews stay on this device. Includes <a href="../play/THREE-LICENSE.txt">Three.js</a> and <a href="../assets/OFL.txt">Barlow</a>.</p>
+    <p>Field guide for SUNSKIM <span data-version>2.1.0</span>. Save previews stay on this device. Includes <a href="../play/THREE-LICENSE.txt">Three.js</a> and <a href="../assets/OFL.txt">Barlow</a>.</p>
   </footer>
   <dialog id="library" aria-labelledby="list-title">
     <div class="dialog-top"><h2 id="list-title">Blueprints</h2><button class="close circle" aria-label="Close blueprints"><svg><use href="#cross"/></svg></button></div>
