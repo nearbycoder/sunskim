@@ -134,7 +134,7 @@ padOpen.addEventListener('click', async () => {
   const message = $('#pad-status');
   message.textContent = 'Loading controls…';
   try {
-    const controls = await import('./controller.js?v=211');
+    const controls = await import('./controller.js?v=212');
     if (request === controllerRequest && preview.open) controls.begin(preview);
   } catch {
     if (request !== controllerRequest || !preview.open) return;
