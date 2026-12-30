@@ -1,4 +1,4 @@
-# SUNSKIM 2.0 for Android
+# SUNSKIM for Android
 
 This directory builds the offline solo game as a native Android activity with
 a hardware-accelerated WebView. The APK uses application ID

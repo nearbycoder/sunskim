@@ -136,12 +136,50 @@ async function resumeOnWeb() {
   if(!transferURL) return;
   press('Escape');press('Escape');
   assert(screenIs('game'),'Resume after import');
-  key('KeyD','keydown');key('KeyZ','keydown');
-  await until(()=>number('load')>data.load+100,'sweep with imported campaign');
-  key('KeyD','keyup');key('KeyZ','keyup');
+  if(typeof cycleFleet==='function'&&data.grade>=60&&data.tool===0&&!data.vehicle&&!data.load) await cycleFleet();
+  if(data.grade===72) {
+    // A restored shift has no dust to sweep. Verify its journal after a fresh
+    // offline launch, then check every worksite and the actual equipment menu.
+    assert(data.completedAt>0&&data.cleaned===data.total,'Unfinished final grade');
+    await load(true);
+    click('.start');
+    await until(()=>screenIs('game')&&number('credits')===data.credits,'offline postgame resume');
+    press('KeyQ');
+    assert(screenIs('shop')&&q('.next-plan em').textContent==='Final grade'&&!q('.next-plan .until'),
+      'Another blueprint advertised after completion');
+    const sum=data.ranks.reduce((a,b)=>a+b,0);
+    assert(q('.workbar small').textContent===sum.toLocaleString('en-US')+' / 2,304 fitted','Final workshop');
+    press('Escape');
+    press('KeyM');
+    let cores=0;
+    for(let i=0;i<6;i++) {
+      click('[data-act="region:'+i+'"]');
+      const sites=[...doc().querySelectorAll('.sites button')];
+      assert(sites.length===12&&sites.every(s=>s.textContent.includes('100% clean')),'Incomplete sector '+i);
+      for(const [j,site] of sites.entries()) {
+        const claimed=!!site.querySelector('.marker.claimed');
+        assert(claimed===!!data.found[i*12+j],'Core status changed on the map');
+        if(claimed) cores++;
+      }
+    }
+    if(!data.load&&!data.flight) {
+      click('[data-act="travel:60"]');
+      await until(()=>screenIs('game'),'postgame travel');
+    } else press('Escape');
+    console.log('SUNTEST CHECKPOINT postgame | 72 clean worksites, '+cores+' cores, '+sum+' ranks, offline reload');
+  } else {
+    key('KeyD','keydown');key('KeyZ','keydown');
+    await until(()=>number('load')>data.load+100,'sweep with imported campaign');
+    key('KeyD','keyup');key('KeyZ','keyup');
+  }
   press('KeyP');click('[data-act="files"]');
   const updated=await exportFile(),next=JSON.parse(updated).data;
   assert(next.credits===data.credits&&next.cleaned===data.cleaned+next.load-data.load,'Return trip cargo mismatch');
+  if(data.grade===72) {
+    for(const field of ['grade','cleaned','completedAt','sent','found','ranks','lines','relays','trips','fees']) {
+      assert(JSON.stringify(data[field])===JSON.stringify(next[field]),'Postgame changed '+field);
+    }
+  }
   assert((await fetch(transferURL,{method:'POST',body:updated})).ok,'Saving returned file');
   console.log('SUNTEST CHECKPOINT return export | '+next.credits+' credits, '+next.load+' aboard');
 }
@@ -151,6 +189,7 @@ async function run() {
   assert(keys.length===1,'Unexpected campaign caches');
   const cache=await caches.open(keys[0]),files=(await cache.keys()).length;
   assert(files>=80,'Missing installed game content');
+  if(typeof controllerRoute==='function') return controllerRoute(keys[0],files);
   click('.start');
   assert(screenIs('game'),'Start failed');
   key('KeyW','keydown');key('KeyZ','keydown');
@@ -216,6 +255,7 @@ async function run() {
   assert(screenIs('pause'),'Offline touch pause');
   click('#back');
   assert(screenIs('game'),'Offline resume');
+  if(typeof mouseRoute==='function') await mouseRoute();
   await resumeOnWeb();
   console.log('SUNTEST PASS offline production | '+live[0]+' | '+files+' files | reload, '+cargo+' credits, six survey routes, offline sweep and range read');
 }

@@ -44,7 +44,9 @@ if($Group -in 'All','LAN'){
     Invoke-SunskimCase 'Fleet' 'CheckFleet.ps1' @('-Players','16')
 }
 if($Group -in 'All','Audio'){
-    Invoke-SunskimCase 'Score' 'Verify.ps1' @('-Packaged','-Option','SolarScore','-Width','640','-Height','360')
+    # The offline submix is clocked by the game. Rendering every frame can
+    # starve the score test on a busy GPU without changing what it measures.
+    Invoke-SunskimCase 'Score' 'Verify.ps1' @('-Packaged','-Option','SolarScore','-Width','640','-Height','360','-Extra','-nullrhi -NoVSync')
 }
 if($Group -in 'All','Timing'){
     Invoke-SunskimCase 'Fluid' 'Verify.ps1' @('-Packaged','-Option','SolarStress','-Width','1920','-Height','1080')

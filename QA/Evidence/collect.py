@@ -385,31 +385,54 @@ def unreal_endurance(label, manual=False):
     print('PASS Unreal endurance',summary)
 
 
-def rendered_endurance(path):
+def rendered_sources(data, touch):
+    source = data['hashes']
+    expected = [*sorted((ROOT/'Web/src').glob('*.js')), *sorted((ROOT/'Campaign').glob('*.js'))]
+    if touch:
+        expected.extend([ROOT/'Web/test/handset.fixture.js', ROOT/'Web/test/touch-pointer.js',
+                         ROOT/'docs/play/game.css', ROOT/'docs/play/index.html'])
+    else:
+        expected.append(ROOT/'Web/test/live.fixture.js')
+    check({p.relative_to(ROOT).as_posix():sha256(p.read_bytes()).hexdigest() for p in expected}==source,
+          'Rendered pilot used different sources')
+    check(data['releaseSha256']==sha256((ROOT/'docs/play/game.js').read_bytes()).hexdigest(),
+          'Rendered pilot used a different release bundle')
+    catalog = json.loads(read(ROOT/'docs/equipment.js').split('const sunskimKits=')[1].strip().removesuffix(';'))
+    return [v['name'] for v in sorted(catalog['tools']+catalog['vehicles'],key=lambda obj:obj['grade'])]
+
+
+def rendered_report(path, touch=False):
     data = json.loads(read(path))
-    check(data['scenario']=='campaign' and data['reloaded'] and data['firstFit'], 'Incomplete WebGL campaign')
-    check(data['width']==960 and data['height']==540 and data['frameCap']==30, 'Unexpected render configuration')
+    check(data['scenario']=='campaign' and data['reloaded'], 'Incomplete WebGL campaign')
+    check(data['frameCap']==30, 'Unexpected frame cap')
     check(8*3600<=data['elapsed']<=data['wall']+.25 and data['wall']<=data['processSeconds']+2,
           'Invalid wall clock')
     check(data['saves']>2000 and data['frames']>500000, 'Insufficient WebGL persistence or rendering coverage')
-    check(0<data['remote'] and 0<data['loads'] and 0<data['local'] and len(set(data['gear']))==14,
+    gear = rendered_sources(data,touch)
+    check(0<data['remote'] and 0<data['loads'] and 0<data['local'] and data['gear']==gear,
           'Missing delivery or equipment')
     check(all(not v for v in data['initial'].values()), 'Expected a fresh start')
-    source = data['hashes']
-    expected = [*sorted((ROOT/'Web/src').glob('*.js')), *sorted((ROOT/'Campaign').glob('*.js')),
-                ROOT/'Web/test/live.fixture.js']
-    check({p.relative_to(ROOT).as_posix():sha256(p.read_bytes()).hexdigest() for p in expected}==source,
-          'Rendered pilot used different JavaScript sources')
-    check(data['releaseSha256']==sha256((ROOT/'docs/play/game.js').read_bytes()).hexdigest(),
-          'Rendered pilot used a different release bundle')
     final = data['final']
-    check(final['grade']==data['grades']==len(data['records'])==72 and final['done'] and final['ranks']==2304,
+    check(final['grade']==len(data['records'])==72 and final['done'] and final['ranks']==2304,
           'Unfinished rendered shift')
     check(final['cleaned']==18368263 and data['firstDirect']*100>=final['cleaned']*97 and final['fees']>0,
           'Early or missing remote access')
-    event, = data['events']
-    check(event['name']=='fit' and event['cost']==4626 and event['ranks']==3 and event['credits']==1574,
+    event = data['events'][0]
+    check(event['name']=='fit' and event['cost']==4626 and event['ranks']==3 and event['cleaned']==6200
+          and event['credits']==1574+12500*event['cores'],
           'First shipment and plan')
+    check(re.fullmatch(r'[a-f0-9]{64}', data['fixtureSha256']), 'Invalid fixture digest')
+    for key in ['started','finished']:
+        check(re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z',data[key]), 'Invalid timestamp')
+    return data
+
+
+def rendered_endurance(path):
+    data = rendered_report(path)
+    check(data['width']==960 and data['height']==540 and data['firstFit'] and data['grades']==72,
+          'Unexpected render configuration or grades')
+    final = data['final']
+    event, = data['events']
     rows, samples = data['records'], data['samples']
     check(len(samples)>90 and data['elapsed']-samples[-1]['elapsed']<310, 'Missing rendered samples')
     cols = 'elapsed wall frames saves grade ranks credits trips cleaned held shipped freight fees lines relays cores slot done'.split()
@@ -449,6 +472,126 @@ def rendered_endurance(path):
     print('PASS WebGL campaign',data['frames'],'frames,',data['wall'],'seconds')
 
 
+def touch_cases(paths):
+    rows = []
+    for path in paths:
+        data = json.loads(read(path))
+        gear = rendered_sources(data,True)
+        case, state, touch = data['scenario'], data['final'], data['contacts']
+        check(data['device']=='touch' and data['reloaded'] and data['height']+data['width']==1234,
+              'Incomplete touch test')
+        check(touch['captures']==touch['presses']+touch['walks']+touch['looks'],'Touch capture mismatch')
+        check(state['sent']+state['transit']+state['held']==state['cleaned'],'Touch cargo mismatch')
+        if case=='first':
+            check(data['paid']==4626 and state['ranks']==3 and state['credits']==1574+state['cores']*12500
+                  and data['warps']==1 and state['sent']==6200,'First touch shipment')
+        elif case=='late':
+            check(data['gear']==gear and state['grade']==60 and touch['concurrent']>=3
+                  and touch['jumps']==14,'Incomplete fleet coverage')
+        elif case=='remote':
+            event, = data['events']
+            amount = state['sent']-event['sent']
+            check(event['percent']=='96.98%' and event['cleaned']*100<18368263*97<=data['firstDirect']*100
+                  and data['remote']==1 and state['fees']>0 and state['credits']-event['credits']==amount*4//5,
+                  'Unlock or fee mismatch')
+        elif case=='finale':
+            check(state['grade']==72 and state['done'] and state['ranks']==2304 and state['cleaned']==18368263,
+                  'Touch finale incomplete')
+        row = dict(width=data['width'],height=data['height'],mirror=data['mirror'],wall=data['wall'],
+                   gear=len(data['gear']),frames=data['frames'],simultaneous=touch['concurrent'],jumps=touch['jumps'],
+                   captures=touch['captures'],grade=state['grade'],ranks=state['ranks'],cleaned=state['cleaned'],
+                   credits=state['credits'],remote=data['remote'],reload=data['reloaded'])
+        check(all(type(value) in (int,float,bool) and value>=0 for value in row.values()),'Invalid measurement')
+        rows.append(dict(case=case,**row))
+    key = lambda row: (row['width'],row['mirror'],row['case'])
+    check(sorted(map(key,rows))==[(w,m,c) for w in [390,844] for m in [False,True]
+                                 for c in ['finale','first','late','remote']], 'Missing or duplicate touch case')
+    table('TouchCases.csv',sorted(rows,key=key))
+    print('PASS',len(rows),'touch cases')
+
+
+def touch_purchases(events, total):
+    """Recompute every price independently of the workshop and its quote."""
+    plans = ['Fit evenly','Wide passes','Long hauls','Scouting']
+    divisor = 10000*72*72
+    cuts = [(total*99*g*(24*72+76*g)+divisor//2)//divisor for g in range(73)]
+    prices = [(b-a)*78//3200 for a,b in zip(cuts,cuts[1:]) for _ in range(32)]
+    orders = []
+    last = -1
+    paid = 0
+    for evt in events:
+        g, n, focus = evt['grade'], evt['count'], evt['focus']
+        check(evt['name']=='fit' and last<g<=72 and focus==(g+2)%4, 'Manual plan sequence')
+        check(0<n<=2304-paid and evt['ranks']==paid+n, 'Ranks changed outside the workshop')
+        cost = sum(prices[paid:paid+n])
+        check(cost==evt['cost']==evt['before']-evt['credits'], 'Incorrect plan price')
+        orders.append(dict(grade=g,wall=evt['wall'],plan=plans[focus],count=n,ranks=paid+n,
+                           before=evt['before'],cost=cost,after=evt['credits']))
+        last, paid = g, paid+n
+    return orders
+
+
+def handset_endurance(path):
+    data = rendered_report(path, touch=True)
+    check(data['device']=='touch' and (data['width'],data['height']) in [(390,844),(844,390)],
+          'Unexpected touch viewport')
+    final = data['final']
+    total = final['cleaned']
+    keys = 'grade ranks credits trips cleaned load held sent transit fees lines relays cores slot done'.split()
+    timer = 'wall elapsed frames saves'.split()
+    def numbers(point, cols):
+        check(all(type(point[k]) in (int,float,bool) and point[k]>=0 for k in cols), 'Bad touch record')
+        return {k:point[k] for k in cols}
+    def snapshot(point, fields=()):
+        state = numbers(point, keys)
+        check(state['cleaned']==state['sent']+state['held']+state['transit']<=total
+              and state['held']>=state['load'], 'Lost touch cargo')
+        check(not state['fees'] or state['cleaned']*100>=total*97, 'Early remote fee')
+        return {**numbers(point, fields), **state}
+    trace = [snapshot(p,timer) for p in data['samples']]
+    check(len(trace)>90 and trace[0]['elapsed']<1 and 0<=data['elapsed']-trace[-1]['elapsed']<310,
+          'Missing touch checkpoints')
+    for a,b in zip(trace,trace[1:]):
+        check(285<b['elapsed']-a['elapsed']<315 and b['frames']>a['frames'] and b['wall']>a['wall'],
+              'Touch sampling gap')
+        check(all(b[k]>=a[k] for k in ['saves','grade','ranks','trips','cleaned','sent','fees','lines','relays','cores']),
+              'Touch checkpoint regressed')
+    levels = []
+    previous = dict(elapsed=0,wall=0)
+    for i,p in enumerate(data['records'],1):
+        row = snapshot(p,timer+'seconds wallInterval orders local loads remote'.split())
+        check(row['grade']==i and row['elapsed']+.05>=420*i and row['ranks']<=32*i, 'Invalid touch grade')
+        check(abs(row['elapsed']-previous['elapsed']-row['seconds'])<.003 and
+              abs(row['wall']-previous['wall']-row['wallInterval'])<.003, 'Inconsistent grade times')
+        check(p['kit'] in data['gear'] and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9 .'/+&-]*",p['blueprint']),
+              'Unexpected touch equipment')
+        row.update(blueprint=p['blueprint'],kit=p['kit'])
+        levels.append(row)
+        previous = row
+    for event in data['events']:
+        snapshot(event,timer+'count cost focus before'.split())
+    orders = touch_purchases(data['events'], total)
+    check(70<=len(orders)==data['orders'] and orders[-1]['ranks']==2304
+          and sum(row['cost'] for row in orders)==data['paid'], 'Incomplete manual workshop')
+    check(final['credits']==final['sent']-final['fees']+final['cores']*12500+6*35000-data['paid'],
+          'Unexpected final balance')
+    contacts = numbers(data['contacts'],'buttons presses walks looks swipes jumps scrolls captures concurrent'.split())
+    check(contacts['concurrent']>=3 and contacts['jumps']>0 and contacts['swipes']>10000
+          and contacts['captures']==sum(contacts[k] for k in ('presses','walks','looks')), 'Touch input coverage')
+    gaps = [row['wallInterval'] for row in levels]
+    summary = dict(engine='Browser WebGL 2', realtime=True, device='Synthetic touch',
+                   started=data['started'],finished=data['finished'],releaseSha256=data['releaseSha256'],
+                   fixtureSha256=data['fixtureSha256'],contacts=contacts,final=snapshot(final),gear=data['gear'],
+                   wallWithinTarget=sum(300<=x<=600 for x in gaps),wallMinSeconds=min(gaps),wallMaxSeconds=max(gaps),
+                   wallMeanSeconds=round(statistics.mean(gaps),3),meanRenderedFps=round(data['frames']/data['wall'],3))
+    summary.update(numbers(data,timer+'width height mirror frameCap reloaded orders paid local loads remote firstDirect warps peakDry'.split()))
+    table('WallClockTouchGrades.csv',levels)
+    table('WallClockTouchSamples.csv',trace)
+    table('WallClockTouchPurchases.csv',orders)
+    emit('WallClockTouch.json',json.dumps(summary,indent=2))
+    print('PASS WebGL touch campaign',data['orders'],'purchases,',data['wall'],'seconds')
+
+
 def android_update():
     # Re-read just this generated campaign's numeric history. No raw saves or
     # device logs belong in a release or the evidence directory.
@@ -477,6 +620,41 @@ def android_update():
     print('PASS Android 2.0.1 transfer', len(rows), 'states')
     for name in ['Sweep','TouchHelp','ResumePortrait','Locked','Unlock97','RemotePaid','Closing2','FinalRestored']:
         picture(guest/'Guest'/('PatchNew'+name+'.png'),'Android202'+name)
+
+
+def android_workshop():
+    """Verify both directions of the 2.1 save transfer, including the postgame."""
+    guest = LOGS/'AndroidV2'
+    rows, snapshots = [], []
+    for key, source in [('Shift','Android'),('Back','Browser'),('Max','Android'),('Postgame','Browser')]:
+        raw = (guest/('Portable210'+key+'.sunskim')).read_bytes()
+        state = json.loads(raw)
+        check(state['game']=='sunskim' and state['version']==2, 'Unexpected game or save version')
+        d = state['data']
+        snapshots.append(d)
+        check(d['total']==18368263 and d['cleaned']==d['sent']+d['load'] and not d['packets']
+              and not d['locker'] and not d['flight'], 'Lost dust or unfinished shipment')
+        stats = {k:d[k] for k in ('grade','cleaned','sent','load','credits','trips','fees','vehicle')}
+        stats.update(ranks=sum(d['ranks']),cores=sum(d['found']),conveyors=len(d['lines']),relays=len(d['relays']))
+        check(all(type(v) is int and v>=0 for v in stats.values()), 'Unexpected transfer statistic')
+        rows.append(dict(test=key,source=source,bytes=len(raw),sha256=sha256(raw).hexdigest(),**stats))
+    initial, carried, final, resumed = snapshots
+    check(initial['credits']==6200-4626+814 and initial['sent']==7014 and initial['trips']==2 and
+          initial['ranks']==[2,1]+[0]*10 and len(initial['lines'])==1, 'Early purchase or freight changed')
+    check(initial['load']==0 and carried['load']>100, 'Browser sweep missing')
+    check(final['grade']==72 and final['cleaned']==18368263 and sum(final['found'])==72 and
+          final['ranks']==[192]*12 and len(final['lines'])==55 and len(final['relays'])==18 and
+          final['credits']==5195484 and final['trips']==255 and final['completedAt']>=8*3600,
+          'Incomplete postgame transfer')
+    for before,after in [(initial,carried),(final,resumed)]:
+        for field in ['completedAt','credits','trips','sent','fees','vehicle','ranks','found','lines','relays']:
+            check(before[field]==after[field], 'Changed during transfer: '+field)
+        check(before['up']!=after['up'], 'Movement missing')
+    table('Android210Transfer.csv',rows)
+    for name in ['BeforeRoadB','Retained','WideTall','Bought','FieldGuide','FieldSweep','InTransit',
+                 'Arrival','BrowserBack','Locked97','Beyond97','Shipment','Before99','Polish','Complete','Core72']:
+        picture(guest/'Guest'/('PatchV210'+name+'.png'),'Android210'+name)
+    print('PASS 2.1 Android transfer and completed shift')
 
 
 def browser_frames(paths):
@@ -540,6 +718,7 @@ def main():
     parser.add_argument('--mixed',type=Path)
     parser.add_argument('--freight',type=Path)
     parser.add_argument('--android-update', action='store_true', help='Compare the grade 60 mobile exports')
+    parser.add_argument('--android-workshop', action='store_true', help='Check 2.1 Android and browser transfers')
     parser.add_argument('--native',help='Completed SolarEndurance label')
     parser.add_argument('--plans',help='Completed Unreal -PlanShift run')
     parser.add_argument('--workshop',help='Packaged 2.1 layout and journey prefix')
@@ -547,6 +726,8 @@ def main():
     parser.add_argument('--workshop-batch',help='Packaged 2.1 timing, score and network prefix')
     parser.add_argument('--workshop-loopback',type=Path,help='2.1 browser loopback report for --workshop-batch')
     parser.add_argument('--rendered',type=Path,help='Full WebGL campaign report')
+    parser.add_argument('--handset',type=Path,help='Full touch campaign with manual workshop bills')
+    parser.add_argument('--touch-cases',nargs=16,type=Path,help='Four short touch reports for each pad and orientation')
     parser.add_argument('--frames',nargs='+',type=Path,help='Browser performance data in run order')
     args=parser.parse_args()
     p=args.prefix
@@ -563,6 +744,8 @@ def main():
         endurance(args.freight,'WallClockFreight',True)
     if args.android_update:
         android_update()
+    if args.android_workshop:
+        android_workshop()
     if args.native:
         unreal_endurance(args.native)
     if args.plans:
@@ -579,6 +762,10 @@ def main():
                                                    audio=audio(prefix,'Workshop')),indent=2))
     if args.rendered:
         rendered_endurance(args.rendered)
+    if args.handset:
+        handset_endurance(args.handset)
+    if args.touch_cases:
+        touch_cases(args.touch_cases)
     if args.frames:
         browser_frames(args.frames)
     if args.supplement_only:

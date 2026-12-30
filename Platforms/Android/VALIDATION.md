@@ -2,13 +2,31 @@
 
 Tests use a disposable Android 13 guest with no external network. The launch build and later APKs use the application ID `com.nearbycoder.sunskim`. The launch build was 2.0.0, code 20000. Each edition packages the same 82 gameplay files as the corresponding desktop and Apple downloads.
 
+## Version 2.1.0
+
+The [public APK](https://nearbycoder.github.io/sunskim/downloads/2.1.0/Sunskim-2.1.0-Android.apk) had SHA-256 `459740c07a1c991cacf2f37fef688ee71fdc890f498cc8f6a4723b066e6e658c`. Android reported version code 20100. The guest installed this package over 2.0.2 without clearing data. The crash log was empty at shutdown.
+
+| Test | Observed result |
+| --- | --- |
+| Update in the field | A [full tank](../../QA/Evidence/Android210BeforeRoadB.webp) 237 m from the relay [retained all 6,200 dust](../../QA/Evidence/Android210Retained.webp). Riding back and dispatching the courier paid 6,200 credits. |
+| Workshop | All four plans were previewed by touch. In portrait, [Wide passes](../../QA/Evidence/Android210WideTall.webp) cost 4,626 credits and [fitted two brush ranks and one filter rank](../../QA/Evidence/Android210Bought.webp). A cold restart restored the remaining 1,574 credits. |
+| Xbox prompts | A virtual controller moved and swept with RT. Menu paused with RT held. D-pad, A and B opened and closed the [Xbox guide](../../QA/Evidence/Android210FieldGuide.webp). Resuming and sweeping brought the tank to [814 dust](../../QA/Evidence/Android210FieldSweep.webp). Disconnecting paused play. |
+| Conveyor | The pilot built a 33.7 m line and handed over all 814 dust. After saving and stopping the app, a cold launch restored the [unpaid load](../../QA/Evidence/Android210InTransit.webp). [Arrival](../../QA/Evidence/Android210Arrival.webp) took the balance from 1,574 to 2,388. |
+| Cross-device save | The browser imported the Android export and swept another 121 dust. Android [restored the new cargo](../../QA/Evidence/Android210BrowserBack.webp) with the same three ranks, 2,388 credits and conveyor. |
+
+The next two tests started from [freight pilot saves](../../Web/test/endgame.mjs). The pilot supplied over nine hours of the recorded game time. These checks only played the approach to each milestone on Android.
+
+- The HUD showed [96.98% with 1,890 dust left](../../QA/Evidence/Android210Locked97.webp). The rocket was hidden. Sweeping by touch reached [97.00% with 133,073 aboard](../../QA/Evidence/Android210Beyond97.webp). The [106,458-credit shipment](../../QA/Evidence/Android210Shipment.webp) paid 80% rounded down.
+- At [98.98%](../../QA/Evidence/Android210Before99.webp) both the workshop and HUD reported 1,858 dust left. The orbital sweep ran at the last grade and [fitted the final rank](../../QA/Evidence/Android210Polish.webp). A [cold launch](../../QA/Evidence/Android210Complete.webp) restored 100%, 5,122,099 credits and 60,482 cargo. Remote delivery paid another 48,385 credits.
+- The map and scanner led to Foam Pool and Tidal Lock. Collecting both [remaining cores](../../QA/Evidence/Android210Core72.webp) brought the balance to 5,195,484. An offline browser reload of this export showed 72 clean worksites, 72 cores, 2,304 ranks, 55 conveyor sections and 18 field relays. Travel changed the pilot's position and preserved the campaign. The [transfer measurements](../../QA/Evidence/Android210Transfer.csv) include both exports and the returned files.
+
 ## Version 2.0.2
 
 The public APK had SHA-256 `ed3915e8e2167e32550a54e5b0aafc39e5752012c7accc31ca19c3e4fb19a53e`. Holding the right trigger and moving the left stick while pressing Menu paused the game. D-pad, A and B opened and closed the handbook. Sweeping continued after resuming and reached 409 dust. Disconnecting the simulated pad paused the game. A tap seven pixels inside the handbook row opened the touch instructions. Moving and sweeping by touch took the load to 717. A physical delivery, force stop and cold launch in portrait restored the same 717 credits.
 
 A freight pilot created [two endgame checkpoints](../../Web/test/endgame.mjs). The first had 17,815,326 cleared and 130,078 aboard. It was 1,890 dust short of the remote unlock. The rocket was correctly hidden, but rounding displayed 97.0% early. Sweeping to 133,502 aboard unlocked the rocket. The remote shipment earned 106,801 credits, taking the balance from 4,668,099 to 4,774,900.
 
-The other checkpoint started 1,859 dust short of the orbital sweep with 2,303 ranks. Finishing by touch brought the victory screen, 254 shipments, 70 cores and 2,304 ranks. A second cold start restored 100% and 5,122,099 credits. The displayed time of 9 h 18 min 39 s includes the simulated pilot's earlier work. It is not a nine-hour Android performance test. The 2.1.0 display changes address the early rounding at both milestones.
+The other checkpoint started 1,858 dust short of the orbital sweep with 2,303 ranks. An earlier test report counted one extra grain by rounding 99% upward. The last grade uses the nearest whole grain. Finishing by touch brought the victory screen, 254 shipments, 70 cores and 2,304 ranks. A second cold start restored 100% and 5,122,099 credits. The displayed time of 9 h 18 min 39 s includes the simulated pilot's earlier work. The 2.1.0 display changes address the early rounding at both milestones.
 
 [Xbox sweep](../../QA/Evidence/Android202Sweep.webp) · [Touch controls](../../QA/Evidence/Android202TouchHelp.webp) · [717 credits](../../QA/Evidence/Android202ResumePortrait.webp) · [Locked](../../QA/Evidence/Android202Locked.webp) · [Unlocked](../../QA/Evidence/Android202Unlock97.webp) · [Remote payment](../../QA/Evidence/Android202RemotePaid.webp) · [Victory](../../QA/Evidence/Android202Closing2.webp) · [Cold restore](../../QA/Evidence/Android202FinalRestored.webp)
 

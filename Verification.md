@@ -33,6 +33,23 @@ The geometric surface is 30 times that of the original 54 m radius moon. Each en
 
 ## Input, routes and visuals
 
+### Release input checks in 2.1.0
+
+The [controller route](Web/test/pad-route.js) supplied only a standard virtual gamepad to an unmodified copy of the public game. The pilot navigated by observing D-pad focus. It reached 134 targets per run, including 12 tuning tracks, all four plans and 72 worksites. The conveyor paid on arrival. The relay paid 6,200 for the next tank and Wide passes cost 4,626. Each run restored the correct balance and three ranks after disconnecting the server, then marked a survey and swept again.
+
+| Game viewport | Conveyor dust | Balance after offline reload |
+| --- | ---: | ---: |
+| 390 × 844 | 334 | 1,908 |
+| 844 × 390 | 345 | 1,919 |
+| 800 × 450 | 327 | 1,901 |
+| 1280 × 720 | 332 | 1,906 |
+
+The [touch pilot](Web/test/handset.fixture.js) passed [16 checks](QA/Evidence/TouchCases.csv) in portrait and landscape with both a floating left pad and a fixed right pad. Each first run sold a full tank, bought three Long hauls ranks, travelled and reloaded in 57.2–57.5 seconds. The grade 60 tests combined movement, camera swipes and jump for all 14 loadouts. Short endgame tests crossed the 97% shipping threshold and restored the moon from the 98.98% checkpoint.
+
+The [mouse route](Web/test/mouse-route.js) ran the downloaded game offline. Dragging 192 pixels right and 80 pixels up changed the camera by 0.432 radians horizontally and 0.168 radians vertically. Movement after release left the angle unchanged. Left-button sweeping stopped on release. Right click toggled continuous sweep. With a grade 60 save, the mouse wheel cycled through all 14 loadouts once, ignored closely spaced duplicates and reversed direction. These synthetic events do not test hardware cursor capture.
+
+### Earlier builds
+
 The 2.0.0 Development game passed [154 checks](QA/Evidence/ControlsQA.txt) on each of [seven layouts](QA/Evidence/Layouts.csv). All 392 captured PNGs had the expected sizes. The six-second movement route at 30, 60, 120 and 144 Hz finished within 0.463 cm of the 30 Hz reference. All six survey circuits were completed on foot and in every vehicle in each engine. The tests verified ordered gates, warp resets, local records and no bonus shipments from marking a circuit.
 
 The input checks used synthetic signals. They covered analog movement, triggers, controller button prompts, mouse look, simultaneous touch actions, handedness, drift rejection, control switching and focus loss. [The browser tests](Web/test) passed 41 tests with 10,592 assertions for 2.0.2. Across 11 viewport sizes, all 948 sampled pause-menu points stayed on the same action when switching between controller, touch and mouse. Simultaneous Menu and RT opened Pause, and the D-pad worked with RT held. The release page and [field guide](https://nearbycoder.github.io/sunskim/guide/) each passed 11 layout widths. The guide loaded all 73 grade states, previewed both save formats, rejected damaged files and cleared the previews. The 3D equipment viewer loaded all 14 tools and vehicles and 12 finishes in a disposable WebGL 2 test profile.
@@ -77,13 +94,15 @@ Version 2.0.2 prepares the instanced conveyor shader during startup. Three local
 
 All six game downloads are version 2.1.0. The gameplay video shows version 2.0.0. The [inventory](Platforms/Pages/downloads.json) records exact sizes and SHA-256 hashes. The [public audit](Platforms/Pages/verify_public.py) downloads the site and packages without sign-in.
 
+The anonymous download check matched 125 site files and all 86 offline game resources. All six packages, the trailer and the checksum file matched the inventory, totalling 534,971,643 bytes. The twelve older package and checksum URLs under 2.0.1 and 2.0.2 still served the original bytes. The downloaded game passed the offline update, workshop and input tests. All three Windows launch tests passed again from the downloaded archive.
+
 The [Windows downloader](Platforms/Pages/download.js) verifies eight pieces before saving one 353,185,050-byte ZIP. The [transfer tests](Platforms/Pages/test.py) checked cancellation, a repeatedly corrupted part and a transient failure. Both the in-memory download and a simulated file stream produced the original ZIP digest.
 
 | Download | Checks performed |
 | --- | --- |
 | Windows Unreal | All 27 files matched their counterparts in the staging folder. Verified the ZIP and extracted the PAK with UnrealPak. All 105 MediaData assets matched the source. The [Shipping launcher](QA/Evidence/WorkshopShipping.webp) ran from the extracted ZIP in DirectX 12 at 1920 × 1080 and [900 × 1600](QA/Evidence/WorkshopPortraitTitle.webp) and DirectX 11 at 1600 × 900. Each [check](QA/Evidence/WorkshopShipping.json) covered title, sweep, sale and travel with a separate user directory and no player save. All three cases passed again after extracting to a path containing spaces. |
 | Windows and Linux portable | Both release executables verified their own embedded assets and routing. Separate diagnostic builds with the same campaign played a shift, delivered dust, visited the garage, marked a circuit and recovered the balance in WebView2 and WebKitGTK 2.52.6. See [desktop verification](Platforms/Desktop/README.md#verification-and-limits). |
-| Android | Signed APK v2 and v3, no Android permissions. In an offline Android 13 emulator the 2.0.0 APK passed touch, physical freight, cold restart, portrait import, Xbox input and a browser round trip. Updating to 2.0.1 preserved an in-transit load of 1,468 dust. A second browser round trip preserved a grade 60 campaign with 39 lines and 16 field relays. Version 2.0.2 completed the last two milestones by touch from imported checkpoints and restored 100% after a cold start. [Details and limitations](Platforms/Android/VALIDATION.md) · [Hopper](QA/Evidence/LaunchBuild02.webp) · [Imported shift](QA/Evidence/LaunchMobileBack.webp) · [Xbox guide](QA/Evidence/LaunchXbox.webp) |
+| Android | The public APK uses v2 and v3 signatures and requests no Android permissions. A 2.0.2 → 2.1.0 update kept 6,200 dust. In the Android 13 emulator, a portrait workshop purchase and a conveyor shipment survived separate restarts. After two imported checkpoints, the pilot verified the last unlocks, completed restoration and recovered all 72 cores by touch. The browser reloaded the completed Android save offline with 2,304 ranks, 55 belts and 18 field relays. [Measurements](QA/Evidence/Android210Transfer.csv) · [Touch](QA/Evidence/Android210Bought.webp) · [Simulated Xbox](QA/Evidence/Android210FieldGuide.webp) · [Endgame](QA/Evidence/Android210Polish.webp) · [Methods and limits](Platforms/Android/VALIDATION.md) |
 | macOS and iOS | Cross-built on Windows. Checked Mach-O slices, deployment targets, local resources, signatures or unsigned status, controller mapping, URL handling, signing-profile constraints and rejection of modified archives. The Mac app is ad hoc signed and unnotarized. The unsigned iOS IPA requires personal signing. No Apple runtime or device test was performed. See [Apple instructions](Platforms/Apple/README.md). |
 
 All five portable downloads contain the same 82 campaign files as the staged game. The two desktop launchers add a local-only content security policy. The [release audit](Platforms/release.py) reconstructs both payloads, compares embedded bytes, checks the Unreal media, inspects both gameplay videos and verifies the sizes, links and SHA-256 manifest.

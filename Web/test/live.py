@@ -2,7 +2,8 @@
 
 Use 'first' to drive to the first workshop bill, 'campaign' for a complete shift,
 or 'late', 'remote' and 'finale' for generated endgame checkpoints. No game
-commands or debug APIs are added to the production build.
+commands or debug APIs are added to the production build. Pass --touch portrait
+or --touch landscape for the synthetic multi-touch pilot instead.
 """
 from argparse import ArgumentParser
 from hashlib import sha256
@@ -82,11 +83,14 @@ def launch(shell, base, case, args, report, trace):
                 proc.wait(timeout=20)
 
 
-def run(shell, target, case):
+def run(shell, target, case, touch=None, mirror=False):
     if not target.is_relative_to(LOGS) or target.suffix!='.json' or target.exists():
         raise ValueError('Use a new JSON file in BuildLogs')
     report = dict(records=[],samples=[],events=[])
-    files = [*sorted((WEB/'src').glob('*.js')), *sorted((ROOT/'Campaign').glob('*.js')), HERE/'live.fixture.js']
+    fixture = 'handset.fixture.js' if touch else 'live.fixture.js'
+    files = [*sorted((WEB/'src').glob('*.js')), *sorted((ROOT/'Campaign').glob('*.js')), HERE/fixture]
+    if touch:
+        files.extend([HERE/'touch-pointer.js', ROOT/'docs/play/game.css', ROOT/'docs/play/index.html'])
     report['hashes'] = {f.relative_to(ROOT).as_posix():sha256(f.read_bytes()).hexdigest() for f in files}
     opts = {'creationflags':subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
     with TemporaryDirectory(prefix='live-',dir=LOGS,ignore_cleanup_errors=True) as tmp, \
@@ -95,7 +99,7 @@ def run(shell, target, case):
         site=prepare(base/'site')
         program=site/'play/game.js'
         report['releaseSha256']=sha256(program.read_bytes()).hexdigest()
-        subprocess.run(['bun','build','test/live.fixture.js','--target=browser','--format=iife','--minify',
+        subprocess.run(['bun','build','test/'+fixture,'--target=browser','--format=iife','--minify',
                         '--define=SUNSKIM_TEST:true','--outfile',str(program)],cwd=WEB,check=True,**opts)
         report['fixtureSha256']=sha256(program.read_bytes()).hexdigest()
         if case in SAVES:
@@ -117,9 +121,12 @@ def run(shell, target, case):
             service=Thread(target=origin.serve_forever,daemon=True)
             service.start()
             url=f'http://127.0.0.1:{origin.server_port}/play/?case={case}'
+            size = {'portrait':'390,844','landscape':'844,390',None:'960,540'}[touch]
+            if mirror:
+                url += '&mirror=1'
             args=['--headless','--mute-audio','--disable-background-networking','--disable-extensions',
                   '--no-first-run','--disable-component-update','--disable-sync','--enable-gpu',
-                  '--no-default-browser-check','--window-size=960,540','--force-device-scale-factor=1',
+                  '--no-default-browser-check','--window-size='+size,'--force-device-scale-factor=1',
                   '--user-data-dir='+str(base/'profile'),url]
             try:
                 launch(shell,base,case,args,report,trace)
@@ -135,5 +142,9 @@ if __name__=='__main__':
     parser.add_argument('shell',type=Path)
     parser.add_argument('report',type=Path)
     parser.add_argument('--case',choices=('first','late','remote','finale','campaign'),default='first')
+    parser.add_argument('--touch',choices=('portrait','landscape'))
+    parser.add_argument('--mirror',action='store_true',help='Use the right-side movement pad and fixed position')
     args=parser.parse_args()
-    run(args.shell.resolve(strict=True),args.report.resolve(),args.case)
+    if args.mirror and not args.touch:
+        parser.error('--mirror requires --touch')
+    run(args.shell.resolve(strict=True),args.report.resolve(),args.case,args.touch,args.mirror)

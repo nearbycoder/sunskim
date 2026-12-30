@@ -63,13 +63,36 @@ To test a version change, add `--previous path/to/older/docs` to the offline com
 
 With `--transient`, the test interrupts one model download with an HTTP 503 and requires one retry. With `--inputs`, it checks menu targets through input changes at 11 viewport sizes and opens the Xbox help screen while testing overlapping inputs.
 
+The [controller route](test/pad-route.js) uses a synthetic standard gamepad as the only input. It discovers the D-pad paths by observing which control gains focus, makes a conveyor shipment and a relay delivery, then buys a workshop plan. After a reload with the origin offline it visits each worksite button, starts a survey and continues sweeping. Use `--size WIDTH HEIGHT` to change the game viewport.
+
+The [mouse test](test/mouse-route.js) measures look angles and travel using campaign exports. It checks that releasing the left button stops sweeping and that a right click toggles continuous sweep. With the disposable grade 60 save from `bun Web/test/late-game.mjs` it also cycles all 14 loadouts. These synthetic events test drag look without requiring the operating system to grant pointer lock.
+
+~~~sh
+python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs --controller --size 390 844 --transient
+python Web/test/offline-play.py /path/to/chrome-headless-shell --docs docs --inputs --mouse --transfer BuildLogs/FleetTest.sunskim
+~~~
+
 With `--plans`, the offline test makes a full first delivery, reloads the save and checks each plan at 11 viewport sizes. It fits Wide passes, then checks the exported balance and ranks. Add `--previous /path/to/older/site` to test a failed download and successful cache migration. The offline test also verifies cancellation and invalid imports. For a device round trip pass `--transfer example.sunskim --returned updated.sunskim` to [offline-play.py](test/offline-play.py). Use a disposable test save on foot, with an empty tank, no active shipments and fresh dust to the right. The harness loads that file, sweeps another strip and writes the return file to a new path.
+
+For a completed campaign, use the same transfer command with an empty tank and no active shipments. The test reopens the journal offline, verifies the final workshop and core markers at all 72 worksites, travels to another sector and exports the result. See the [Android transfer results](../Platforms/Android/VALIDATION.md). To reproduce the two late checkpoints separately, run `bun Web/test/endgame.mjs Recheck` from the repository root. The pilot writes new files in `BuildLogs/Recheck` and leaves existing saves untouched.
 
 [The rendered campaign test](test/live.py) drives the real game at 960 × 540 with the 30 fps setting. It polls a simulated Xbox controller, uses keyboard events and presses visible menu buttons. The harness reads game state to steer and check outcomes. It never edits the campaign or advances time. Its private test bundle is compiled from the release sources with read access for assertions. Use `--case first` for just the first delivery and workshop visit or `--case campaign` for the full wall-clock run. Both require a fresh report path. The optional `remote` and `finale` cases require the ordinary playthrough checkpoints from `bun Web/test/endgame.mjs`.
 
 ~~~sh
 python Web/test/live.py /path/to/chrome-headless-shell BuildLogs/Rendered.json --case campaign
 ~~~
+
+The [touch pilot](test/handset.fixture.js) plays in a 390 × 844 portrait or 844 × 390 landscape viewport. It steers with the movement pad, swipes to aim and presses the jump control, sometimes at the same time. It uses the workshop buttons for every purchase, rotating through the four plans. It records the price and balance of every order and verifies the final state after reloading. Add `--mirror` for a fixed pad on the right.
+
+~~~sh
+python Web/test/live.py /path/to/chrome-headless-shell BuildLogs/TouchFirst.json --case first --touch landscape --mirror
+python Web/test/live.py /path/to/chrome-headless-shell BuildLogs/Touch.json --case campaign --touch portrait
+python QA/Evidence/collect.py --supplement-only --handset BuildLogs/Touch.json
+~~~
+
+The shorter `late` test uses the grade 60 fixture from `bun Web/test/late-game.mjs`. The `remote` and `finale` tests use the two endgame checkpoints above. To reproduce [the 16 short checks](../QA/Evidence/TouchCases.csv), run all four cases in each orientation with and without `--mirror`. Pass the 16 resulting JSON paths to `python QA/Evidence/collect.py --supplement-only --touch-cases`.
+
+The [test contacts](test/touch-pointer.js) begin on visible targets. The harness scrolls menu items into view and emulates pointer capture for synthetic contacts. These tests run on desktop WebGL and do not measure a phone’s frame rate, physical touch latency or how the controls feel in the hand.
 
 [The IndexedDB endurance test](test/endurance.py) runs the same freight pilot with a real browser database. It reopens the database during conveyor shipments, checks exported saves every six grades and fully reloads the page after completion. Omit `--fast` for a wall-clock run of about 9½ hours. Supply a new filename each time. This fixture exercises the simulation and persistence without rendering frames.
 

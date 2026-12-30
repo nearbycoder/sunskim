@@ -25,13 +25,20 @@ def release_id(root):
     return re.search(r"const BUILD_ID='([a-f0-9]{20})';", body)[1]
 
 
-def exercise(shell, root, transfer=None, returned=None, previous=None, inputs=False, transient=False, plans=False):
+def exercise(shell, root, transfer=None, returned=None, previous=None, inputs=False, transient=False, plans=False,
+             controller=False, size=None, mouse=False):
     root = root.resolve(strict=True)
     installed = Event()
     fallback = []
     fixture = (HERE / 'offline-play.html').read_bytes()
+    if controller:
+        fixture = fixture.replace(b'</script>', (HERE / 'pad-route.js').read_bytes() + b'</script>')
+        if size:
+            fixture = fixture.replace(b'width="800" height="450"', b'width="%d" height="%d"' % tuple(size))
     if inputs:
         fixture = fixture.replace(b'</script>', (HERE / 'input-swap.js').read_bytes() + b'</script>')
+    if mouse:
+        fixture = fixture.replace(b'</script>', (HERE / 'mouse-route.js').read_bytes() + b'</script>')
     if plans:
         fixture = fixture.replace(b'const firstLoad=325', b'const firstLoad=6200')
         fixture = fixture.replace(b'</script>', (HERE / 'plan-layout.js').read_bytes() + b'</script>')
@@ -138,7 +145,7 @@ def exercise(shell, root, transfer=None, returned=None, previous=None, inputs=Fa
             opts = {'creationflags':subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
             p = subprocess.Popen(args, stdout=stream, stderr=stream, **opts)
             try:
-                stop = time.monotonic()+(390 if plans else 190)
+                stop = time.monotonic()+(600 if controller else 390 if plans else 190)
                 done = set()
                 while time.monotonic()<stop:
                     lines = log.read_text('utf8', errors='replace').splitlines()
@@ -184,11 +191,20 @@ if __name__ == '__main__':
     parser.add_argument('--docs', type=Path, default=HERE.parents[1] / 'docs')
     parser.add_argument('--transient', action='store_true', help='Interrupt a model fetch with a temporary 503')
     parser.add_argument('--inputs', action='store_true', help='Exercise keyboard, gamepad and touch transitions')
+    parser.add_argument('--mouse', action='store_true', help='Check mouse look, sweep and wheel controls offline')
     parser.add_argument('--plans', action='store_true', help='Deliver a full load and exercise the four workshop plans offline')
+    parser.add_argument('--controller', action='store_true', help='Drive the release using standard gamepad input alone')
+    parser.add_argument('--size', type=int, nargs=2, metavar=('WIDTH','HEIGHT'), help='Controller test viewport')
     parser.add_argument('--previous', type=Path, help='Test an old site upgrading to --docs with a failed first attempt')
-    parser.add_argument('--transfer', type=Path, help='Optional disposable solo test save, on foot with an empty tank')
+    parser.add_argument('--transfer', type=Path, help='Optional solo test save with an empty tank and no active freight. Use a completed campaign to check postgame travel.')
     parser.add_argument('--returned', type=Path, help='New file to receive the resumed browser campaign')
     args = parser.parse_args()
     if args.returned and not args.transfer:
         parser.error('--returned requires --transfer')
-    exercise(args.shell.resolve(strict=True), args.docs, args.transfer, args.returned, args.previous, args.inputs, args.transient, args.plans)
+    if args.controller and (args.plans or args.inputs or args.transfer or args.previous or args.mouse):
+        parser.error('--controller uses its own route and a fresh save')
+    if args.size and (not args.controller or not all(320<=n<=3840 for n in args.size)):
+        parser.error('--size requires --controller and a viewport between 320 and 3840 pixels per side')
+    exercise(args.shell.resolve(strict=True), args.docs, transfer=args.transfer, returned=args.returned,
+             previous=args.previous, inputs=args.inputs, transient=args.transient, plans=args.plans,
+             controller=args.controller, size=args.size, mouse=args.mouse)
