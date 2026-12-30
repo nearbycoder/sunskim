@@ -6,15 +6,21 @@ These are automated checks. The pilot runs estimate the timing of consistent pla
 
 ## Workshop and progression in 2.1.0
 
+The [original shop](https://github.com/nearbycoder/sunskim/blob/v1.0.0/Sunskim/Source/Sunskim/Economy.cpp) offered 33 purchases at maximum level. These covered three new tools, six cargo upgrades, four width upgrades, three jet upgrades, twelve relay kits, two vehicles and three drones. The current workshop offers 12 tracks of 192 ranks each. That adds **2,271 purchases** before counting the 72 blueprints earned by clearing dust.
+
 Three new accelerated runs of the packaged Unreal game completed every blueprint and fitted all 2,304 ranks. The mixed fleet took 9 h 25 min 27 s, the walking pilot took 9 h 29 min 37 s and the 60 Hz simulation took 9 h 23 min 7 s. All 216 intervals between upgrades were within the 5–10 minute target, ranging from 435.7 to 535.9 seconds. These runs used auto-fit.
 
 The Development build passed [164 checks](QA/Evidence/WorkshopControlsQA.txt) on each of [seven layouts](QA/Evidence/WorkshopLayouts.csv). All 406 PNGs had the expected dimensions. The checks covered the four workshop plans, stale orders, individual rank limits, actual charges, switching input methods and the exact dust countdown. With one grain left, remote shipment stayed locked and the HUD stayed below 97%. The same check covered the 99% orbital sweep.
 
 [Long hauls on desktop](QA/Evidence/WorkshopLongHauls.webp) · [Scouting on a narrow screen](QA/Evidence/WorkshopScouting.webp) · [Tablet workshop](QA/Evidence/WorkshopShop.webp)
 
-The [browser tests](Web/test) passed 47 tests with 32,162 assertions. In the minified browser game, a 6,200-credit delivery paid for three Wide passes ranks at 4,626 credits. The exported save had 1,574 credits left. Across 11 viewport sizes, [44 previews and 798 tap points](Web/test/plan-layout.js) exercised the four plans. In [three connected browsers](Web/test/plans.fixture.js), competing orders charged the shared balance once. Each player saw the same ranks. The host rejected stale and malformed orders.
+The [browser tests](Web/test) passed 50 tests with 32,233 assertions. In the minified browser game, a 6,200-credit delivery paid for three Wide passes ranks at 4,626 credits. The exported save had 1,574 credits left. Across 11 viewport sizes, [44 previews and 798 tap points](Web/test/plan-layout.js) exercised the four plans. In [three connected browsers](Web/test/plans.fixture.js), competing orders charged the shared balance once. Each player saw the same ranks. The host rejected stale and malformed orders.
 
 The [field guide tests](Web/test/guide.test.js) checked the next rank against all 2,304 thresholds on each moon. They also compared a crew's relay sale with a quote from the exported save. The [layout checks](Web/test/field-guide.html) covered every grade at 11 widths and compared the available payment options just below 97% and 99%. The guide estimates solo sweep time on uninterrupted dust with a fixed loadout. The campaign runs below include deliveries and movement.
+
+The [sweep map](https://nearbycoder.github.io/sunskim/guide/#survey) passed in Chrome Headless Shell 159, Firefox 162.0.2 and WebKitGTK 2.52.6. In each engine the test selected all 72 worksites in both editions and checked six grids, arrow navigation and 132 touch points per edition. The [coverage tests](Web/test/coverage.test.js) checked the different worksite boundaries and the distinction between rock, glass and dust. Clearing a preview removed the canvas contents, campaign details and interactive labels. The checks used generated test saves.
+
+[Browser save on a wide screen](QA/Evidence/SurveyBrowser.webp) · [Unreal save on a narrow screen](QA/Evidence/SurveyUnreal.webp)
 
 ## Shared campaign pacing
 

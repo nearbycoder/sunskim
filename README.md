@@ -57,7 +57,7 @@ Button prompts follow the active input. The [play guide](Play%20guide.txt) and t
 
 The new moon has **30 times the original surface area**. Its radius is 54√30 metres. Six 1,760 × 1,760 terrain charts contain 18,585,600 samples before permanent structures and rocks are masked out. Each sector has 12 named worksites, 12 cores and a 12-gate survey circuit. Mark a route on the map, cross the gold arch and follow the mint gates. You can keep sweeping while you race your personal best.
 
-There are **72 equipment blueprints** and **2,304 individually purchased ranks** across 12 systems. The eight hand tools, six vehicles and three scout drones use a shared dust filter. Its throughput rises at each grade. Each grade requires at least seven minutes of productive work, a minimum of 8 hours 24 minutes for a fresh campaign. Menus and idle time earn no stored capacity. Travel, exploration and delivery add time. See the [automated playthroughs](Verification.md) for the measured cadence.
+There are **72 equipment blueprints** and **2,304 individually purchased ranks** across 12 systems. That gives you [2,271 more purchases](Verification.md#workshop-and-progression-in-210) than the original shop. The eight hand tools, six vehicles and three scout drones use a shared dust filter. Its throughput rises at each grade. Each grade requires at least seven minutes of productive work, a minimum of 8 hours 24 minutes for a fresh campaign. Menus and idle time earn no stored capacity. Travel, exploration and delivery add time. See the [automated playthroughs](Verification.md) for the measured cadence.
 
 Six permanent depots can support up to 24 field relays and 64 conveyor sections. Chain hoppers to carry dust across the surface. Empty the tank before fast travel. Remote shipping opens at **97%** and pays 80% of the load. At 99% the orbital array polishes the last specks. You can keep exploring after the celebration.
 
@@ -65,7 +65,9 @@ Six permanent depots can support up to 24 field relays and 64 conveyor sections.
 
 In the [field guide](https://nearbycoder.github.io/sunskim/guide/?grade=0), choose your equipment and a tuning plan. **Next solo pass** shows how much dust earns the next rank, how long a steady sweep would take and how many times you'll need to unload before the next milestone. Travel and deliveries add time.
 
-Choose **Read a save** to preview an exported `.sunskim` or Windows Unreal `.sun` file. Compare the ranks you can afford now with the ones you could fit after a delivery. The guide also suggests a worksite with dust or an unclaimed core. It reads the file on your device and makes no changes to the campaign.
+Choose **Read a save** to preview an exported `.sunskim` or Windows Unreal `.sun` file. Compare the ranks you can afford now with the ones you could fit after a delivery. Your save stays on your device and the guide leaves it unchanged.
+
+Choose **See sweep map** to find your blue trails through the rose dust. Select a numbered patch or a named worksite to check the exact dust left and whether its sun core is still there. Choose **Show suggested site** to return to the recommendation. Empty your tank, then pick the same number on the game’s travel map.
 
 ## Play together
 

@@ -2,6 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <title>SUNSKIM field guide checks</title>
+<link rel="icon" href="data:,">
 <style>body{margin:0;background:#070f22}iframe{display:block;border:0;width:1280px;height:960px}</style>
 <iframe id="frame" src="/sunskim/guide/?grade=46" title="Guide under test"></iframe>
 <script>
@@ -36,8 +37,8 @@ function fit(label) {
     }
   }
 }
-async function load(blob,suffix) {
-  el('open').click();
+async function load(blob,suffix,opener='open') {
+  el(opener).click();
   check(el('import').open,'File details');
   const transfer=new (win().DataTransfer)();
   transfer.items.add(new (win().File)([blob],'qa.'+suffix));
@@ -45,6 +46,75 @@ async function load(blob,suffix) {
   event('file','change');
   await until(()=>!el('open').disabled,'reading '+suffix);
   check(!el('import').open&&!el('file').files.length,'File selection not cleared');
+}
+async function visitMap(edition,widths) {
+  check(!el('chart').hidden&&!el('see-map').hidden,'Missing '+edition+' map');
+  const canvas=q('#chart canvas'),ctx=canvas.getContext('2d');
+  check(canvas.width===440&&canvas.height===440,'Wrong map resolution');
+  const selected=()=>{
+    const button=q('.areas button[aria-pressed=true]'),label=q('#sites button[aria-pressed=true]');
+    check(button&&label&&button.tabIndex===0&&all('.areas [tabindex="0"]').length===1,'Selection focus');
+    check(button.textContent===label.querySelector('small').textContent.slice(0,2),'Different worksite numbers');
+    check(label.querySelector('strong').textContent===el('site-name').textContent,'Wrong worksite label');
+    check(button.title.includes(el('site-dust').textContent.split('  ·  ')[0])||
+          el('site-dust').textContent.includes('fully restored')&&button.title.includes('0 dust left'),'Remaining dust');
+    check(button.classList.contains('has-core')===!!label.querySelector('.missing'),'Wrong sun core');
+    return button;
+  };
+  const suggested=selected().textContent;
+  let seen=new Set(),dust=0,glass=0,rock=0;
+  for(let f=0;f<6;f++) {
+    set('sector',f,'change');
+    const pixels=ctx.getImageData(0,0,440,440).data;
+    for(let i=0;i<pixels.length;i+=4) {
+      if(pixels[i]===20) rock++;
+      else if(pixels[i]>200) dust++;
+      else if(pixels[i]<60) glass++;
+    }
+    const areas=all('.areas button'),names=all('#sites button');
+    check(areas.length===12&&names.length===12,'Missing worksite controls');
+    const rect=canvas.getBoundingClientRect(),a=areas[0].getBoundingClientRect();
+    const side=edition==='Unreal'?[448,592]:[440,587];
+    check(Math.abs(a.width-rect.width*side[0]/1760)<1&&Math.abs(a.height-rect.height*side[1]/1760)<1,
+          'Wrong worksite grid '+edition);
+    for(let i=0;i<12;i++) {
+      areas[i].click();
+      check(selected()===areas[i]&&Number(areas[i].textContent)===12*f+i+1,'Map selection');
+      seen.add(el('site-name').textContent);
+      names[(i+1)%12].click();
+      check(selected()===areas[(i+1)%12],'List selection');
+    }
+    areas[0].focus();
+    for(const [key,k] of [['ArrowRight',1],['ArrowDown',5],['ArrowLeft',4],['ArrowUp',0],['End',11],['Home',0]]) {
+      doc().activeElement.dispatchEvent(new (win().KeyboardEvent)('keydown',{key,bubbles:true,cancelable:true}));
+      check(doc().activeElement===areas[k]&&selected()===areas[k],'Map key '+key);
+    }
+  }
+  check(seen.size===72&&glass&&rock,'Missing survey samples '+edition);
+  if(el('current').textContent.includes('Grade 72')) check(!dust,'Dust left at 100%');
+  else check(dust>0,'Missing dust');
+  if(!el('locate').hidden) {
+    el('locate').click();
+    check(selected().textContent===suggested,'Wrong recommended site');
+  }
+  let contacts=0;
+  for(const w of widths) {
+    frame.style.width=w+'px';
+    await new Promise(resolve=>win().requestAnimationFrame(()=>win().requestAnimationFrame(resolve)));
+    fit('survey '+w);
+    check(el('selected-site').parentElement===(w<=880?q('.region'):el('worksites')),'Detail placement '+w);
+    const points=all('.areas button');
+    for(const [i,button] of points.entries()) {
+      button.scrollIntoView({behavior:'instant',block:'center'});
+      const r=button.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+      const hit=doc().elementFromPoint(x,y);
+      check(Math.min(r.width,r.height)>=44&&button.contains(hit),'Map hit target '+i+' at '+w);
+      hit.dispatchEvent(new (win().PointerEvent)('click',{pointerType:'touch',bubbles:true,clientX:x,clientY:y}));
+      check(selected()===button,'Map tap '+i+' at '+w);
+      contacts++;
+    }
+  }
+  console.log('SUNTEST '+edition+' survey | '+seen.size+' sites, '+contacts+' tap points, six grids and arrow navigation');
 }
 async function run(){
   await until(()=>q('#interactive')&&!el('interactive').hidden,'guide init');
@@ -108,9 +178,12 @@ async function run(){
   await Promise.all(all('img').map(image=>image.decode()));
   const late=await (await fetch('/late')).blob();
   const native=await (await fetch('/early')).blob();
-  await load(late,'sunskim');
+  check(!el('map-open').hidden,'Missing save picker on survey');
+  await load(late,'sunskim','map-open');
+  check(el('map-open').hidden&&doc().activeElement===el('sector'),'Survey reader focus');
   check(el('edition').textContent.includes('Browser')&&el('current').textContent.includes('60'),'Portable preview '+el('feedback').textContent);
   check(+el('number').textContent===60&&all('#sites span').length===12,'Loaded survey');
+  await visitMap('Portable',widths);
   checkViews();
   el('resume').click();
   check(+el('number').textContent===61,'Next blueprint');
@@ -122,6 +195,7 @@ async function run(){
   await load(native,'sun');
   check(el('edition').textContent.includes('Windows Unreal')&&el('figures').textContent!==previous,'Unreal preview '+el('feedback').textContent);
   check(el('tracks').textContent.includes('half the span'),'Unreal brush dimensions');
+  await visitMap('Unreal',widths);
   checkViews();
   const msg=el('current').textContent;
   const invalid=new Uint8Array(await native.arrayBuffer());
@@ -161,6 +235,8 @@ async function run(){
   el('clear').click();
   check(el('shift').hidden&&el('clear').hidden&&el('name').textContent==='Strata'&&!el('shift').textContent.trim(),'Clearing save');
   check(el('accounts').hidden&&!el('funding').options.length&&!el('settlement').textContent,'Old budget remained');
+  check(!el('map-open').hidden&&el('chart').hidden&&el('see-map').hidden&&!q('#chart canvas').width&&!q('.areas button')&&
+        !el('selected-site').textContent.trim(),'Clearing survey');
   check(!win().localStorage.length&&!(await win().indexedDB.databases()).length,'Local save database was touched');
   console.log('SUNTEST PASS field guide, both save formats, invalid files, layout, search, tuning, clear');
 }

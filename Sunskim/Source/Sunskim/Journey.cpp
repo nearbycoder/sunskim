@@ -20,7 +20,8 @@ void ASunPlayer::TestJourney()
     const double Started=FPlatformTime::Seconds();
     const bool Foot=FParse::Param(FCommandLine::Get(),TEXT("FootOnly"));
     Check(O.Remaining==O.Total&&!P.Load&&!G.Credits&&!G.Grade&&!G.Trips&&!G.Purchased(),TEXT("New Vesper shift without test inventory"));
-    if(FParse::Param(FCommandLine::Get(),TEXT("ExportSurvey")))
+    const bool ExportSurvey=FParse::Param(FCommandLine::Get(),TEXT("ExportSurvey"));
+    if(ExportSurvey)
     {
         FString Counts;
         for(int I=0;I<SiteCount;++I) Counts+=FString::Printf(TEXT("%s%d"),I?TEXT(","):TEXT(""),O.Sites[I].MaxCount);
@@ -139,6 +140,12 @@ void ASunPlayer::TestJourney()
     Check(InCadence==Campaign::Grades,TEXT("Every blueprint arrives in five to ten simulated minutes"));
     Check(!O.Remaining&&G.Claimed==63&&O.Progress()==1.f,TEXT("Live cleaning and drones reach 100 percent"));
     Check(G.Shipped+O.Polished==O.Total&&P.Valid()&&G.Valid(),TEXT("Surface, freight and cargo accounting agree at completion"));
+    // ExportSurvey leaves the completed test slot for the guide builder.
+    // Its coverage bits now identify the original playable cells on all faces.
+    if(ExportSurvey&&CheckFailures==PriorFailures)
+    {
+        Check(O.Save(P,Slot),TEXT("Completed test slot for terrain survey"));
+    }
     UE_LOG(LogTemp,Display,TEXT("SUNTEST JOURNEY result frames=%d simulated=%.1fs active=%.2fs wall=%.2fs left=%d balance=%d shipments=%d travel=%d return=%d manual=%d remote=%d cadence=%d/72 min=%.1f max=%.1f tools=%d rigs=%d"),
         Frames,O.Elapsed,O.ActiveSeconds,FPlatformTime::Seconds()-Started,O.Remaining,G.Credits,G.Trips,Reposition,Revisits,Manual,Remote,InCadence,MinGrade,MaxGrade,UsedTools,UsedRigs);
     UE_LOG(LogTemp,Display,TEXT("SUNTEST END failures=%d journey=%d"),CheckFailures,CheckFailures-PriorFailures);

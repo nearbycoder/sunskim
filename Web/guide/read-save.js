@@ -1,5 +1,6 @@
 // Read-only companion to Web/src/save.js and Sunskim/Source/Sunskim/Profile.cpp.
-// No profile is opened. Only the small summary returned here leaves the worker.
+// No profile is opened. Only summaries and a reduced map leave the worker.
+import {portablePixels,nativePixels,tones} from './coverage.js';
 import {Surface} from '../src/world.js';
 import {inspect,MAX_BYTES} from '../src/save.js';
 import {toolGrade,vehicleGrade} from '../../Campaign/catalog.js';
@@ -15,14 +16,14 @@ const crcTable=Uint32Array.from({length:256},(_,n)=>{
   for(let i=0;i<8;i++) n=(n>>>1)^((n&1)?0xedb88320:0);
   return n;
 });
-function crc(bytes) {
+export function crc(bytes) {
   let result=0xffffffff;
   for(const b of bytes) result=crcTable[(result^b)&255]^(result>>>8);
   return (~result)>>>0;
 }
 
 // Stop at the surface size even for malformed compressed data.
-async function terrain(input) {
+export async function terrain(input) {
   check(input.byteLength>=2&&input.byteLength<=bitBytes+1);
   if(input[0]===0) {
     check(input.byteLength===bitBytes+1);
@@ -65,7 +66,7 @@ function siteLeft(mask) {
   return left;
 }
 
-async function unreal(bytes,d) {
+async function unreal(bytes,d,options) {
   const n=bytes.length;
   check(n>=header+6&&n<=bitBytes+32768);
   const u=pos=>d.getUint32(pos,true),time=pos=>d.getFloat64(pos,true);
@@ -93,20 +94,25 @@ async function unreal(bytes,d) {
     transit+=amount;
   }
   check(sent+transit+load+polished===cleaned);
-  const left=siteLeft(await terrain(bytes.subarray(pos,n-4)));
+  const cleanedBits=await terrain(bytes.subarray(pos,n-4));
+  const left=siteLeft(cleanedBits);
   check(sum(left)===total-cleaned);
-  return {edition:'Windows Unreal',total,cleaned,grade,credits,trips,elapsed,tool,vehicle,load,locker:0,autoFit:!!u(240),
+  const chart=options?.native?nativePixels(await options.native(),cleanedBits):null;
+  return {chart,edition:'Windows Unreal',total,cleaned,grade,credits,trips,elapsed,tool,vehicle,load,locker:0,autoFit:!!u(240),
     ranks,found,lines,relays,transit,initial:counts.slice(),left};
 }
 
-export async function readSave(file) {
+export async function readSave(file,options) {
   check(file.size>=4&&file.size<=MAX_BYTES);
   const buf=await file.arrayBuffer(),bytes=new Uint8Array(buf),d=new DataView(buf);
-  if(d.getUint32(0,true)===signature) return unreal(bytes,d);
+  if(d.getUint32(0,true)===signature) return unreal(bytes,d,options);
   const surface=new Surface(),state=inspect({surface},new TextDecoder('utf-8',{fatal:true}).decode(bytes));
-  check(state&&surface.restore(state.bits));
+  check(state);
+  const base=options?.map?portablePixels(surface.mask):null;
+  check(surface.restore(state.bits));
+  const chart=base?tones(base,portablePixels(surface.mask)):null;
   const {total,cleaned,grade,credits,trips,elapsed,tool,vehicle,load,locker,autoFit,ranks,found,lines,relays,packets}=state.d;
-  return {edition:'Browser / portable',total,cleaned,grade,credits,trips,elapsed,tool,vehicle,load,locker,autoFit,
+  return {chart,edition:'Browser / portable',total,cleaned,grade,credits,trips,elapsed,tool,vehicle,load,locker,autoFit,
     ranks,found,lines:lines.length,relays:relays.length,transit:sum(packets.map(p=>p[1])),
     initial:[...surface.plots],left:[...surface.plotLeft]};
 }

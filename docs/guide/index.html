@@ -5,14 +5,14 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#070f22">
-  <meta name="description" content="Plan a SUNSKIM shift on Vesper. Find all 72 blueprints, compare equipment and tuning, and check which sun cores you still need.">
+  <meta name="description" content="Plan a SUNSKIM shift on Vesper. Compare gear, find all 72 blueprints and use a local save to map your swept paths and missing sun cores.">
   <title>Field guide — SUNSKIM</title>
   <link rel="canonical" href="https://nearbycoder.github.io/sunskim/guide/">
   <link rel="icon" href="../assets/favicon.png">
   <link rel="preload" href="../assets/Barlow-BlackItalic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../site.css?v=201">
-  <link rel="stylesheet" href="./guide.css?v=211">
-  <script src="./guide.js?v=211" defer></script>
+  <link rel="stylesheet" href="./guide.css?v=212">
+  <script src="./guide.js?v=212" defer></script>
 </head>
 <body>
   <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -53,7 +53,8 @@
         </div>
         <div class="target">
           <div><p id="goal"></p><p class="meta" id="shipment"></p></div>
-          <button class="minor" id="resume"></button>
+          <div class="next-links"><a class="text-link" href="#survey" id="see-map" hidden><span id="map-link"></span><svg><use href="#go"/></svg></a>
+            <button class="minor" id="resume"></button></div>
         </div>
       </section>
       <section id="blueprint" aria-label="Blueprint preview" class="wrap">
@@ -126,16 +127,30 @@
       <section class="wrap chapter" id="survey">
         <div class="chapter-top">
           <div><span class="eyebrow"><i></i> Vesper survey</span><h2>Pick a <em>worksite.</em></h2></div>
+          <button class="text-link" id="map-open" type="button" aria-haspopup="dialog">Map a save <svg><use href="#folder"/></svg></button>
           <button class="text-link" id="locate" hidden>Show suggested site <svg><use href="#go"/></svg></button>
         </div>
-        <div class="survey-body">
+        <div class="survey-body" id="survey-body">
           <div class="region">
             <label for="sector">Sector</label><select id="sector"></select>
+            <div id="chart" hidden>
+              <div class="sheet">
+                <canvas width="0" height="0" aria-hidden="true"></canvas>
+                <div class="areas" role="group" aria-label="Choose a worksite on your sweep map"></div>
+              </div>
+              <div class="map-key"><span>Dust</span><span>Glass</span><span>Rock or structure</span><span>Core left</span></div>
+            </div>
             <p id="advice"></p>
             <p id="circuit" class="meta"></p>
             <div class="finish"><i id="swatch"></i><div><strong id="paint"></strong><p class="meta" id="reward"></p></div></div>
           </div>
-          <div><div class="site-label"><img src="./core.webp" alt="Sun core" width="40" height="68"><p class="key" id="site-key"></p></div><ol id="sites"></ol>
+          <div id="worksites"><div class="site-label"><img src="./core.webp" alt="Sun core" width="40" height="68"><p class="key" id="site-key"></p></div>
+            <div id="selected-site" aria-live="polite" aria-atomic="true" hidden>
+              <span class="kicker" id="site-number"></span>
+              <h3 id="site-name"></h3>
+              <p id="site-dust"></p>
+            </div>
+            <ol id="sites"></ol>
             <p class="meta">Empty your tank before travelling. Scan near each worksite and collect its sun core for 12,500 credits. A fully restored sector pays another 35,000.</p>
           </div>
         </div>
@@ -156,7 +171,7 @@
   </dialog>
   <dialog id="import" aria-labelledby="file-title">
     <div class="dialog-top"><h2 id="file-title">Your shift</h2><button class="close circle" aria-label="Close save preview"><svg><use href="#cross"/></svg></button></div>
-    <p>See your next blueprint, affordable ranks and missing sun cores. This guide reads a copy on your device. It never uploads, edits or stores your save.</p>
+    <p>See your swept paths, next blueprint, affordable ranks and missing sun cores. This guide reads a copy on your device. It never uploads, edits or stores your save.</p>
     <h3>Browser &amp; portable</h3>
     <p>In the title menu, choose <b>Campaign saves → Export campaign</b>. Select the exported <b>.sunskim</b> file here.</p>
     <h3>Windows Unreal</h3>

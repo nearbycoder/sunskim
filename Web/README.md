@@ -142,20 +142,32 @@ Open the [guide](https://nearbycoder.github.io/sunskim/guide/) or link directly 
 
 When a save includes cargo, **Workshop budget** compares current credits with a relay sale. The relay pays for the pilot's tank and any recovered crew cargo. From 97% onward the guide also quotes a remote shipment for the tank alone. Cargo still on conveyors earns credits on arrival and stays out of both quotes.
 
-A player can choose a copy of a save to check worksite progress and prices. A short-lived worker reads the selected file in memory, returns a summary and exits. It never opens a player profile or writes to a save. Browser and portable files use the game's save inspector. For Windows Unreal saves, the reader checks the format, CRC, bounded terrain data, ranks and cargo before counting cleaned cells per worksite. The guide cannot convert saves between engines.
+Choose **Map a save** in [Worksites](https://nearbycoder.github.io/sunskim/guide/#survey). Each sector has a 440 × 440 map. Pink marks remaining dust, blue marks the glass you have swept and dark patches mark permanent obstacles. A gold diamond means that the worksite still has a sun core. Use the arrow keys, choose a numbered area or select its name. Each pixel summarizes a 4 × 4 block of cells. The counts use the full resolution of each edition’s terrain.
 
-Recreate the Windows counts after a terrain change by running the Development tests below from PowerShell. Use a new label for each test and keep `BuildLogs` and `QA` out of the published site. The file at `BuildLogs/FleetTest.sunskim` is a generated late-game fixture. Generate it once for both the guide and timing tests.
+A short-lived worker reads the selected file in memory, returns a summary and six small maps, then exits. The page preloads the same artwork for every visitor. The worker contains the fixed Unreal terrain mask and needs no network requests for a particular save. **Clear preview** removes the maps and campaign details. The guide never opens a player profile or writes to a save. Browser and portable files use the game's save inspector. For Windows Unreal saves, the reader checks the format, CRC, bounded terrain data, ranks and cargo before counting cleaned cells per worksite. The guide cannot convert saves between engines.
+
+Recheck the Windows worksite counts and playable terrain with the editor build below from PowerShell. Use a new label for each test and keep `BuildLogs` and `QA` out of the published site. The file at `BuildLogs/FleetTest.sunskim` is a generated late-game fixture. Generate it once for both the guide and timing tests.
 
 ~~~powershell
-.\Verify.ps1 -Option SolarJourney -Label V2SurveyReport -Extra "-ExportSurvey -NullRHI"
-bun Web/guide/survey.mjs BuildLogs/V2SurveyReport.log --check
-.\Verify.ps1 -Packaged -Option SolarEndurance -Extra "-LongSmoke" -Label V2NativeSmoke -Width 960 -Height 540
+.\Build.ps1 -Mode Editor
+.\Verify.ps1 -Option SolarJourney -Label V210MapSurvey -Extra "-ExportSurvey -NullRHI"
+bun Web/guide/survey.mjs BuildLogs/V210MapSurvey.log --check
+bun Web/guide/native-surface.mjs V210MapSurvey --check
 bun Web/test/late-game.mjs
 bun Web/test/endgame.mjs
-python Web/test/field-guide.py C:\path\to\chrome-headless-shell.exe --docs docs --native-run V2NativeSmoke
+python Web/test/field-guide.py C:\path\to\chrome-headless-shell.exe --docs docs --native-run V210MapSurvey
 ~~~
 
-Omit `--check` to regenerate the counts. Run `python Web/guide/art.py` to render the five guide cutouts using the original models. Rebuild only the planner with `bun Web/guide/build.mjs`. The full web build runs it too. The [guide test](test/field-guide.html) exercises both save formats, damaged files, all blueprints, search, tuning, crew cargo and the two late milestones at 11 layout widths in a temporary profile.
+The survey run writes a completed test slot under `QA`. The [terrain extractor](guide/native-surface.mjs) checks its CRC and the playable mask against the packaged Unreal crew finale. Only the compressed terrain mask goes into the guide. To regenerate the counts, omit `--check` from the survey command. To regenerate the mask, use `bun Web/guide/native-surface.mjs V210MapSurvey --write`. If the terrain changes, verify the new mask against the packaged finale before updating the fingerprint.
+
+Run `python Web/guide/art.py` to render the five guide cutouts using the original models. Rebuild just the planner with `bun Web/guide/build.mjs`. The full web build runs it too. The [guide test](test/field-guide.html) exercises both save formats, damaged files, all blueprints, search, tuning, crew cargo and the two late milestones at 11 layout widths in a temporary profile. For both formats it checks all 72 map selections, touch targets, keyboard navigation and clearing.
+
+The same fixtures work on Linux using the private display described above. If Bun runs outside the test environment, run `bun Web/test/guide-cargo.mjs > BuildLogs/GuideCargo.sunskim` in a shell with binary redirection and add `--cached-cargo` to the commands below.
+
+~~~sh
+xvfb-run -a dbus-run-session -- python3 Web/test/field-guide.py --engine firefox /path/to/firefox --docs docs --native-run V210MapSurvey
+xvfb-run -a dbus-run-session -- python3 Web/test/field-guide.py --engine webkitgtk --docs docs --native-run V210MapSurvey
+~~~
 
 [The frame pacing test](test/frame-pacing.py) takes the minified game and the grade 60 fixture through all 14 tools and vehicles. It records animation callback intervals, collected dust, graphics backend, viewport and buffer size at the end of each pass. The readings exclude startup and file import. They do not measure display latency. Use a new output path under `BuildLogs`. Add `--sample-gpu` to sample overall GPU use with NVIDIA's command-line utility.
 

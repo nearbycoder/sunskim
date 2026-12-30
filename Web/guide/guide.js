@@ -1,3 +1,4 @@
+import {sweepMap} from './sweep-map.js';
 import {pct} from '../src/progress.js';
 import {regions,tracks,equipment} from '../../Campaign/catalog.js';
 import {finishes} from '../../Campaign/paint.js';
@@ -218,6 +219,17 @@ function renderPlan() {
   }
 }
 
+// Keep the selection next to the chart on small screens. Only one copy
+// announces the current worksite to screen readers.
+const narrow=matchMedia('(max-width:880px)');
+function placeDetails() {
+  const anchor=narrow.matches?$('chart'):$('site-key').parentElement;
+  anchor.after($('selected-site'));
+}
+narrow.addEventListener('change',placeDetails);
+placeDetails();
+let chooseSite;
+const chart=sweepMap($('chart'),i=>chooseSite(i));
 $('sector').replaceChildren(...regions.map((r,i)=>option(i,r)));
 $('sector').onchange=e=>survey(Number(e.target.value));
 $('locate').onclick=()=>survey(suggested.sector);
@@ -236,18 +248,52 @@ function survey(index) {
     suggested?`Next stop · ${regions[suggested.sector]}, ${suggested.name}.`:'All 72 worksites restored and every core recovered.');
   const left=totalOf(sites.map(site=>site.left||0));
   set('site-key',save?`${digits(left)} dust left  ·  ${found} of 12 cores found`:'12 worksites  ·  One sun core at each');
-  $('sites').replaceChildren(...sites.map(site=>{
-    const item=node('li');
-    if(site.index===pick?.index) item.className='picked';
+  const mapped=!!save?.chart;
+  $('map-open').hidden=!!save;
+  $('survey-body').classList.toggle('mapped',mapped);
+  $('survey').classList.toggle('has-choice',mapped&&!!suggested);
+  $('selected-site').hidden=$('see-map').hidden=!mapped;
+  set('map-link',mapped?'See sweep map':'');
+  chart.show(save,index,sites);
+  chooseSite=()=>{
+    for(const key of ['site-number','site-name','site-dust']) set(key,'');
+  };
+  $('sites').replaceChildren(...sites.map((site,i)=>{
+    const item=node('li'),body=mapped?node('button'):item;
+    if(mapped) {
+      item.append(body);
+      body.type='button';
+      body.onclick=()=>chooseSite(i);
+    } else if(site.index===pick?.index) item.className='picked';
     const detail=save?fmt(site.left,site.initial)+' clear':'Site '+pad(site.index+1);
-    item.append(node('small',detail),node('strong',site.name));
+    body.append(node('small',(mapped?pad(site.index+1)+' · ':'')+detail),node('strong',site.name));
     if(save) {
       const status=node('span',site.found?'◆ Found':'◇ Core here');
       if(!site.found) status.className='missing';
-      item.append(status);
+      body.append(status);
     }
     return item;
   }));
+  if(mapped) {
+    const labels=Array.from($('sites').querySelectorAll('button'));
+    chooseSite=i=>{
+      const selected=sites[i];
+      const isPick=selected.index===suggested?.index;
+      $('locate').hidden=!suggested||isPick;
+      labels.forEach((b,k)=>{
+        b.setAttribute('aria-pressed',String(i===k));
+        b.parentElement.classList.toggle('picked',i===k);
+      });
+      chart.select(i);
+      set('site-number',(isPick?'Suggested stop':'Worksite')+' '+pad(selected.index+1)+'  ·  '+regions[index]);
+      set('site-name',selected.name);
+      set('site-dust',(selected.left?digits(selected.left)+' dust left':'Glass fully restored')+
+        '  ·  '+(selected.found?'Core collected':'Core available'));
+    };
+    set('advice','Choose a worksite by number or name, then find it on the travel map in the game.');
+    const active=pick||sites.reduce((best,site)=>site.left>best.left||site.left===best.left&&!site.found&&best.found?site:best);
+    chooseSite(active.index%12);
+  } else chooseSite();
 }
 
 function modal(id) {
@@ -307,7 +353,11 @@ function preview(s) {
   display(s?.grade??start);
   survey(suggested?.sector??0);
 }
-$('open').onclick=()=>importer.showModal();
+let fromSurvey=false;
+$('open').onclick=$('map-open').onclick=e=>{
+  fromSurvey=e.currentTarget===$('map-open');
+  importer.showModal();
+};
 $('choose').onclick=()=>$('file').click();
 $('clear').onclick=()=>{
   preview(null);
@@ -319,12 +369,12 @@ $('file').onchange=async event=>{
   if(!file) return;
   event.target.value='';
   importer.close();
-  $('open').disabled=$('clear').disabled=true;
+  $('map-open').disabled=$('open').disabled=$('clear').disabled=true;
   set('feedback','Reading this campaign on your device…');
   let worker,timeout;
   try {
     const result=await new Promise((resolve,reject)=>{
-      worker=new Worker('./reader.js?v=211');
+      worker=new Worker('./reader.js?v=212');
       timeout=setTimeout(()=>reject(Error('timeout')),30000);
       worker.onmessage=e=>resolve(e.data);
       worker.onerror=reject;
@@ -341,8 +391,11 @@ $('file').onchange=async event=>{
   } finally {
     clearTimeout(timeout);
     worker?.terminate();
-    $('open').disabled=$('clear').disabled=false;
-    $('open').focus({preventScroll:true});
+    $('map-open').disabled=$('open').disabled=$('clear').disabled=false;
+    if(fromSurvey&&save) {
+      $('survey').scrollIntoView({block:'start'});
+      $('sector').focus({preventScroll:true});
+    } else $('open').focus();
   }
 };
 const requested=new URLSearchParams(location.search).get('grade');
