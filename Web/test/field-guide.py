@@ -107,6 +107,8 @@ def check(shell, docs, label, engine='chromium', cached_cargo=False, controller=
             try:
                 while time.monotonic()<end and process.poll() is None:
                     for line in log.read_text('utf8', errors='replace').splitlines():
+                        if 'Uncaught SyntaxError' in line:
+                            raise RuntimeError(line[line.index('Uncaught SyntaxError'):].split('", source:')[0])
                         if 'SUNTEST ' not in line or line in seen:
                             continue
                         seen.add(line)

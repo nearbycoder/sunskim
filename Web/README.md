@@ -188,11 +188,17 @@ xvfb-run -a dbus-run-session -- python3 Web/test/field-guide.py --engine webkitg
 
 ### Controller check, cameras and frame timing
 
-The [controller check](test/controller-check.html) exercises keyboard navigation and all 16 actions under the three control tabs. It supplies a virtual standard pad, dual touch contacts, keyboard arrows and a blocked Gamepad API. It checks input thresholds, rest measurements, disconnects, focus and 14 screen sizes. The same fixture supports the Linux engines above. The optional `--simulate-focus` exercises the focus guard on a private display where a browser prompt prevents the test tab from receiving focus.
+The [controller check](test/controller-check.html) exercises keyboard navigation and all 16 actions under the three control tabs. It supplies a virtual standard pad, dual touch contacts, keyboard arrows and a blocked Gamepad API. It checks input thresholds, rest measurements, disconnects and focus. At 14 screen sizes it also checks 70 controller targets and 154 link locations. Each link must be reachable on screen, including Play, the six game packages, both Xcode project links and the two checksum files. The same fixture supports the Linux engines above. The optional `--simulate-focus` exercises the focus guard on a private display where a browser prompt prevents the test tab from receiving focus.
 
 ~~~sh
 python Web/test/field-guide.py /path/to/chrome-headless-shell --docs docs --controller-check
 python Web/test/loopback.py /path/to/chrome-headless-shell --case camera
+~~~
+
+To check the [phone setup link](test/phone-setup.py), install Pillow, NumPy and zxing-cpp (tested with 2.3.0). The test captures the installation section at 12 sizes and decodes the QR code from eight of them. It also checks smaller, rotated, low-contrast and blurred versions. Narrower layouts use the direct link. Use a new output directory or omit `--output` for temporary files.
+
+~~~sh
+python Web/test/phone-setup.py /path/to/chrome-headless-shell --docs docs --output BuildLogs/PhoneSetup
 ~~~
 
 To check the text over the homepage artwork, install the [art dependencies](../Art/requirements.txt). The [contrast test](test/landing-contrast.py) hides the lettering without changing its layout. It checks each visible text box against the pixels behind it, including the hover color for navigation. Use a new output path.

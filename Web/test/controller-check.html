@@ -194,6 +194,21 @@ async function checkSite() {
   await until(()=>panel.open&&polls>pending&&status().includes('connected'),'Rapid reopen');
   check(!drift.disabled&&left.disabled,'Controls lost after reopening');
   await close();
+  // Check the same links a player would tap, without starting a download.
+  const packages=['unreal','windows','mac','linux','android','ios'].map(name=>{
+    const el=q('#platform-'+name+' a[data-build="'+name+'"]');
+    check(el?.hasAttribute('aria-label')&&el.href.includes('/downloads/'),'Missing '+name+' download');
+    return el;
+  });
+  const projects=['mac','ios'].map(name=>q('#platform-'+name+' a[download][href$="-Xcode.zip"]'));
+  const sums=q('.release-notes a[href$="SHA256SUMS.txt"]');
+  const projectSum=q('.release-notes a[href$=".zip.sha256"]');
+  check(new Set(packages.map(el=>el.href)).size===6&&sums,'Game download targets');
+  check(projects[0]?.href&&projects[0].href===projects[1]?.href&&
+    projects[0].href+'.sha256'===projectSum?.href,'Apple project links and checksum');
+  const startGame=q('.hero a[href="./play/"]');
+  const downloadTargets=[startGame,...packages,...projects,sums,projectSum];
+  let taps=0;
   const setup=q('#install');
   const link=q('#install .open-phone'),image=q('#install img');
   await image.decode();
@@ -217,7 +232,16 @@ async function checkSite() {
     link.scrollIntoView({block:'center',behavior:'instant'});await settle();
     const box=link.getClientRects()[0];
     check(box&&link.contains(doc().elementFromPoint(box.left+box.width/2,box.top+box.height/2)),'Open SUNSKIM '+dim);
+    for(const el of downloadTargets) {
+      el.scrollIntoView({block:'center',behavior:'instant'});await settle();
+      const rect=Array.from(el.getClientRects()).find(r=>r.width>4&&r.height>4);
+      check(rect&&rect.left>=-1&&rect.right<=+w+1&&
+        el.contains(doc().elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2)),
+        'Unavailable link '+el.innerText.trim()+' at '+dim);
+      taps++;
+    }
   }
+  console.log('SUNTEST CHECKPOINT downloads | '+taps+' targets, play, six packages, both Xcode links and checksums');
   console.log('SUNTEST CHECKPOINT phone | 14 sizes, setup links, QR layout, play link');
   console.log('SUNTEST PASS controller preview | 10% radial offset, 12% suggested, no reads outside dialog');
 }

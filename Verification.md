@@ -101,6 +101,12 @@ The [mouse regression test](Web/test/mouse-route.js) resumes just before a queue
 
 The [nine offline checks](QA/Evidence/BrowserOffline212.csv) cover an update from 2.1.1, a corrupt download, a retry, 86 cached files, 44 workshop previews per engine, controller access to all 72 worksites and a late save with 39 conveyors. Reloads after confirmed resets and imports kept the new data. In [nine separate checkpoint runs](QA/Evidence/CheckpointRoutes212.csv), keyboard and mouse, Xbox-style input and touch each played the grade 60 fleet, the 97% shipment and the last approach to the orbital array. All three finales restored 18,368,263 cells and fitted 2,304 ranks.
 
+In [four runs across three engines](QA/Evidence/ControllerCheck212.csv) the downloaded homepage passed 70 controller hit tests and 154 link checks per run. The test scrolled each link into view at 14 sizes and checked that its centre was clickable. It covered Play, all six game packages, both Xcode links and both checksum files. Firefox used simulated focus changes. Chromium and WebKitGTK used the browser’s focus state. All three engines also opened both save formats in the field guide and checked the shift planner with early and completed Unreal saves.
+
+The [phone setup test](Web/test/phone-setup.py) reproduced the [12 layouts](QA/Evidence/PhoneSetup.csv) on the public copy. All 40 reads of the rendered QR code returned the [game URL](https://nearbycoder.github.io/sunskim/play/), including reduced, tilted, blurred and low-contrast images. This test uses image decoding. It does not use a phone camera.
+
+The [loopback tests](Web/test/loopback.py) passed with three and 16 local WebRTC players. The larger session transferred a 3,122,791-byte late join and 5,168 changes. All 15 guests recovered their own campaigns. Two competing workshop orders charged the crew once. The storage test recovered an interrupted write, and the [456 camera views](QA/Evidence/CameraCoverage.csv) reproduced the earlier cutaway result.
+
 The [web test suite](Web/test) passed all 67 tests with over 37,000 assertions. The [Android update](Platforms/Android/VALIDATION.md#version-212) and [Linux release](Platforms/Desktop/README.md#linux-release-file-dialogs) also exchanged early and completed saves with the offline game.
 
 ### Browser and portable checks in 2.1.1
@@ -233,6 +239,10 @@ Version 2.0.2 prepares the instanced conveyor shader during startup. Three local
 ## Shipping packages
 
 The browser and five portable downloads use version 2.1.2. The Windows Unreal ZIP remains at 2.1.0. The gameplay video shows version 2.0.0. The [inventory](Platforms/Pages/downloads.json) records exact sizes and SHA-256 hashes. The [public audit](Platforms/Pages/verify_public.py) downloads the site and packages without sign-in.
+
+For [2.1.2](https://github.com/nearbycoder/sunskim/tree/v2.1.2), an anonymous client downloaded all six game packages, the video and the checksum file. All **534,982,630 bytes** matched the inventory. It separately verified the 17,489,719-byte Xcode ZIP and its checksum, the 127 website files, the 86 offline URLs and 24 older download URLs. Rebuilding the tagged source in a clean folder reproduced all 127 web files and the 82 campaign files in each portable download.
+
+The eight public Windows parts formed a 353,185,050-byte ZIP. All 27 extracted files matched the release folder. From this copy the [launcher checks](CheckWindows.ps1) swept, sold and travelled without creating a player save. The two DirectX 12 runs at 1920 × 1080 and 900 × 1600 each delivered 208 dust for 208 credits. DirectX 11 at 1600 × 900 delivered 207 for 207.
 
 The five 2.1.2 portable builds were each built twice with identical hashes. The [Xcode project](Platforms/Apple/README.md#run-the-included-project) is a separate ZIP. Its [tests](Platforms/Apple/tests/project.py) check the project graph, build settings, shared schemes, icons and all 82 offline resources against both Apple downloads. The Python OpenStep and JavaScript Xcode project parsers accepted both targets. These checks ran without an Apple SDK. The project still needs a build and runtime test on a Mac.
 

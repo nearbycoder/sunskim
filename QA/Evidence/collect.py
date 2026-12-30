@@ -1146,6 +1146,7 @@ def stick_preview(prefix, site):
     webkit, firefox = others.split('SUNTEST CHECKPOINT simulated focus in the controller fixture')
     check(webkit.count('SUNTEST CHECKPOINT WebKitGTK 2.52.6')==2 and
           'Launching isolated Firefox test' in others,'Unrecognised browser logs')
+    updated = 'apple/2.1.2/' in read(site/'index.html')
     reports = []
     for engine, text, runs, focus in [('Chrome Headless Shell',chrome,1,'native'),
                                        ('WebKitGTK',webkit,2,'native'),('Firefox',firefox,1,'simulated')]:
@@ -1157,7 +1158,14 @@ def stick_preview(prefix, site):
         reports.append(dict(engine=engine,focus=focus,runs=runs,tabs=3,actions=16,tabWidths=7,
                             sizesPerRun=14,hitTestsPerRun=70,buttons=16,phoneLayouts=14,
                             curves=3,restOffsetPercent=10,suggestedPercent=12,closedPolls=0,sha256=code))
-    table('ControllerCheck.csv',reports)
+        if updated:
+            marker = 'SUNTEST CHECKPOINT downloads | 154 targets, play, six packages, both Xcode links and checksums'
+            check(text.count(marker)==runs,'Missing website download tests for '+engine)
+            reports[-1]['downloadHitTestsPerRun'] = 154
+    table('ControllerCheck212.csv' if updated else 'ControllerCheck.csv',reports)
+    if updated:
+        print('PASS website controls, phone setup and 154 link targets per run across three engines')
+        return
     for w,h,name in [(1440,900,'Desktop'),(390,844,'Portrait'),(844,390,'Landscape')]:
         path = LOGS/'PageTests'/('Check211Lite'+str(w)+'.png')
         with Image.open(path) as img:
