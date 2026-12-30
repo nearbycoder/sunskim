@@ -18,9 +18,9 @@
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
   <link rel="preload" href="./assets/Barlow-BlackItalic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/Barlow-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./site.css?v=201">
+  <link rel="stylesheet" href="./site.css?v=211">
   <script src="./equipment.js?v=200" defer></script>
-  <script src="./site.js?v=201" defer></script>
+  <script src="./site.js?v=211" defer></script>
   <link rel="stylesheet" href="./downloads/2.1.0/windows/transfer.css">
   <script src="./downloads/2.1.0/windows/download.js" defer></script>
 </head>
@@ -62,7 +62,7 @@
       </picture>
       <div class="hero-inner wrap">
         <div class="pitch">
-          <div class="eyebrow"><i></i> Vesper campaign <span data-version>2.1.0</span></div>
+          <div class="eyebrow"><i></i> Vesper campaign <span data-version>2.1.1</span></div>
           <h1><img src="./assets/wordmark.png" width="1542" height="244" alt="Sunskim" fetchpriority="high"></h1>
           <p class="tagline">Clean the moon. Bring back the light.</p>
           <p class="deck">Take a broom to a moon buried in rose dust. Uncover its solar glass, run conveyors across craters and pilot your own cleanup fleet.</p>
@@ -118,7 +118,7 @@
             <img id="kit-image" src="./assets/combine.webp" alt="Strata" loading="lazy">
           </div>
         </div>
-        <div id="catalog" aria-label="Choose equipment"></div>
+        <div id="catalog" role="group" aria-label="Choose equipment"></div>
         <div class="field-guide"><span>Compare gear or map the paths you’ve swept.</span>
           <a id="kit-guide" class="text-link" href="./guide/?grade=46">Open field guide <svg><use href="#arrow"/></svg></a>
         </div>
@@ -136,7 +136,7 @@
             <span class="expand circle"><svg><use href="#zoom"/></svg></span></button>
             <figcaption aria-live="polite">A switchback through the dust</figcaption>
           </figure>
-          <div class="thumbs" aria-label="Choose a screenshot">
+          <div class="thumbs" role="group" aria-label="Choose a screenshot">
             <a aria-current="true" href="./assets/sweep.webp" data-caption="A switchback through the dust" data-description="A rover leaves a winding ribbon of solar glass across a pink hillside."><img src="./assets/sweep-sm.webp" loading="lazy" alt="A switchback through the dust"></a>
             <a href="./assets/courier.webp" data-caption="The courier at Relay 01" data-description="The pilot, courier and fleet at the launch pad beside the relay."><img src="./assets/courier-sm.webp" loading="lazy" alt="The launch pad"></a>
             <a href="./assets/conveyor.webp" data-caption="A conveyor across the plain" data-description="A flight-suited pilot stands beside a conveyor hopper leading back to the depot."><img src="./assets/conveyor-sm.webp" loading="lazy" alt="The freight line"></a>
@@ -158,7 +158,7 @@
             <button id="pad" role="tab" aria-selected="false" tabindex="-1" aria-controls="guide"><svg><use href="#icon-pad"/></svg> Xbox</button>
             <button id="touch" role="tab" aria-selected="false" tabindex="-1" aria-controls="guide"><svg><use href="#icon-touch"/></svg> Touch</button>
           </div>
-          <dl id="guide" role="tabpanel" aria-labelledby="keys" tabindex="0">
+          <div id="guide" role="tabpanel" aria-labelledby="keys" tabindex="0"><dl>
             <div><dt>Move and look</dt><dd>WASD + mouse</dd></div>
             <div><dt>Sweep</dt><dd>Hold left click</dd></div>
             <div><dt>Continuous sweep</dt><dd>Right click</dd></div>
@@ -170,9 +170,23 @@
             <div><dt>Construction</dt><dd>G</dd></div>
             <div><dt>Scan</dt><dd>F</dd></div>
           </dl>
+          <details id="more-controls">
+            <summary>More controls</summary>
+            <dl>
+              <div><dt>Sprint or boost</dt><dd>Hold Shift</dd></div>
+              <div><dt>Cycle tools</dt><dd>Wheel or 1–8</dd></div>
+              <div><dt>Travel map</dt><dd>Tab or M</dd></div>
+              <div><dt>Camera</dt><dd>C</dd></div>
+              <div><dt>Remote shipping at 97%</dt><dd>V</dd></div>
+              <div><dt>Pause</dt><dd>P</dd></div>
+            </dl>
+          </details>
+          </div>
         </div>
         <figure><img id="hud" loading="lazy" width="1440" height="810" src="./assets/hud-keys.webp" alt="Windows gameplay showing keyboard and mouse shortcuts.">
-          <figcaption id="device-hint">Mouse and keyboard prompts appear as soon as you use them.</figcaption></figure>
+          <figcaption id="device-hint">With a full tank, press H for the shuttle, E to ship and H again to return to the dust.</figcaption>
+          <div class="center"><button type="button" class="inspect" id="pad-open" aria-haspopup="dialog" aria-controls="controller" hidden><svg><use href="#icon-pad"/></svg>Test your controller</button></div>
+        </figure>
       </div>
     </section>
     <section class="downloads section" id="download" aria-labelledby="download-heading">
@@ -182,6 +196,24 @@
           <a href="./play/" class="text-link"><svg><use href="#play"/></svg> Play the full game in your browser</a>
         </div>
         <p class="install-summary">Choose the Unreal edition for Windows LAN play. All five portable editions include the complete solo campaign and can exchange saves with the browser.</p>
+        <details id="install">
+          <summary><svg aria-hidden="true"><use href="#phone"/></svg><span>Play on a phone or tablet</span><small>QR code &amp; home screen setup</small></summary>
+          <div class="install-steps">
+            <figure>
+              <img src="./assets/play-on-phone.png" width="180" height="180" alt="QR code for the same game as the Open SUNSKIM link">
+              <figcaption>Scan to play</figcaption>
+            </figure>
+            <div>
+              <p>Already playing? Choose <strong>Campaign saves → Export campaign</strong> first. A new device or home screen app can start with a separate save.</p>
+              <ol>
+                <li><a href="./play/" class="open-phone">Open SUNSKIM <svg aria-hidden="true"><use href="#out"/></svg></a> in Safari on iPhone or iPad, or in Chrome on Android.</li>
+                <li>In Safari, choose <strong>Share → Add to Home Screen</strong>. In Chrome, open the menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
+                <li>Launch the new icon while online. Wait for <strong>Offline ready</strong> before disconnecting.</li>
+              </ol>
+              <p>To continue a shift, move your .sunskim file to the device and choose <strong>Campaign saves → Import campaign</strong>. Windows Unreal saves stay separate.</p>
+            </div>
+          </div>
+        </details>
         <div class="editions">
           <article id="platform-unreal" class="edition">
             <svg aria-hidden="true"><use href="#win"/></svg>
@@ -193,34 +225,34 @@
             <svg aria-hidden="true"><use href="#win"/></svg>
             <div class="platform"><h3>Windows</h3><span>Portable</span></div>
             <p>A lighter offline build for Windows 10 and 11 x64 with Microsoft Edge WebView2. Plays solo and shares campaign files with the browser.</p>
-            <div class="package"><a class="cta ghost" data-build="windows" href="https://nearbycoder.github.io/sunskim/downloads/2.1.0/Sunskim-2.1.0-Windows-x64.zip" download aria-label="Windows Portable Download ZIP"><svg><use href="#download-icon"/></svg>Download ZIP</a><small data-size="windows">16.4 MB</small></div>
+            <div class="package"><a class="cta ghost" data-build="windows" href="https://nearbycoder.github.io/sunskim/downloads/2.1.1/Sunskim-2.1.1-Windows-x64.zip" download aria-label="Windows Portable Download ZIP"><svg><use href="#download-icon"/></svg>Download ZIP</a><small data-size="windows">16.4 MB</small></div>
           </article>
           <article id="platform-mac" class="edition">
             <svg aria-hidden="true"><use href="#desktop"/></svg>
             <div class="platform"><h3>Mac</h3><span>Universal</span></div>
             <p>For Apple silicon and Intel Macs with macOS 14 or later. Ad hoc signed and unnotarized. Gatekeeper may block this build. <a href="https://github.com/nearbycoder/sunskim/blob/main/Platforms/Apple/README.md#build-from-source-on-a-mac">Build on a Mac</a></p>
-            <div class="package"><a class="cta ghost" data-build="mac" href="https://nearbycoder.github.io/sunskim/downloads/2.1.0/Sunskim-2.1.0-macOS-universal.zip" download aria-label="Mac Universal Download ZIP"><svg><use href="#download-icon"/></svg>Download ZIP</a><small data-size="mac">16.5 MB</small></div>
+            <div class="package"><a class="cta ghost" data-build="mac" href="https://nearbycoder.github.io/sunskim/downloads/2.1.1/Sunskim-2.1.1-macOS-universal.zip" download aria-label="Mac Universal Download ZIP"><svg><use href="#download-icon"/></svg>Download ZIP</a><small data-size="mac">16.5 MB</small></div>
           </article>
           <article id="platform-linux" class="edition">
             <svg aria-hidden="true"><use href="#terminal"/></svg>
             <div class="platform"><h3>Linux</h3><span>x86-64</span></div>
             <p>Requires GTK 3 and WebKitGTK 4.1 or a recent 4.0 release. Extract the archive and launch Sunskim. <a href="https://github.com/nearbycoder/sunskim/blob/main/Platforms/Desktop/Linux.txt">Linux setup</a></p>
-            <div class="package"><a class="cta ghost" data-build="linux" href="https://nearbycoder.github.io/sunskim/downloads/2.1.0/Sunskim-2.1.0-Linux-x86_64.tar.gz" download aria-label="Linux x86-64 Get TAR.GZ"><svg><use href="#download-icon"/></svg>Get TAR.GZ</a><small data-size="linux">16.2 MB</small></div>
+            <div class="package"><a class="cta ghost" data-build="linux" href="https://nearbycoder.github.io/sunskim/downloads/2.1.1/Sunskim-2.1.1-Linux-x86_64.tar.gz" download aria-label="Linux x86-64 Get TAR.GZ"><svg><use href="#download-icon"/></svg>Get TAR.GZ</a><small data-size="linux">16.2 MB</small></div>
           </article>
           <article id="platform-android" class="edition">
             <svg aria-hidden="true"><use href="#droid"/></svg>
             <div class="platform"><h3>Android</h3><span>Signed APK</span></div>
             <p>For Android 8.0 or later with OpenGL ES 3.0 and a current WebView supporting WebGL 2. The APK includes the full offline campaign.</p>
-            <div class="package"><a class="cta ghost" data-build="android" href="https://nearbycoder.github.io/sunskim/downloads/2.1.0/Sunskim-2.1.0-Android.apk" download aria-label="Android Signed APK Download APK"><svg><use href="#download-icon"/></svg>Download APK</a><small data-size="android">16.6 MB</small></div>
+            <div class="package"><a class="cta ghost" data-build="android" href="https://nearbycoder.github.io/sunskim/downloads/2.1.1/Sunskim-2.1.1-Android.apk" download aria-label="Android Signed APK Download APK"><svg><use href="#download-icon"/></svg>Download APK</a><small data-size="android">16.6 MB</small></div>
           </article>
           <article id="platform-ios" class="edition">
             <svg aria-hidden="true"><use href="#phone"/></svg>
             <div class="platform"><h3>iPhone &amp; iPad</h3><span>iOS 17+</span></div>
-            <p>For easy installation, <a href="./play/">open the game in Safari</a> and choose Share → Add to Home Screen. The downloadable IPA is unsigned and requires <a href="https://github.com/nearbycoder/sunskim/blob/main/Platforms/Apple/README.md#sign-the-downloaded-ipa-for-your-own-device">personal signing on a Mac</a>.</p>
-            <div class="package"><a class="cta ghost" data-build="ios" href="https://nearbycoder.github.io/sunskim/downloads/2.1.0/Sunskim-2.1.0-iOS-unsigned.ipa" download aria-label="iPhone &amp; iPad iOS 17+ Unsigned IPA"><svg><use href="#download-icon"/></svg>Unsigned IPA</a><small data-size="ios">16.3 MB</small></div>
+            <p><a href="#install">Install from Safari</a> to play the full game offline. The downloadable IPA is unsigned and requires <a href="https://github.com/nearbycoder/sunskim/blob/main/Platforms/Apple/README.md#sign-the-downloaded-ipa-for-your-own-device">personal signing on a Mac</a>.</p>
+            <div class="package"><a class="cta ghost" data-build="ios" href="https://nearbycoder.github.io/sunskim/downloads/2.1.1/Sunskim-2.1.1-iOS-unsigned.ipa" download aria-label="iPhone &amp; iPad iOS 17+ Unsigned IPA"><svg><use href="#download-icon"/></svg>Unsigned IPA</a><small data-size="ios">16.3 MB</small></div>
           </article>
         </div>
-        <div class="release-notes"><span data-version>All editions 2.1.0</span><a href="https://nearbycoder.github.io/sunskim/downloads/2.1.0/SHA256SUMS.txt">SHA-256 checksums</a><a href="https://github.com/nearbycoder/sunskim/blob/main/ReleaseNotes.md">Release notes <svg><use href="#out"/></svg></a></div>
+        <div class="release-notes"><span data-editions>Browser &amp; portable 2.1.1 · Unreal 2.1.0</span><a href="https://nearbycoder.github.io/sunskim/downloads/2.1.1/SHA256SUMS.txt">SHA-256 checksums</a><a href="https://github.com/nearbycoder/sunskim/blob/main/ReleaseNotes.md">Release notes <svg><use href="#out"/></svg></a></div>
       </div>
     </section>
     <section class="faq section" id="faq">
@@ -228,12 +260,12 @@
         <div><div class="eyebrow"><i></i> Before launch</div><h2>Good to <em>know.</em></h2><img loading="lazy" class="floating" src="./assets/skimmer.webp" alt=""></div>
         <div>
           <details open><summary>Is the browser version the full game?</summary><p>Yes. Explore all six sectors, find 72 sun cores and unlock eight hand tools, six vehicles and a network of conveyors. The browser and portable editions use WebGL 2. The Windows Unreal edition uses the same equipment and progression on its own terrain.</p></details>
-          <details><summary>How long is the campaign?</summary><p>Vesper has 30 times the surface area of the original moon. Across <a href="https://github.com/nearbycoder/sunskim/blob/main/Verification.md">15 automated playthroughs</a>, the campaign took about 9½ hours. A new blueprint arrived every 7 to 10 minutes. Explore at your own pace and spend delivery credits on 2,304 tuning ranks, or let the workshop fit them automatically.</p></details>
+          <details><summary>How long is the campaign?</summary><p>Vesper has 30 times the surface area of the original moon. Across <a href="https://github.com/nearbycoder/sunskim/blob/main/Verification.md">15 automated playthroughs</a>, the campaign took about 9½ hours. A new blueprint arrived every 7 to 10 minutes. <a href="./guide/?grade=0#plan">Plan a shift</a> to see what you could unlock in 10, 20, 30 or 60 minutes. You can pick your tuning ranks or let the workshop fit them automatically.</p></details>
           <details><summary>How do I plan my next upgrade?</summary><p>In the workshop, preview Wide passes for sweeping, Long hauls for freight or Scouting for flight and scanning. Choose Fit evenly for a balanced setup. You can see the cost and the ranks you’ll get before you spend credits. The <a href="./guide/">field guide</a> lets you compare every tool and vehicle. Open a save to check your budget and see the paths you’ve swept. Select a worksite on the map to see how much dust remains and whether you missed a sun core. Your save stays on your device and the guide leaves it unchanged.</p></details>
           <details><summary>Can I race or customize my gear?</summary><p>Mark a route on the travel map to try a lap. Each sector has 12 gates. Cross them on foot or in a vehicle and circle back to the start. There’s no time limit. You can sweep as you go, and your best time stays on this device.</p><p>Recover sun cores and build freight lines to unlock paint for your suit, tools and vehicles. Try all 12 finishes in the <a href="#garage">3D garage</a>.</p></details>
           <details><summary>Can I take my save to another device?</summary><p>In the browser or a portable app, choose <strong>Campaign saves → Export campaign</strong>. Import the .sunskim file on another device to keep your equipment, restored glass and active freight lines. Export a copy before clearing site data or removing an app.</p><p>The Windows Unreal edition keeps its own <strong>Vesper2.sun</strong> save in <code>%LOCALAPPDATA%\Sunskim\Saved\SaveGames</code>. The original version keeps its separate save.</p></details>
           <details><summary>How do I play with friends?</summary><p>Use the same edition on a trusted local network. Browser players choose <strong>Play co-op</strong>, then share an invitation and reply privately. Keep the host tab visible. In the Windows Unreal edition, host a shift and share the host’s local IPv4 address with your crew. Each pilot carries a separate tank and the host saves the shared moon.</p></details>
-          <details id="offline-guide"><summary>Can I play offline on a phone?</summary><p>Yes. Install the Android APK or open <a href="./play/">the campaign</a> in your browser. On iPhone or iPad, use Safari’s Share menu, choose <strong>Add to Home Screen</strong> and open the new icon while online. Wait for <strong>Offline ready</strong> on the title screen before disconnecting. If your device clears the cache, open the game online again.</p></details>
+          <details id="offline-guide"><summary>Can I play offline on a phone?</summary><p>Yes. Install the Android APK or open <a href="./play/">the campaign</a> in your browser. On iPhone or iPad, use Safari’s Share menu, choose <strong>Add to Home Screen</strong> and open the new icon while online. Wait for <strong>Offline ready</strong> on the title screen before disconnecting. If your device clears the cache, open the game online again. <a href="#install">See phone setup and save transfer</a>.</p></details>
           <details><summary>What if Windows won’t launch the game?</summary><p>Extract the whole ZIP, then run <strong>Sunskim.exe</strong> with the Engine and Sunskim folders beside it. The Unreal game defaults to DirectX 12. Try <code>Sunskim.exe -d3d11</code> for DirectX 11, and install <a href="https://aka.ms/vs/17/release/vc_redist.x64.exe">Microsoft’s Visual C++ runtime</a> if it’s missing. You can also <a href="./play/">play in a current browser</a>.</p></details>
         </div>
       </div>
@@ -251,6 +283,52 @@
     <div><a href="#download">Downloads</a><a href="./guide/">Field guide</a><a href="#faq">FAQ</a><a href="https://github.com/nearbycoder/sunskim">GitHub</a><a href="https://github.com/nearbycoder/sunskim/blob/main/Verification.md">Testing</a><a href="https://buymeacoffee.com/nearbycoder" target="_blank" rel="noopener noreferrer">Buy me a coffee</a></div>
     <p>Built with Unreal Engine 5.9 and <a href="https://github.com/anomalyco/bloodshot">Bloodshot</a>. Browser and portable editions use <a href="./play/THREE-LICENSE.txt">Three.js</a>. <a href="./assets/OFL.txt">Barlow font license</a>.</p>
   </footer>
+  <dialog id="controller" aria-labelledby="controller-title" aria-describedby="controller-info">
+    <button autofocus class="close circle" aria-label="Close controller check"><svg><use href="#x"/></svg></button>
+    <div class="model-meta">Browser &amp; portable editions</div>
+    <h2 id="controller-title">Controller <em>check.</em></h2>
+    <div role="status" id="pad-status">Press a button to connect a controller.</div>
+    <div class="pad-instruments">
+      <div class="pad-gauge">
+        <strong>Move</strong>
+        <button class="pad-dial" type="button" aria-label="Preview left stick" aria-describedby="controller-info">
+          <span class="pad-zone"></span><span class="pad-raw"></span><span class="pad-result"></span>
+        </button>
+        <span class="pad-level"><b>0%</b> in <b>0%</b> out</span>
+      </div>
+      <div class="pad-center">
+        <div class="pad-triggers">
+          <span><b>LT</b><i></i></span><span><b>RT</b><i></i></span>
+        </div>
+        <div class="pad-faces" aria-hidden="true"><b>A</b><b>B</b><b>X</b><b>Y</b></div>
+        <span id="pad-action">At rest</span>
+      </div>
+      <div class="pad-gauge">
+        <strong>Look</strong>
+        <button class="pad-dial" type="button" aria-label="Preview right stick" aria-describedby="controller-info">
+          <span class="pad-zone"></span><span class="pad-raw"></span><span class="pad-result"></span>
+        </button>
+        <span class="pad-level"><b>0%</b> in <b>0%</b> out</span>
+      </div>
+    </div>
+    <div class="pad-options">
+      <label>Stick dead zone
+        <select id="pad-zone">
+          <option>8%</option><option>12%</option><option selected>16%</option>
+          <option>20%</option><option>24%</option><option>30%</option>
+        </select>
+      </label>
+      <label>Look response
+        <select id="pad-curve"><option value="soft">Soft</option><option value="fine">Fine</option><option value="linear">Linear</option></select>
+      </label>
+      <button type="button" id="pad-drift" disabled>Check drift</button>
+    </div>
+    <div id="pad-advice" role="status">A dead zone ignores small movements near the centre. Rest both sticks before checking drift.</div>
+    <div id="controller-info">Drag a dial or focus it and use the arrow keys to preview a stick. The white ring shows input. The mint dot shows movement in game.</div>
+    <div class="pad-foot"><span>Inputs stay here. Match your choices in the game’s Settings.</span>
+      <a class="text-link" href="./play/">Play SUNSKIM <svg><use href="#play"/></svg></a>
+    </div>
+  </dialog>
   <dialog id="showroom" aria-labelledby="model-name">
     <button autofocus class="close circle" aria-label="Close 3D view"><svg><use href="#x"/></svg></button>
     <div class="model-bar">
