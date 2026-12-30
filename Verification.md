@@ -32,9 +32,11 @@ A manual workshop run stalled at grade 70 with a partial tank. The automated pil
 
 The [replay](QA/Evidence/ReplayedHandoff.json) started from a copy of the stalled grade 70 save. On trip 299 the pilot unloaded all 58,641 dust from the Aurora. It collected another 51,117, sent 20,877 on trip 300 and [retained 30,240](QA/Evidence/ReplayedHandoff.webp). After 72.6 seconds the new slot reopened with the same totals. The original slot was unchanged. A [second replay from the rebuilt package](QA/Evidence/PackagedHandoff.json) used a copy taken 48 seconds earlier. It sold the same load, swept another 60,214 dust and saved all 60,214 aboard.
 
-### Earlier controller trials
+### Development builds
 
 Two development builds ran offline using a virtual Xbox pad as their only input. Each pilot used all 14 loadouts, exported 72 saves, reloaded six times and finished with 2,304 ranks. In the [first trial](QA/Evidence/WallClockControllerPreview.json), the [67th blueprint](QA/Evidence/WallClockControllerPreviewGrades.csv) took 600.493 seconds. In the [camera trial](QA/Evidence/WallClockControllerCamera.json), the [42nd](QA/Evidence/WallClockControllerCameraGrades.csv) took 603.625 seconds. The other 71 intervals in each trial were within five to ten minutes. These 9 h 47 min and 9 h 51 min runs predate the 2.1.1 release and are excluded from the published-build timing comparison.
+
+On the same camera build a [keyboard and mouse pilot](QA/Evidence/WallClockRadarCamera.json) finished in 9 h 38 min 50 s. It reached 70 of the 72 blueprints within ten minutes. [Two stretches in the Mule](QA/Evidence/WallClockRadarCameraGrades.csv) took 737.020 and 727.204 seconds at grades 39 and 42. These intervals predate the scanner changes in 2.1.2.
 
 ## Workshop and progression in 2.1.0
 
@@ -221,23 +223,30 @@ No frame in these two runs exceeded 16.67 ms. Other GPUs, mobile devices and sof
 
 ### First encounters and travel in 2.1.3
 
-The [graphics test](Web/test/frame-graphics.html) tracks WebGL program links after Play becomes available. It visits four worksites, starts a circuit, sweeps, loads a freight save, changes paint and switches equipment. Across [eight fresh profiles](QA/Evidence/BrowserStartup.csv), 2.1.2 linked seven more programs during play at 390 × 844 and four at 1920 × 1080. The 2.1.3 build linked zero on these routes. Both versions used the same RTX 4080 and Direct3D 11. The order alternated within each window size.
+The [graphics test](Web/test/frame-graphics.html) tracks WebGL program links after Play becomes available. It visits four worksites, starts a circuit, sweeps, loads a freight save, changes paint and switches equipment. Across [24 fresh profiles](QA/Evidence/BrowserStartup.csv), 2.1.2 linked seven more programs during play at 390 × 844 and four at 1920 × 1080. The 2.1.3 build linked zero on these routes. The median wait for Play was 1,138 ms on 2.1.2 and 877 ms on 2.1.3. These launches used local copies of the public files, so the times exclude internet download delays. Both versions used the same RTX 4080 and Direct3D 11. The order alternated within each window size.
 
-The [map test](QA/Evidence/BrowserMap.csv) timed 1,344 changes of focus within the six sectors. Median time per change ranged from 14.4 to 19.5 ms in 2.1.2 and was 0.5 ms in each 2.1.3 run. Switching sectors still draws fresh terrain. All 156 terrain and worksite images matched in each pair. Repeated circuit overlays differed by at most one colour level along antialiased edges. These timings cover the focus handler only.
+The [map test](QA/Evidence/BrowserMap.csv) timed 4,032 changes of focus across six sectors, both on a fresh moon and after importing a grade 60 campaign. Median time per change ranged from 15.90 to 16.75 ms in 2.1.2 and 0.40 to 0.50 ms in 2.1.3. Switching sectors still draws fresh terrain. All 156 terrain and worksite images matched in each of 12 pairs. Repeated circuit overlays differed by at most one colour level along antialiased edges. These timings cover the focus handler only.
 
-### Sweep response in the public 2.1.2 game
+### Sweep response in 2.1.2 and 2.1.3
 
-In [four runs](QA/Evidence/SweepResponse.csv), a moving pilot started or stopped continuous sweeping **384 times**, including 64 starts immediately after resuming from pause. All took effect. The [test](Web/test/frame-input.html) used W and right click or a virtual left stick and LT at 1920 × 1080. It also pressed the brush while dragging the touch pad at 390 × 844 and 844 × 390. The tank gained dust after each start and stopped changing after each stop. In a separate focus check per run, the game paused on blur and cleared the active sweep before resuming.
+In [four runs per release](QA/Evidence/SweepResponse.csv), a moving pilot started or stopped continuous sweeping **384 times per version**, including 64 starts immediately after resuming from pause. All took effect. The [test](Web/test/frame-input.html) used W and right click or a virtual left stick and LT at 1920 × 1080. It also pressed the brush while dragging the touch pad at 390 × 844 and 844 × 390. The tank gained dust after each start and stopped changing after each stop. In a separate focus check per run, the game paused on blur and cleared the active sweep before resuming.
 
-At the default Display setting all 192 changes appeared on the next animation callback. Median times by input ranged from 10.95 to 12.50 ms. At the optional 30 FPS cap, the medians ranged from 26.20 to 27.40 ms. Starts immediately after a resume could take three callbacks at this cap. The longest measured response was 51.8 ms. These readings go from synthetic input to observing the updated Auto label on a desktop RTX 4080 in Chrome Headless Shell. They exclude physical controls and screen refresh.
+| Release | Display median by input | Longest at Display | 30 FPS median by input | Longest at 30 FPS |
+| --- | ---: | ---: | ---: | ---: |
+| 2.1.3 | 10.25–11.30 ms | 21.1 ms | 26.00–27.00 ms | 51.7 ms |
+| 2.1.2 | 10.95–12.50 ms | 28.3 ms | 26.20–27.40 ms | 51.8 ms |
+
+At the default Display setting the Auto indicator changed on the next animation callback in all 192 cases per release. On the first keyboard start in 2.1.3 the indicator changed in one callback and the first two dust appeared in the tank on the second. The 30 FPS cap could take three callbacks after a resume. The table measures the time from synthetic input to the Auto indicator on an RTX 4080 in Chrome Headless Shell. It excludes physical controls and screen refresh.
 
 ### Browser equipment route
 
-[Runs](QA/Evidence/BrowserFrames.csv) · [Each tool and vehicle](QA/Evidence/BrowserEquipment.csv) · [Reproduction steps](Web/README.md#field-guide)
+[Runs](QA/Evidence/BrowserFrames.csv) · [Each tool and vehicle](QA/Evidence/BrowserEquipment.csv) · [Reproduction steps](Web/README.md#controller-check-cameras-and-frame-timing)
 
 A disposable Chrome Headless Shell profile loaded a grade 60 save with 39 conveyors and 16 field relays. It then moved and swept for six seconds with each of the 14 tools and vehicles. Each [test](Web/test/frame-pacing.html) loaded the minified game and measured animation callbacks after the import. All runs used ANGLE Direct3D 11 on the RTX 4080. The first 15 runs used a 1920 × 1080 viewport. The renderer automatically adjusts the drawing buffer. The tables include buffer dimensions at the end of each pass and overall GPU use where sampled. They cannot establish display or input latency.
 
-The public **2.1.2** game ran alongside the endurance tests in runs 35–38. Keyboard and virtual Xbox at 1920 × 1080, and touch at 844 × 390, all averaged 60 callbacks per second. Portrait touch at 390 × 844 averaged 59.98. All four recorded a 16.8 ms 99th percentile. One portrait gap lasted 50.1 ms when a survey tower came into view during the Split broom pass. A separate WebGL trace reproduced that gap and identified a new tower program. The [30 FPS checks](QA/Evidence/BrowserFrameLimits.csv) at three widths kept the full buffer. The meter showed 30 FPS and the tank display updated 30 times per second.
+The **2.1.3** release ran alongside the endurance tests in runs 39–42. Keyboard and virtual Xbox at 1920 × 1080 and synthetic touch at 390 × 844 and 844 × 390 each averaged 60 callbacks per second. All four had a 16.8 ms longest interval. The [30 FPS checks](QA/Evidence/BrowserFrameLimits.csv) kept the full buffer at 390, 800 and 1280 pixels. The meter showed 30 FPS and the tank display updated 30 times per second.
+
+The public **2.1.2** game ran alongside the endurance tests in runs 35–38. Keyboard and virtual Xbox at 1920 × 1080, and touch at 844 × 390, all averaged 60 callbacks per second. Portrait touch at 390 × 844 averaged 59.98. All four recorded a 16.8 ms 99th percentile. One portrait gap lasted 50.1 ms when a survey tower came into view during the Split broom pass. A separate WebGL trace reproduced that gap and identified a new tower program.
 
 Four **2.1.1** runs (31–34) shared a desktop with the endurance tests. Over 84.23 seconds each, the 1080p keyboard and virtual gamepad runs both averaged 60 callbacks per second with a 1789 × 1006 buffer. The 844 × 390 touch run averaged 60 and the 390 × 844 touch run averaged 59.99. All four had a 16.8 ms 99th percentile. One portrait interval lasted 33.3 ms. Both touch runs used the full viewport and logged three simultaneous contacts.
 
@@ -273,6 +282,10 @@ Version 2.0.2 prepares the instanced conveyor shader during startup. Three local
 ## Shipping packages
 
 The browser and five portable downloads use version 2.1.3. The Windows Unreal ZIP remains at 2.1.0. The gameplay video shows version 2.0.0. The [inventory](Platforms/Pages/downloads.json) records exact sizes and SHA-256 hashes. The [public audit](Platforms/Pages/verify_public.py) downloads the site and packages without sign-in.
+
+For [2.1.3](https://github.com/nearbycoder/sunskim/tree/v2.1.3), all six downloads, the gameplay video and the checksum file totalled **534,984,525 bytes**. The anonymous audit verified their SHA-256 hashes, the separate Xcode project and its checksum, 127 site files, 86 offline resources and all 32 older download links. All 970 files in the [public source ZIP](https://github.com/nearbycoder/sunskim/archive/refs/tags/v2.1.3.zip) matched the tagged commit. Rebuilding that ZIP with Bun 1.4.4 reproduced the website and 82 portable game files. All 69 web tests passed in that clean folder.
+
+After reassembling the eight parts of the Windows Unreal ZIP, all 27 files matched the staged build. Three launches from an extracted path containing spaces used DirectX 12 at 1920 × 1080 and 900 × 1600, and DirectX 11 at 1600 × 900. Each swept and sold 208 dust, showed the travel map and exited without creating a player save. UnrealPak extracted 105 media files that matched the source.
 
 Independent builds of each of the five 2.1.3 portable apps produced identical bytes. Both Apple packages contained the same 82 campaign files. The separate [Xcode project](Platforms/Apple/README.md#run-the-included-project) passed checks for 65 project objects, the two shared schemes, four build configurations, icons and resources. Its ZIP is 17,491,134 bytes. No Apple SDK or signing team was available for an on-device test.
 
