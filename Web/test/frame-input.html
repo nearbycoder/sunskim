@@ -1,0 +1,166 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>SUNSKIM sweep response</title>
+<style>html,body,iframe{width:100%;height:100%;margin:0;border:0;display:block;overflow:hidden}</style>
+<iframe id="player" allow="gamepad" src="/sunskim/play/"></iframe>
+<script>
+'use strict';
+// Observe only the game UI in a separate frame. The first changed HUD is a
+// main-thread measurement. A physical switch and the display are outside it.
+const player=document.getElementById('player');
+const win=()=>player.contentWindow,doc=()=>player.contentDocument;
+const q=selector=>doc().querySelector(selector);
+const tick=()=>new Promise(done=>win().requestAnimationFrame(done));
+const sleep=ms=>new Promise(done=>setTimeout(done,ms));
+const check=(ok,reason)=>{if(!ok) throw Error(reason);};
+const onScreen=screen=>doc().body.dataset.screen===screen;
+const load=()=>parseInt(q('#load').textContent.replaceAll(',',''));
+const auto=()=>!q('#toggle').hidden;
+const act=name=>{
+  const button=Array.from(doc().querySelectorAll('[data-act="'+name+'"]'))
+    .find(el=>!el.disabled&&el.getClientRects().length);
+  check(button,'Missing '+name);
+  button.click();
+};
+function key(code,down) {
+  const target=doc().activeElement||doc().body;
+  target.dispatchEvent(new (win().KeyboardEvent)(down?'keydown':'keyup',{bubbles:true,cancelable:true,code}));
+}
+function pause() {key('KeyP',true);key('KeyP',false);check(onScreen('pause'),'Pause');}
+async function frames(n) {for(let i=0;i<n;i++) await tick();}
+async function waitFor(test,reason) {
+  const stop=performance.now()+60000;
+  while(!test()) {
+    check(performance.now()<stop,reason);
+    await sleep(40);
+  }
+}
+async function exercise() {
+  const controls=new URLSearchParams(location.search).get('controls');
+  const mode=controls.slice('response-'.length);
+  await waitFor(()=>q('.start')&&!q('.start').disabled&&win().navigator.serviceWorker.controller,'Game startup');
+  check(!win().__testedShift&&onScreen('title'),'Expected an ordinary new shift');
+  const canvas=q('#world'),gl=canvas.getContext('webgl2');
+  const info=gl.getExtension('WEBGL_debug_renderer_info');
+  const renderer=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'WebGL 2';
+  const pad={index:0,connected:true,mapping:'standard',axes:[0,0,0,0],
+    buttons:Array.from({length:16},()=>({pressed:false,value:0}))};
+  const trigger=(i,on)=>Object.assign(pad.buttons[i],{pressed:on,value:on ? .91 : 0});
+  let hand,polls=0;
+  if(mode==='pad') Object.defineProperty(win().navigator,'getGamepads',{value(){
+    polls++;return [pad];
+  }});
+  if(mode==='touch') {
+    const helper=doc().createElement('script');
+    helper.src='/timing-hands.js';
+    helper.type='module';
+    doc().head.append(helper);
+    await waitFor(()=>win().timingHands,'Contact helper');
+    hand=win().timingHands(false,1);
+  }
+  function mouse(button,down) {
+    const x=win().innerWidth/2,y=win().innerHeight/2;
+    check(doc().elementFromPoint(x,y)===canvas,'Obstructed mouse target');
+    if(down) canvas.dispatchEvent(new (win().PointerEvent)('pointerdown',{
+      bubbles:true,pointerType:'mouse',clientX:x,clientY:y,button,buttons:button||1}));
+    canvas.dispatchEvent(new (win().MouseEvent)(down?'mousedown':'mouseup',{
+      bubbles:true,cancelable:true,view:win(),clientX:x,clientY:y,button,buttons:down?(button||1):0}));
+  }
+  function walk(on) {
+    if(hand) {if(on) hand.steer(1,0,false);else hand.release();}
+    else if(mode==='pad') pad.axes[1]=on?-.97:0;
+    else key('KeyW',on);
+  }
+  function toggle() {
+    if(hand) hand.press('toggle');
+    else if(mode==='pad') trigger(6,true);
+    else {mouse(2,true);mouse(2,false);}
+  }
+  // Start the test after the game has rendered. Menu setup and world
+  // preparation are excluded. All three modes use the same starting strip.
+  act('begin');
+  await frames(18);
+  check(onScreen('game')&&load()===0&&q('#load').getClientRects().length,'Fresh tank');
+  const phases=[];
+  for(const cap of [0,30]) {
+    if(cap) {
+      pause();act('settings');act('pref:frameCap');
+      check(q('[data-act="pref:frameCap"] b').textContent==='30','Frame cap');
+      key('Escape',true);key('Escape',false);
+      act('resume');
+    }
+    if(hand) {
+      // Adopt touch prompts before measuring the first brush hit.
+      await hand.tap('pause');
+      await hand.tap('resume');
+    }
+    walk(true);
+    await frames(24);
+    const samples=[];
+    for(let i=0;i<24;i++) {
+      const resumed=i%3===0;
+      if(resumed) {
+        walk(false);
+        if(hand) await hand.tap('pause');else pause();
+        await frames(3);
+        act('resume');
+        walk(true);
+      } else {
+        // Cover different offsets within the display cycle.
+        await tick();await sleep([2,6,10,14][i%4]);
+      }
+      for(const on of [true,false]) {
+        check(auto()!==on,'Unexpected starting state at '+i);
+        const start=load(),sent=performance.now(),before=polls;
+        toggle();
+        let callbacks=0,first=0,changed=0,cargo=0;
+        do {
+          await tick();
+          callbacks++;
+          const us=Math.round(1000*(performance.now()-sent));
+          if(!first&&auto()===on) {first=callbacks;changed=us;}
+          if(!cargo&&load()>start) cargo=callbacks;
+          check(callbacks<24&&us<1000000,'No '+(on?'start':'stop')+' response at '+i+' ('+load()+')');
+        } while(!first||(on&&!cargo));
+        if(mode==='pad') {
+          check(polls>before,'No controller poll');
+          trigger(6,false);
+        }
+        check(doc().body.dataset.device===mode,'Wrong input prompts');
+        check(!!q('#toggle').getClientRects().length===on,'Auto label visibility');
+        if(hand) check(q('[data-press="toggle"]').classList.contains('on')===on,'Touch button state');
+        const atResponse=load();
+        await frames(3);
+        check(auto()===on,'Duplicate toggle');
+        check(on?load()>start:load()===atResponse,'Sweep after stopping');
+        samples.push({on,resume:on&&resumed,callbacks:first,micros:changed,
+          cargoCallbacks:on?cargo:0,load:atResponse});
+        if(on) {await tick();await sleep([13,9,5,1][i%4]);}
+      }
+    }
+    walk(false);
+    check(!gl.isContextLost()&&!q('#cargo').classList.contains('full'),'Incomplete run');
+    phases.push({cap,samples});
+    console.log('SUNTEST '+(cap||'display')+' sweep transitions '+samples.length+
+      ' longest '+Math.max(...samples.map(s=>s.callbacks))+' callbacks, tank '+load());
+  }
+  // Loss of focus must cancel a latched sweep even with a full stick.
+  walk(true);toggle();await frames(4);trigger(6,false);
+  check(auto(),'Did not latch sweep for focus test');
+  win().dispatchEvent(new (win().Event)('blur'));
+  check(onScreen('pause'),'Focus loss left gameplay running');
+  walk(false);await frames(3);
+  win().dispatchEvent(new (win().Event)('focus'));
+  act('resume');
+  const finalCargo=load();
+  walk(true);await frames(18);walk(false);
+  check(!auto()&&load()===finalCargo,'Sweep leaked across focus loss');
+  const result=await fetch('/samples',{method:'POST',body:JSON.stringify({
+    renderer,controls,width:canvas.clientWidth,height:canvas.clientHeight,phases,
+    finalCargo,focusCleared:true,polls,contacts:hand?.stats
+  })});
+  check(result.ok,'Results rejected');
+  console.log('SUNTEST PASS sweep input response');
+}
+exercise().catch(e=>console.log('SUNTEST FAIL '+e.message));
+</script>

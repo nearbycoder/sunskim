@@ -199,6 +199,12 @@ The 2.0.0 Unreal 5.9 Development build rendered offscreen under DirectX 12 on Wi
 
 No frame in these two runs exceeded 16.67 ms. Other GPUs, mobile devices and software WebGL renderers will give different results.
 
+### Sweep response in the public 2.1.2 game
+
+In [four runs](QA/Evidence/SweepResponse.csv), a moving pilot started or stopped continuous sweeping **384 times**, including 64 starts immediately after resuming from pause. All took effect. The [test](Web/test/frame-input.html) used W and right click or a virtual left stick and LT at 1920 × 1080. It also pressed the brush while dragging the touch pad at 390 × 844 and 844 × 390. The tank gained dust after each start and stopped changing after each stop. In a separate focus check per run, the game paused on blur and cleared the active sweep before resuming.
+
+At the default Display setting all 192 changes appeared on the next animation callback. Median times by input ranged from 10.95 to 12.50 ms. At the optional 30 FPS cap, the medians ranged from 26.20 to 27.40 ms. Starts immediately after a resume could take three callbacks at this cap. The longest measured response was 51.8 ms. These readings go from synthetic input to observing the updated Auto label on a desktop RTX 4080 in Chrome Headless Shell. They exclude physical controls and screen refresh.
+
 ### Browser equipment route
 
 [Runs](QA/Evidence/BrowserFrames.csv) · [Each tool and vehicle](QA/Evidence/BrowserEquipment.csv) · [Reproduction steps](Web/README.md#field-guide)

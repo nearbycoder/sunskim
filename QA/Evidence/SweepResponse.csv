@@ -1,0 +1,9 @@
+run,version,controls,width,height,cap,transitions,resumes,firstCallback,secondCallback,maxCallbacks,maxCargoCallbacks,maxResumeCallbacks,p50ms,p95ms,maxMs,endCargo,focusCleared
+1,2.1.2,keys,1920,1080,display,48,8,48,0,1,1,1,11.15,17.6,28.3,249,True
+1,2.1.2,keys,1920,1080,30,48,8,3,37,3,3,3,26.35,49.4,50.1,567,True
+2,2.1.2,pad,1920,1080,display,48,8,48,0,1,1,1,10.95,16.9,27.4,245,True
+2,2.1.2,pad,1920,1080,30,48,8,2,38,3,3,3,27.4,49.7,51.8,561,True
+3,2.1.2,touch,390,844,display,48,8,48,0,1,1,1,11.5,17.1,25.0,247,True
+3,2.1.2,touch,390,844,30,48,8,2,38,3,3,3,26.2,49.4,49.8,571,True
+4,2.1.2,touch,844,390,display,48,8,48,0,1,1,1,12.5,17.4,25.1,249,True
+4,2.1.2,touch,844,390,30,48,8,1,39,3,3,3,27.3,50.1,51.5,577,True

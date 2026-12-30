@@ -221,6 +221,18 @@ python Web/test/frame-pacing.py /path/to/chrome-headless-shell --controls caps -
 
 Use `--controls caps` to exercise all five frame limit options. The fixture compares the frame meter and drawing buffer to changes in the rendered game. The default is `--controls keys`. The pad test uses ordinary clicks and keys for setup and equipment selection, then steers, jumps and sweeps with a virtual pad during each pass. The touch test attaches the [contact helper](test/touch-pointer.js) only to the temporary game frame. It checks three simultaneous contacts while moving, aiming and jumping. Neither test requires a connected device.
 
+[Sweep response](test/frame-input.html) starts a new shift and alternates continuous sweep on and off while moving. Each run tests 24 pairs at the default Display setting, then another 24 at 30 FPS. Eight starts per setting follow a resume immediately. The test checks the Auto label, cargo count, input prompts and a separate simulated loss of focus. It uses a right click while holding W, a virtual LT with the left stick forward, or a second finger on the brush. Menus are set up separately. This measures the delay until the browser callback sees the HUD change. It excludes display scanout and physical input.
+
+~~~sh
+python Web/test/frame-pacing.py /path/to/chrome-headless-shell --controls response-keys --viewport 1920x1080 --output BuildLogs/KeyResponse.json
+python Web/test/frame-pacing.py /path/to/chrome-headless-shell --controls response-pad --viewport 1920x1080 --output BuildLogs/PadResponse.json
+python Web/test/frame-pacing.py /path/to/chrome-headless-shell --controls response-touch --viewport 390x844 --output BuildLogs/TallResponse.json
+python Web/test/frame-pacing.py /path/to/chrome-headless-shell --controls response-touch --viewport 844x390 --output BuildLogs/WideResponse.json
+python QA/Evidence/collect.py --supplement-only --responses BuildLogs/KeyResponse.json BuildLogs/PadResponse.json BuildLogs/TallResponse.json BuildLogs/WideResponse.json
+~~~
+
+Use `--docs` to supply a copy of the downloaded site for each run. The collector checks the bundle, fixture and touch helper hashes and the recorded GPU before writing [SweepResponse.csv](../QA/Evidence/SweepResponse.csv).
+
 ### Assets and downloads
 
 Normal builds use the checked-in pack. To regenerate the original assets install the [art requirements](../Art/requirements.txt), Brotli and FFmpeg. Rebuild the three extra sound cues first. The optional `--campaign`, `--portrait` and `--controls` arguments to `assets.py` accept directories of Unreal screenshots.

@@ -1,7 +1,7 @@
-"""Measure animation callbacks during a moving 14-item production route.
+"""Measure frame cadence and sweep responses on a copy of the public game.
 
 Run bun Web/test/late-game.mjs first unless measuring frame limits with
---controls caps, which starts a fresh campaign. Use an isolated Headless Shell
+--controls caps or sweep response, which start fresh campaigns. Use an isolated Headless Shell
 and report the returned renderer and the drawing buffer, not just the window.
 """
 from argparse import ArgumentParser
@@ -32,16 +32,19 @@ def exercise(shell, docs, size, seconds, controls='keys'):
         temp = Path(scratch)
         site = temp/'public'
         shutil.copytree(docs, site/'sunskim')
-        fixture = 'frame-cap.html' if controls=='caps' else 'frame-pacing.html'
+        response = controls.startswith('response-')
+        fixture = 'frame-input.html' if response else 'frame-cap.html' if controls=='caps' else 'frame-pacing.html'
         shutil.copyfile(HERE/fixture, site/'frame-pacing.html')
-        if controls=='touch':
+        if controls in ('touch','response-touch'):
             # Run the contact helper in the test iframe's realm. Its document
             # and viewport must match the game. Nothing gets added to docs.
             library = (HERE/'touch-pointer.js').read_bytes()
             (site/'timing-hands.js').write_bytes(library+b'\nwindow.timingHands=hands;\n')
         sources = {'gameSha256': sha256((site/'sunskim/play/game.js').read_bytes()).hexdigest(),
                    'fixtureSha256': sha256((site/'frame-pacing.html').read_bytes()).hexdigest()}
-        if controls!='caps':
+        if controls=='response-touch':
+            sources['handsSha256'] = sha256(library).hexdigest()
+        if controls!='caps' and not response:
             shutil.copyfile(LOGS/'FleetTest.sunskim', site/'test-save')
             sources['saveSha256'] = sha256((site/'test-save').read_bytes()).hexdigest()
 
@@ -147,7 +150,48 @@ def metrics(intervals):
                 over25ms=sum(t>25000 for t in times), over50ms=sum(t>50000 for t in times))
 
 
+def response_metrics(report):
+    """Validate all 48 start/stop pairs and summarize each cap independently."""
+    mode = report['controls'].removeprefix('response-')
+    if mode not in ('keys','touch','pad') or [p['cap'] for p in report['phases']] != [0,30]:
+        raise ValueError('Incomplete sweep test')
+    if report['focusCleared'] is not True or (report['polls']>0)!=(mode=='pad'):
+        raise ValueError('Focus or controller state')
+    if mode=='touch':
+        contacts = report['contacts']
+        if contacts['concurrent']!=2 or contacts['presses']!=97:
+            raise ValueError('Incomplete two-finger route')
+    last = 0
+    for phase in report['phases']:
+        samples = phase['samples']
+        if len(samples)!=48:
+            raise ValueError('Expected 24 paired inputs per cap')
+        for i,sample in enumerate(samples):
+            on = i%2==0
+            cargo = sample['cargoCallbacks']
+            active = 0<cargo<24 and sample['load']>last
+            stopped = cargo==0 and sample['load']>=last
+            if (sample['on'] is not on or sample['resume'] is not (i%6==0) or
+                not all(type(sample[k]) is int for k in ('callbacks','micros','cargoCallbacks','load')) or
+                not 0<sample['micros']<1000000 or not 0<sample['callbacks']<24 or
+                not (active if on else stopped)):
+                raise ValueError(f'Invalid response at cap {phase["cap"]}, event {i}')
+            last = sample['load']
+        elapsed = sorted(s['micros'] for s in samples)
+        phase['metrics'] = dict(transitions=len(samples),resumes=sum(s['resume'] for s in samples),
+            firstCallback=sum(s['callbacks']==1 for s in samples),
+            secondCallback=sum(s['callbacks']==2 for s in samples),
+            maxCallbacks=max(s['callbacks'] for s in samples),
+            maxCargoCallbacks=max(s['cargoCallbacks'] for s in samples),
+            maxResumeCallbacks=max(s['callbacks'] for s in samples if s['resume']),
+            p50ms=median(elapsed)/1000,p95ms=elapsed[int(.95*len(elapsed))]/1000,maxMs=elapsed[-1]/1000)
+    if not last<report['finalCargo']<6200:
+        raise ValueError('Unexpected end of focus test')
+
+
 def summarize(report):
+    if report['controls'].startswith('response-'):
+        return response_metrics(report)
     if report['controls']=='caps':
         if [p['limit'] for p in report['phases']] != [30,60,90,120,0]:
             raise ValueError('Incomplete frame limit route')
@@ -176,8 +220,8 @@ if __name__ == '__main__':
     parser.add_argument('--docs', type=Path, default=ROOT/'docs')
     parser.add_argument('--viewport', default='1920x1080')
     parser.add_argument('--seconds', default=6, type=int, help='Measured time per tool or vehicle')
-    parser.add_argument('--controls', choices=['keys','pad','touch','caps'], default='keys',
-                        help='Input for 14 movement passes, or caps for five fixed-duration frame limits')
+    parser.add_argument('--controls', choices=['keys','pad','touch','caps','response-keys','response-pad','response-touch'], default='keys',
+                        help='Input for 14 loadouts, caps for frame limits, or response-* for sweep input')
     parser.add_argument('--output', type=Path, default=LOGS/'FramePacing.json')
     parser.add_argument('--sample-gpu', action='store_true', help='Sample overall load on NVIDIA device 0')
     args = parser.parse_args()
@@ -197,5 +241,8 @@ if __name__ == '__main__':
               round(sum(s['percent'] for s in samples)/len(samples), 1))
     summarize(report)
     print(report['renderer'], report['width'], report['height'], report.get('summary',''))
+    if args.controls.startswith('response-'):
+        for phase in report['phases']:
+            print(phase['cap'] or 'display', phase['metrics'])
     with dest.open('x', encoding='utf-8') as file:
         json.dump(report, file)

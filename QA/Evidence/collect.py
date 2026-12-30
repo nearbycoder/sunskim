@@ -1459,6 +1459,36 @@ def camera_coverage(label):
     print('PASS',sum(cases.values()),'WebGL views and',sum(r['pixels'] for r in rows),'subject pixels')
 
 
+def sweep_response(paths):
+    """Report HUD changes from frame-input.html without including raw profiles."""
+    from runpy import run_path
+    tests = ROOT/'Web/test'
+    measure = run_path(str(tests/'frame-pacing.py'))['response_metrics']
+    fixture = sha256((tests/'frame-input.html').read_bytes()).hexdigest()
+    contacts = sha256((tests/'touch-pointer.js').read_bytes()).hexdigest()
+    check(len(set(p.resolve() for p in paths))==len(paths),'Duplicate response log')
+    rows = []
+    for run,path in enumerate(paths,1):
+        data = json.loads(read(path))
+        version = next((v for v,h in CAMPAIGN_BUNDLES.items() if h==data['gameSha256']),None)
+        check(version and data['fixtureSha256']==fixture,'Wrong game or input test')
+        check('RTX 4080' in data['renderer'] and 'Direct3D11' in data['renderer'],'Update GPU description')
+        mode = data['controls'].removeprefix('response-')
+        if mode=='touch':
+            check(data['handsSha256']==contacts,'Changed contact helper')
+        check(all(type(data[k]) is int and 320<=data[k]<=4096 for k in ('width','height')),'Unexpected viewport')
+        saved = [p['metrics'] for p in data['phases']]
+        measure(data)
+        for phase,original in zip(data['phases'],saved):
+            check(original==phase['metrics'],'Response calculation changed')
+            rows.append(dict(run=run,version=version,controls=mode,width=data['width'],height=data['height'],
+                             cap=phase['cap'] or 'display',**original,
+                             endCargo=phase['samples'][-1]['load'],focusCleared=data['focusCleared']))
+    table('SweepResponse.csv',rows)
+    print('PASS',len(paths),'sweep tests,',sum(r['transitions'] for r in rows),'transitions,',
+          sum(r['resumes'] for r in rows),'immediately after resume')
+
+
 def frame_limits(paths):
     """Compare animation callbacks, visible tank changes and the in-game meter."""
     from runpy import run_path
@@ -1663,6 +1693,7 @@ def main():
     parser.add_argument('--touch-cases',nargs=16,type=Path,help='Four short touch reports for each pad and orientation')
     parser.add_argument('--frames',nargs='+',type=Path,help='Browser performance data in run order')
     parser.add_argument('--camera',help='WebGL cutaway test log prefix')
+    parser.add_argument('--responses',nargs='+',type=Path,help='Sweep HUD response and focus recovery reports')
     parser.add_argument('--frame-limits',nargs='+',type=Path,help='Rendered comparison of five frame caps')
     parser.add_argument('--offline-version',choices=sorted(CAMPAIGN_BUNDLES),default='2.1.0')
     parser.add_argument('--offline-suite',help='Prefix for nine update, controller and late-game logs')
@@ -1737,6 +1768,8 @@ def main():
         browser_offline(args.offline_suite,args.offline_version)
     if args.camera:
         camera_coverage(args.camera)
+    if args.responses:
+        sweep_response(args.responses)
     if args.frame_limits:
         frame_limits(args.frame_limits)
     if args.frames:
