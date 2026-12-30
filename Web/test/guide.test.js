@@ -1,11 +1,14 @@
 import {test,expect} from 'bun:test';
 import {deflateSync} from 'node:zlib';
 import {Shift} from '../src/shift.js';
+import {cargoShift} from './guide-cargo.mjs';
 import {encode,MAX_BYTES} from '../src/save.js';
 import {readSave} from '../guide/read-save.js';
 import counts from '../guide/native-sites.json';
-import {blueprints,findBlueprints,garage,kitsAt,plans,tuning,value,budget,goals,route,worksites,totalOf} from '../guide/plan.js';
-import {GRADES,PER_GRADE,RANK_CAP,RANKS,SIDE,TRACKS,capacity,rankCost,threshold} from '../../Campaign/rules.js';
+import {blueprints,findBlueprints,garage,kitsAt,plans,tuning,value,budget,goals,route,worksites,totalOf,
+  balances,nextPass} from '../guide/plan.js';
+import {GRADES,PER_GRADE,RANK_CAP,RANKS,SIDE,TRACKS,capacity,rankCost,threshold,ranksFor,rate,
+  efficiency} from '../../Campaign/rules.js';
 
 test('field guide offers exactly the gear unlocked at each grade',()=>{
   expect(garage.length).toBe(14);
@@ -60,6 +63,63 @@ test('workshop quote matches a real shift after first handoff and preserves fitt
   broken[30]^=1;
   await expect(readSave(new Blob([broken]))).rejects.toThrow();
   await expect(readSave(new Blob([new Uint8Array(MAX_BYTES+1)]))).rejects.toThrow();
+});
+
+test('the pass planner estimates both editions and finds every next rank and freight gate exactly',()=>{
+  for(const total of [new Shift().surface.total,totalOf(counts)]) {
+    for(let g=0;g<GRADES;g++) {
+      const first=threshold(total,g),end=threshold(total,g+1);
+      const levels=tuning(g,2).levels,kit=kitsAt(g).at(-1);
+      const state={total,grade:g,cleaned:first,load:0};
+      for(let i=0;i<PER_GRADE;i++) {
+        const p=nextPass(state,levels,kit);
+        expect(p.rank).toBe(g*PER_GRADE+i+1);
+        const target=state.cleaned+p.untilRank;
+        expect(ranksFor(total,target-1)).toBe(p.rank-1);
+        expect(ranksFor(total,target)).toBe(p.rank);
+        state.cleaned=target;
+      }
+      expect(state.cleaned).toBe(end);
+      state.cleaned=first;
+      for(const gear of kitsAt(g)) {
+        const full=capacity(g,levels,gear.vehicle);
+        const p=nextPass(state,levels,gear);
+        const flow=rate(total,g)*efficiency(g,levels,gear.tool,gear.vehicle);
+        expect((p.seconds-1)*flow<p.remaining&&p.seconds*flow>=p.remaining).toBeTrue();
+        expect(p.stops).toBe(Math.ceil(p.remaining/full)-1);
+        expect(nextPass({...state,load:full},levels,gear).stops).toBe(p.stops+1);
+        expect(nextPass({...state,load:full+1},levels,gear)).toMatchObject({unload:true,stops:p.stops+1});
+      }
+    }
+    const levels=tuning(71,1).levels,kit=garage.at(-1);
+    const gate=Math.ceil(97*total/100);
+    const s={total,grade:71,cleaned:gate-1,credits:45,load:19,locker:23,transit:1500};
+    expect(nextPass(s,levels,kit)).toMatchObject({name:'Remote shipping',remaining:1,seconds:1,stops:0});
+    expect(balances(s).map(b=>b.state.credits)).toEqual([45,87]);
+    s.cleaned++;
+    expect(nextPass(s,levels,kit)).toMatchObject({name:'Orbital array',remaining:threshold(total,72)-gate});
+    expect(balances(s).map(b=>[b.state.credits,b.state.load,b.state.locker])).toEqual([[45,19,23],[87,0,0],[60,0,23]]);
+    expect(balances({...s,load:0})).toHaveLength(2);
+    expect(balances({...s,load:1})[2].state.credits).toBe(46);
+    expect(nextPass({...s,grade:72,cleaned:total},levels,kit)).toBeNull();
+  }
+});
+
+test('a real crew export quotes locker and tank once, even after a pilot leaves',async()=>{
+  const s=cargoShift();
+  expect(s.locker>0&&s.load>0).toBeTrue();
+  const file=encode(s);
+  const saved=await readSave(new Blob([file]));
+  expect(saved.locker).toBe(s.locker);
+  const [now,later]=balances(saved);
+  expect(tuning(0,0,now.state).canFit).toBe(0);
+  expect(s.recall()).toBeTrue();
+  while(s.flight) s.advance({},.1);
+  expect(s.ship()).toBe(later.state.credits);
+  const plan=tuning(0,0,later.state);
+  expect(s.buy(-1)).toBe(plan.canFit);
+  expect(s.credits).toBe(later.state.credits-plan.cost);
+  expect(saved).toEqual(await readSave(new Blob([file])));
 });
 test('route, credits, final sweep, and remote threshold track the campaign',()=>{
   const total=totalOf(counts),s={total,grade:71,cleaned:Math.ceil(total*.97)-1,

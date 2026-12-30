@@ -28,7 +28,7 @@ function fit(label) {
   check(a.right<=b.left,'Header overlap '+label);
   const image=q('#cutouts img:not([hidden])').getBoundingClientRect(),stage=q('.stage').getBoundingClientRect();
   check(image.width>0&&image.left>=stage.left&&image.right<=stage.right&&image.top>=stage.top&&image.bottom<=stage.bottom,'Cutout bounds '+label);
-  for(const item of all('h2,button,select,summary,dd,dt,li,.facts,#tracks,.kit-pane,.next-grade')) {
+  for(const item of all('h2,h3,button,select,summary,dd,dt,li,.facts,#tracks,.kit-pane,.next-grade,#rank-goal,#pace-note')) {
     if(!item.getClientRects().length||item.closest('dialog:not([open])')) continue;
     if(item.scrollWidth>item.clientWidth+2&&item.clientWidth) {
       throw Error('Clipping '+label+' '+item.tagName+' '+(item.id||item.className||item.textContent.slice(0,25))
@@ -67,6 +67,9 @@ async function run(){
       set('grade',i);
       check(el('grade').valueAsNumber===i&&+el('number').textContent===i,'Switch grade');
       check(el('copy').textContent&&el('tip').textContent,'Missing blueprint advice '+i);
+      check(el('pass').hidden===(i===72),'Unexpected sweep estimate');
+      if(i<72) check(all('#pace dd').length===2&&el('rank-goal').textContent.includes('rank')
+        &&!el('pass').textContent.match(/NaN|undefined|Infinity/),'Missing next pass '+i);
       check(all('#cutouts img:not([hidden])').length===1,'Equipment cutout');
       names.add(el('name').textContent);
       fit(width+' grade '+i);
@@ -118,14 +121,46 @@ async function run(){
   check(el('feedback').textContent.includes('could not')&&el('figures').textContent===previous,'Reject corrupt portable');
   await load(native,'sun');
   check(el('edition').textContent.includes('Windows Unreal')&&el('figures').textContent!==previous,'Unreal preview '+el('feedback').textContent);
+  check(el('tracks').textContent.includes('half the span'),'Unreal brush dimensions');
   checkViews();
   const msg=el('current').textContent;
   const invalid=new Uint8Array(await native.arrayBuffer());
   invalid[84]^=2;
   await load(invalid,'sun');
   check(el('feedback').textContent.includes('could not')&&el('current').textContent===msg,'Unreal checksum');
+  const shipment=async path=>{
+    const blob=await (await fetch(path)).blob();
+    await load(blob,'sunskim');
+    const state=JSON.parse(await blob.text()).data;
+    check(el('edition').textContent.includes('Browser')&&el('funding').selectedIndex===0,'Budget at '+path);
+    return state;
+  };
+  const digits=n=>n.toLocaleString('en-US');
+  const cargo=await shipment('/cargo');
+  check(el('shipment').textContent.includes(digits(cargo.locker)+' in the crew locker')&&cargo.locker>0,'Crew locker');
+  check(el('funding').options.length===2&&!el('accounts').hidden,'Early relay choices');
+  const beforeCost=el('estimate').textContent;
+  set('funding',1,'change');
+  check(el('settlement').textContent.includes(digits(cargo.load+cargo.locker))&&
+        el('estimate').textContent!==beforeCost,'Workshop after relay');
+  checkViews();
+  set('funding',0,'change');
+  check(el('estimate').textContent===beforeCost,'Original quote changed');
+  const gate=await shipment('/gate');
+  check(el('destination').textContent===digits(Math.ceil(gate.total*97/100)-gate.cleaned)+' dust to Remote shipping'
+        &&el('funding').options.length===2,'Premature remote choice');
+  checkViews();
+  const finale=await shipment('/array');
+  check(el('destination').textContent===digits(Math.round(finale.total*.99)-finale.cleaned)+' dust to Orbital array'
+        &&el('funding').options.length===3,'Late delivery options');
+  set('funding',2,'change');
+  check(el('settlement').textContent.includes(digits(Math.floor(finale.load*4/5)))&&
+        el('settlement').textContent.includes('Auto-fit'),'Remote payment');
+  checkViews();
+  console.log('SUNTEST forecasts, crew locker, early and final quotes at '+widths.length+' widths');
   el('clear').click();
   check(el('shift').hidden&&el('clear').hidden&&el('name').textContent==='Strata'&&!el('shift').textContent.trim(),'Clearing save');
+  check(el('accounts').hidden&&!el('funding').options.length&&!el('settlement').textContent,'Old budget remained');
   check(!win().localStorage.length&&!(await win().indexedDB.databases()).length,'Local save database was touched');
   console.log('SUNTEST PASS field guide, both save formats, invalid files, layout, search, tuning, clear');
 }

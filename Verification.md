@@ -12,7 +12,9 @@ The Development build passed [164 checks](QA/Evidence/WorkshopControlsQA.txt) on
 
 [Long hauls on desktop](QA/Evidence/WorkshopLongHauls.webp) · [Scouting on a narrow screen](QA/Evidence/WorkshopScouting.webp) · [Tablet workshop](QA/Evidence/WorkshopShop.webp)
 
-The [browser tests](Web/test) passed 45 tests with 12,692 assertions. In the minified browser game, a 6,200-credit delivery paid for three Wide passes ranks at 4,626 credits. The exported save had 1,574 credits left. Across 11 viewport sizes, [44 previews and 798 tap points](Web/test/plan-layout.js) exercised the four plans. In [three connected browsers](Web/test/plans.fixture.js), competing orders charged the shared balance once. Each player saw the same ranks. The host rejected stale and malformed orders.
+The [browser tests](Web/test) passed 47 tests with 32,162 assertions. In the minified browser game, a 6,200-credit delivery paid for three Wide passes ranks at 4,626 credits. The exported save had 1,574 credits left. Across 11 viewport sizes, [44 previews and 798 tap points](Web/test/plan-layout.js) exercised the four plans. In [three connected browsers](Web/test/plans.fixture.js), competing orders charged the shared balance once. Each player saw the same ranks. The host rejected stale and malformed orders.
+
+The [field guide tests](Web/test/guide.test.js) checked the next rank against all 2,304 thresholds on each moon. They also compared a crew's relay sale with a quote from the exported save. The [layout checks](Web/test/field-guide.html) covered every grade at 11 widths and compared the available payment options just below 97% and 99%. The guide estimates solo sweep time on uninterrupted dust with a fixed loadout. The campaign runs below include deliveries and movement.
 
 ## Original 2.0 campaign baseline
 

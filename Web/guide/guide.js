@@ -3,7 +3,7 @@ import {regions,tracks,equipment} from '../../Campaign/catalog.js';
 import {finishes} from '../../Campaign/paint.js';
 import circuits from '../../Campaign/circuits.json';
 import {GRADES,PER_GRADE,RANK_CAP,RANKS,threshold,capacity} from '../../Campaign/rules.js';
-import {art,blueprints,kitsAt,findBlueprints,plans,tuning,value,benefit,goals,route,worksites,
+import {art,blueprints,kitsAt,findBlueprints,plans,tuning,value,benefit,goals,balances,nextPass,route,worksites,
   digits,pad,totalOf} from './plan.js';
 
 const $=id=>document.getElementById(id);
@@ -25,7 +25,7 @@ const jump=g=>{display(g);$('blueprint').scrollIntoView({block:'nearest'});};
 const fmt=(left,initial)=>pct(100*(initial-left)/initial);
 const slotOf=s=>s.vehicle?s.vehicle+7:s.tool;
 let grade=7,save=null,suggested=null;
-let kits=[],kit;
+let kits=[],kit,accounts=[];
 const artKeys=[...new Set([...art,...blueprints.map(b=>b.img)])];
 // Request the same finite set of pictures for every visitor. Switching to a
 // saved grade shows an existing picture without a per-save network request.
@@ -114,6 +114,9 @@ function display(target) {
   kit=save?.grade===grade?kits.find(k=>k.slot===slotOf(save)):kits.at(-1);
   $('kit').replaceChildren(...kits.map(k=>option(k.slot,k.name)));
   $('kit').value=kit.slot;
+  accounts=save?.grade===grade?balances(save):[];
+  $('accounts').hidden=accounts.length<2;
+  $('funding').replaceChildren(...accounts.map(({state,name},i)=>option(i,name+' · '+digits(state.credits))));
   if(save) {
     const home=save.grade===grade;
     $('resume').hidden=home&&grade===GRADES;
@@ -129,6 +132,7 @@ $('resume').onclick=()=>jump(grade===save.grade?Math.min(GRADES,grade+1):save.gr
 
 $('strategy').replaceChildren(...plans.map(([name],i)=>option(i,name)));
 $('strategy').onchange=()=>renderPlan();
+$('funding').onchange=()=>renderPlan();
 $('kit').onchange=()=>{
   kit=kits.find(k=>k.slot===Number($('kit').value));
   renderPlan();
@@ -143,14 +147,42 @@ const rows=tracks.map(([name,copy])=>{
   $('tracks').append(detail);
   return {stat,count,fill,more};
 });
+function renderPass(state,levels) {
+  const total=save?.total??SUNSKIM_SURFACE_TOTAL;
+  const start={grade,total,cleaned:threshold(total,grade),load:0};
+  const pass=nextPass(state||start,levels,kit);
+  $('pass').hidden=!pass;
+  if(!pass) {
+    for(const k of ['destination','pace','rank-goal','pace-note']) set(k,'');
+    return;
+  }
+  const {seconds,stops,rank,untilRank,remaining,name,unload}=pass;
+  const time=seconds<60?seconds+' s':Math.floor(seconds/60)+'m '+pad(seconds%60)+'s';
+  set('destination',digits(remaining)+' dust to '+name);
+  facts('pace',[['Sweep time',time],['Drop-offs',stops]]);
+  set('rank-goal',digits(untilRank)+' dust to earn rank '+digits(rank)+'.');
+  const condition=unload?'Empty your tank before switching. ':'';
+  set('pace-note',condition+'Estimate for a steady sweep over fresh dust. Allow extra time for travel and unloading.');
+}
 function renderPlan() {
   const focus=Number($('strategy').value);
-  const {live,initial,levels,paid,earned,price,canFit,cost}=tuning(grade,focus,save);
+  const selected=Number($('funding').value);
+  const state=accounts[selected]?.state;
+  const {live,initial,levels,paid,earned,price,canFit,cost}=tuning(grade,focus,state);
+  let note='';
+  if(accounts.length>1) {
+    note=selected?'Delivery adds '+digits(state.credits-save.credits)+' credits.':'Compare your credits before and after delivery.';
+    if(selected&&state.locker) note+=' Send the locker cargo separately at a relay.';
+    if(selected&&save.autoFit) note+=' For a custom plan, switch off Auto-fit before delivery.';
+    if(save.transit) note+=' Pending conveyor payments excluded.';
+  }
+  set('settlement',note);
   const count=totalOf(levels);
   const show=count!==RANKS&&(!live||canFit>0);
   $('strategy').disabled=!show||!count;
   previewKit(kit.img);
   facts('spec',benefit(grade,levels,kit));
+  renderPass(state,levels);
   set('tuning-grade',`Grade ${pad(grade)}  ·  ${live?'Your save':'Preview'}`);
   set('plan-total',`${digits(count)} / ${digits(RANKS)} ranks`);
   const fleet=equipment[grade];
@@ -163,8 +195,8 @@ function renderPlan() {
     if(canFit) label=`You can fit ${digits(canFit)} of ${digits(earned-paid)} available ranks for ${digits(cost)} credits. The numbers below include those suggested purchases.`;
     else if(paid===RANKS) label='Every track is fully tuned. Switch equipment to compare the finished fleet.';
     else if(earned===paid) label=`All earned ranks fitted. Keep sweeping to unlock the next one. It costs ${digits(price)} credits.`;
-    else label=`${digits(earned-paid)} ranks available. Deliver ${digits(price-save.credits)} more dust at full value to buy the next one.`;
-    if(save.load>capacity(grade,levels,kit.vehicle)) label+=' Deliver cargo before switching to this tank.';
+    else label=`${digits(earned-paid)} ranks available. Deliver ${digits(price-state.credits)} more dust at full value to buy the next one.`;
+    if(grade===GRADES&&state.load>capacity(grade,levels,kit.vehicle)) label+=' Deliver cargo before switching to this tank.';
   }
   set('estimate',label);
   for(const [i,row] of rows.entries()) {
@@ -176,6 +208,7 @@ function renderPlan() {
     next[i]++;
     const current=delta?`Saved value ${value(i,grade,initial,kit)}. `:'';
     let note=fitted===RANK_CAP?'Maximum rank.':`Next rank → ${value(i,grade,next,kit)}`;
+    if(i===0&&save?.edition==='Windows Unreal') note+=' · The Unreal workshop shows the radius, half the span.';
     if(i===11&&!fleet.drones) note+=' · First drone at grade 11.';
     if(i===4||i===5) {
       if(grade<2) note+=' · Jet boots at grade 2.';
@@ -266,7 +299,8 @@ function preview(s) {
       ['Belts',s.lines],['Relays',s.relays]]);
     set('goal',next===null?'Vesper restored':`${digits(remaining)} dust to ${blueprints[next].name}`);
     const send=direct?'Remote delivery unlocked at 80% value.':`${digits(needed)} dust until remote delivery at 97%.`;
-    set('shipment',`${digits(s.load)} carried · ${digits(s.transit)} in transit. ${send}`);
+    const locker=s.locker?` · ${digits(s.locker)} in the crew locker at the relay`:'';
+    set('shipment',`${digits(s.load)} carried${locker} · ${digits(s.transit)} in transit. ${send}`);
   } else {
     for(const k of ['shipment','figures','current','goal','edition','resume']) set(k,'');
   }
@@ -290,7 +324,7 @@ $('file').onchange=async event=>{
   let worker,timeout;
   try {
     const result=await new Promise((resolve,reject)=>{
-      worker=new Worker('./reader.js?v=201');
+      worker=new Worker('./reader.js?v=211');
       timeout=setTimeout(()=>reject(Error('timeout')),30000);
       worker.onmessage=e=>resolve(e.data);
       worker.onerror=reject;

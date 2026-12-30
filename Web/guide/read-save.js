@@ -95,7 +95,7 @@ async function unreal(bytes,d) {
   check(sent+transit+load+polished===cleaned);
   const left=siteLeft(await terrain(bytes.subarray(pos,n-4)));
   check(sum(left)===total-cleaned);
-  return {edition:'Windows Unreal',total,cleaned,grade,credits,trips,elapsed,tool,vehicle,load,
+  return {edition:'Windows Unreal',total,cleaned,grade,credits,trips,elapsed,tool,vehicle,load,locker:0,autoFit:!!u(240),
     ranks,found,lines,relays,transit,initial:counts.slice(),left};
 }
 
@@ -105,8 +105,8 @@ export async function readSave(file) {
   if(d.getUint32(0,true)===signature) return unreal(bytes,d);
   const surface=new Surface(),state=inspect({surface},new TextDecoder('utf-8',{fatal:true}).decode(bytes));
   check(state&&surface.restore(state.bits));
-  const {total,cleaned,grade,credits,trips,elapsed,tool,vehicle,load,ranks,found,lines,relays,packets}=state.d;
-  return {edition:'Browser / portable',total,cleaned,grade,credits,trips,elapsed,tool,vehicle,load,
+  const {total,cleaned,grade,credits,trips,elapsed,tool,vehicle,load,locker,autoFit,ranks,found,lines,relays,packets}=state.d;
+  return {edition:'Browser / portable',total,cleaned,grade,credits,trips,elapsed,tool,vehicle,load,locker,autoFit,
     ranks,found,lines:lines.length,relays:relays.length,transit:sum(packets.map(p=>p[1])),
     initial:[...surface.plots],left:[...surface.plotLeft]};
 }

@@ -1,8 +1,9 @@
 import {plans,distribute,budget} from '../../Campaign/plans.js';
 export {plans,distribute,budget};
 import {tools,vehicles,toolGrade,vehicleGrade,milestones,tracks,landmarks,regions} from '../../Campaign/catalog.js';
+import {nextGoal} from '../src/progress.js';
 import {GRADES,PER_GRADE,capacity,width,reach,efficiency,speed,jetTime,jetRegen,handling,
-  scanTime,beltLength,beltSpeed,hopper,droneRange,threshold,remote} from '../../Campaign/rules.js';
+  scanTime,beltLength,beltSpeed,hopper,droneRange,threshold,remote,rate,ranksFor} from '../../Campaign/rules.js';
 
 export const totalOf=values=>values.reduce((a,b)=>a+b,0);
 export const digits=n=>n.toLocaleString('en-US');
@@ -70,7 +71,37 @@ export function findBlueprints(query) {
 export function goals(s) {
   const next=s.grade<GRADES?s.grade+1:null;
   return {next,remaining:next===null?0:threshold(s.total,next)-s.cleaned,
-    direct:remote(s.total,s.cleaned),needed:Math.max(0,Math.ceil(.97*s.total)-s.cleaned)};
+    direct:remote(s.total,s.cleaned),needed:Math.max(0,Math.ceil(97*s.total/100)-s.cleaned)};
+}
+
+// Each choice is independent. Never pay for a parcel before the belt arrives,
+// or count a departed guest's cargo in the pilot's remote shipment.
+export function balances(s) {
+  const rows=[{name:'Current',state:s}];
+  const relay=s.load+s.locker;
+  if(relay) rows.push({name:'After relay',state:{...s,credits:s.credits+relay,load:0,locker:0}});
+  if(s.load&&remote(s.total,s.cleaned)) {
+    const value=Math.max(1,Math.floor(s.load*4/5));
+    rows.push({name:'After remote',state:{...s,credits:s.credits+value,load:0}});
+  }
+  return rows;
+}
+
+// A solo comparison at a fixed tuning. Unloading the final tank is optional
+// because the milestone is earned on collection. Earlier stops cost time.
+export function nextPass(s,levels,kit) {
+  const {grade:g,total,cleaned,load}=s;
+  if(g===GRADES) return null;
+  const goal=nextGoal({surface:s,grade:g,done:false});
+  const cap=capacity(g,levels,kit.vehicle);
+  const perSecond=rate(total,g)*efficiency(g,levels,kit.tool,kit.vehicle);
+  const start=threshold(total,g),end=threshold(total,g+1);
+  const earned=ranksFor(total,cleaned,g);
+  const nextRank=start+Math.ceil((earned-g*PER_GRADE+1)*(end-start)/PER_GRADE);
+  return {name:goal.name||blueprints[g+1].name,remaining:goal.remaining,
+    seconds:Math.ceil(goal.remaining/perSecond),unload:load>cap,
+    stops:load>cap?1+Math.floor((goal.remaining-1)/cap):Math.floor((load+goal.remaining-1)/cap),
+    rank:earned+1,untilRank:nextRank-cleaned};
 }
 
 export function worksites(s,sector) {

@@ -63,7 +63,9 @@ Six permanent depots can support up to 24 field relays and 64 conveyor sections.
 
 ### Plan your next shift
 
-The [field guide](https://nearbycoder.github.io/sunskim/guide/) lets you browse every blueprint and compare tuning for different tools and vehicles. Choose **Read a save** to preview an exported `.sunskim` or Windows Unreal `.sun` file. The guide shows affordable ranks, progress toward the next grade and a suggested worksite with dust or an unclaimed core. It reads the file on your device and makes no changes to the campaign.
+In the [field guide](https://nearbycoder.github.io/sunskim/guide/?grade=0), choose your equipment and a tuning plan. **Next solo pass** shows how much dust earns the next rank, how long a steady sweep would take and how many times you'll need to unload before the next milestone. Travel and deliveries add time.
+
+Choose **Read a save** to preview an exported `.sunskim` or Windows Unreal `.sun` file. Compare the ranks you can afford now with the ones you could fit after a delivery. The guide also suggests a worksite with dust or an unclaimed core. It reads the file on your device and makes no changes to the campaign.
 
 ## Play together
 

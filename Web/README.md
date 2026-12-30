@@ -100,6 +100,10 @@ The [test contacts](test/touch-pointer.js) begin on visible targets. The harness
 
 Open the [guide](https://nearbycoder.github.io/sunskim/guide/) or link directly to a grade, for example [Aurora at grade 60](https://nearbycoder.github.io/sunskim/guide/?grade=60). The planner uses the campaign's tuning rules. Fit evenly follows the game's auto-fit order. The other priorities are suggestions. Previewing a different grade assumes all ranks earned at the start of that grade have been fitted.
 
+**Next solo pass** estimates time on fresh dust with the selected equipment and tuning held constant. It counts the tank stops needed before the next milestone. The last load can stay in your tank. Travel, turning, unloading and time over bare glass take longer. The preview uses the browser moon unless you open a save, in which case the guide uses that edition's terrain size. At grade 71 it switches from the remote shipping threshold to the orbital array as soon as remote shipping unlocks.
+
+When a save includes cargo, **Workshop budget** compares current credits with a relay sale. The relay pays for the pilot's tank and any recovered crew cargo. From 97% onward the guide also quotes a remote shipment for the tank alone. Cargo still on conveyors earns credits on arrival and stays out of both quotes.
+
 A player can choose a copy of a save to check worksite progress and prices. A short-lived worker reads the selected file in memory, returns a summary and exits. It never opens a player profile or writes to a save. Browser and portable files use the game's save inspector. For Windows Unreal saves, the reader checks the format, CRC, bounded terrain data, ranks and cargo before counting cleaned cells per worksite. The guide cannot convert saves between engines.
 
 Recreate the Windows counts after a terrain change by running the Development tests below from PowerShell. Use a new label for each test and keep `BuildLogs` and `QA` out of the published site. The file at `BuildLogs/FleetTest.sunskim` is a generated late-game fixture. Generate it once for both the guide and timing tests.
@@ -109,10 +113,11 @@ Recreate the Windows counts after a terrain change by running the Development te
 bun Web/guide/survey.mjs BuildLogs/V2SurveyReport.log --check
 .\Verify.ps1 -Packaged -Option SolarEndurance -Extra "-LongSmoke" -Label V2NativeSmoke -Width 960 -Height 540
 bun Web/test/late-game.mjs
+bun Web/test/endgame.mjs
 python Web/test/field-guide.py C:\path\to\chrome-headless-shell.exe --docs docs --native-run V2NativeSmoke
 ~~~
 
-Omit `--check` to regenerate the counts. Run `python Web/guide/art.py` to render the five guide cutouts using the original models. Rebuild the scripts with `bun Web/build.mjs`. The [guide test](test/field-guide.html) exercises both save formats, damaged files, all blueprints, search, tuning and 11 layout widths in a temporary profile.
+Omit `--check` to regenerate the counts. Run `python Web/guide/art.py` to render the five guide cutouts using the original models. Rebuild only the planner with `bun Web/guide/build.mjs`. The full web build runs it too. The [guide test](test/field-guide.html) exercises both save formats, damaged files, all blueprints, search, tuning, crew cargo and the two late milestones at 11 layout widths in a temporary profile.
 
 [The frame pacing test](test/frame-pacing.py) takes the minified game and the grade 60 fixture through all 14 tools and vehicles. It records animation callback intervals, collected dust, graphics backend, viewport and buffer size at the end of each pass. The readings exclude startup and file import. They do not measure display latency. Use a new output path under `BuildLogs`. Add `--sample-gpu` to sample overall GPU use with NVIDIA's command-line utility.
 

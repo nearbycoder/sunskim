@@ -1,7 +1,7 @@
 """Check the public guide in an isolated Chrome Headless Shell profile.
 
-Use Web/test/late-game.mjs and a disposable -LongSmoke or -LongShift test run.
-Only the generated slot and the QA fixture can be served to the test browser.
+Use Web/test/late-game.mjs, Web/test/endgame.mjs and a disposable -LongSmoke
+or -LongShift test run. Only the generated slot and the QA fixtures are served.
 """
 from argparse import ArgumentParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,6 +29,10 @@ def check(shell, docs, label):
     if slot.resolve().parent != folder:
         raise ValueError('Unexpected save location')
     fixtures = {'/early':slot.read_bytes(), '/late':(ROOT/'BuildLogs/FleetTest.sunskim').read_bytes(),
+                '/cargo':subprocess.run(['bun',str(HERE/'guide-cargo.mjs')],stdout=subprocess.PIPE,
+                                        timeout=30,check=True).stdout,
+                '/gate':(ROOT/'BuildLogs/Approach97.sunskim').read_bytes(),
+                '/array':(ROOT/'BuildLogs/Approach99.sunskim').read_bytes(),
                 '/':(HERE/'field-guide.html').read_bytes()}
     unexpected = []
 

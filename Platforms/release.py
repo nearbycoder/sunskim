@@ -253,6 +253,10 @@ def audit(folder, unrealpak, write=False):
     records[SUMS] = {'bytes': len(sums), 'sha256': sha256(sums).hexdigest()}
     index = DOCS/'index.html'
     body = render_site(paths, index.read_text(encoding='utf-8'))
+    guide = DOCS/'guide/index.html'
+    guide_body, count = re.subn(r'(<span data-version>)\d+(?:\.\d+){1,2}</span>',
+                                r'\g<1>'+VERSION+'</span>',guide.read_text(encoding='utf-8'))
+    require(count == 1, 'Missing or duplicate field guide version')
     pack = installer.describe(paths['unreal'], records[FILES['unreal']]['sha256'])
     windows = DOCS/WINDOWS
     if write:
@@ -265,6 +269,7 @@ def audit(folder, unrealpak, write=False):
     emit(INVENTORY, (json.dumps(records, sort_keys=True, indent=2)+'\n').encode('ascii'), write)
     published_files()
     emit(index, body.encode('utf-8'), write)
+    emit(guide, guide_body.encode('utf-8'), write)
     print('PASS download sizes, links and SHA-256 manifest')
 
 

@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import sys
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from urllib.error import HTTPError
@@ -124,6 +125,21 @@ def downloads(folder):
     print('PASS', len(expected), 'public downloads,', total, 'bytes, all SHA-256 checks passed')
 
 
+def versioned_assets(folder):
+    """Follow the cache keys deployed by the HTML, garage and save reader."""
+    yield 'guide/index.html','grade=46'
+    for entry,files in [('index.html',['site.css','equipment.js','site.js']),
+                        ('site.js',['showroom.js']),
+                        ('guide/index.html',['guide.css','guide.js']),
+                        ('guide/guide.js',['reader.js']),
+                        ('play/index.html',['game.css','game.js'])]:
+        source = (folder/entry).read_text('utf-8')
+        for file in files:
+            match = re.findall(r"""['"]\./"""+re.escape(file)+r"""\?(v=[\w.-]+)['"]""",source)
+            require(len(match)==1,'Missing or ambiguous versioned asset '+file)
+            yield (Path(entry).parent/file).as_posix(),match[0]
+
+
 def website(folder):
     def copy(file):
         path = file.relative_to(DOCS).as_posix()
@@ -146,10 +162,7 @@ def website(folder):
     require('href="./guide/"' in page and 'href="./guide/?grade=46"' in page and 'id="file"' in guide,
             'Missing field guide or save selector')
     # Check the URLs that visitors actually follow, including cache keys.
-    for item, query in [('guide/index.html','grade=46'), ('guide/reader.js','v=201'),
-                        ('guide/guide.css','v=201'), ('guide/guide.js','v=210'),
-                        ('site.css','v=201'), ('site.js','v=201'),
-                        ('play/game.js','v=210'), ('play/game.css','v=210')]:
+    for item, query in versioned_assets(folder):
         url = SITE+item.removesuffix('index.html')+'?'+query
         expected = (folder/item).read_bytes()
         with urlopen(Request(url, headers=HEADERS), timeout=65) as r:
